@@ -2378,6 +2378,18 @@ fn command_has_bounded_fallback(command: &Command, bounds: Rect) -> bool {
     }
 }
 
+fn bounded_fallback_uses_non_default_state(
+    command: &Command,
+    bounds: Rect,
+    state: &PlannerState,
+    target: &Surface,
+) -> bool {
+    command_has_bounded_fallback(command, bounds)
+        && (state.state.clip != target.bounds()
+            || state.state.transform != Transform2d::identity()
+            || state.state.opacity != 255)
+}
+
 fn fallback_from_outcome(
     command: Option<&Command>,
     caps: &Caps,
@@ -2390,19 +2402,13 @@ fn fallback_from_outcome(
         return FallbackKind::None;
     }
 
-    if matches!(
-        command,
-        Some(Command::FillPath { .. } | Command::StrokePath { .. })
-    ) && (state.state.clip != target.bounds()
-        || state.state.transform != Transform2d::identity()
-        || state.state.opacity != 255)
-    {
-        return FallbackKind::OrderedDirectSoftware;
-    }
-
     let Some(command) = command else {
         return FallbackKind::OrderedDirectSoftware;
     };
+
+    if bounded_fallback_uses_non_default_state(command, bounds, state, target) {
+        return FallbackKind::OrderedDirectSoftware;
+    }
 
     if !caps.supports_surface_format(target.format)
         || !caps.supports_texture_format(target.format)

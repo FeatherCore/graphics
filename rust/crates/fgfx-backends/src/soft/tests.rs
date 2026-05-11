@@ -1186,6 +1186,82 @@ fn planned_stateful_fill_path_is_ordered_direct() {
 }
 
 #[test]
+fn planned_stateful_bounded_fallbacks_are_ordered_direct() {
+    let target = Surface::new(24, 24, Format::Rgba8888);
+    let src = quad_source();
+    let mut mask = Surface::new(4, 4, Format::A8);
+    mask.pixels.copy_from_slice(&[
+        255, 196, 96, 0, 196, 255, 128, 32, 96, 128, 255, 196, 0, 32, 196, 255,
+    ]);
+
+    let mut list = DisplayList::default();
+    list.fill_rect(
+        Rect::new(0, 0, 24, 24),
+        Color::rgba(8, 12, 16, 255),
+        Blend::Replace,
+    );
+    list.push_state().unwrap();
+    list.clip_rect(Rect::new(2, 2, 18, 18));
+    list.set_opacity(176);
+    list.set_transform(Transform2d {
+        m00: 65_536,
+        m01: 0,
+        m02: 65_536,
+        m10: 0,
+        m11: 65_536,
+        m12: 65_536,
+    });
+    list.gradient_rect(
+        Rect::new(3, 3, 8, 6),
+        Color::rgba(255, 32, 16, 255),
+        Color::rgba(16, 32, 255, 255),
+        true,
+        Blend::SrcOver,
+    );
+    list.mask_blend(
+        mask,
+        Rect::new(0, 0, 4, 4),
+        Rect::new(10, 4, 8, 8),
+        Color::rgba(40, 220, 120, 192),
+        Blend::SrcOver,
+    )
+    .unwrap();
+    list.blit_affine(
+        src,
+        Rect::new(0, 0, 4, 4),
+        Rect::new(6, 12, 8, 8),
+        affine_identity_to(6, 12),
+        Filter::Nearest,
+        Blend::Add,
+        AlphaMode::Straight,
+    );
+    list.pop_state().unwrap();
+
+    let plan = list.plan_for_backend(
+        &target,
+        &LimitedBackend,
+        Default::default(),
+        planned_limits(),
+    );
+    assert_eq!(plan.fallback_surfaces.len(), 0);
+    assert_eq!(plan.synthetic_composites.len(), 0);
+    assert_eq!(plan.stats.fallback_independent, 0);
+    assert_eq!(plan.stats.fallback_ordered_direct, 1);
+    assert_eq!(
+        plan.passes
+            .iter()
+            .filter(|pass| pass.fallback == FallbackKind::OrderedDirectSoftware)
+            .count(),
+        1
+    );
+
+    let (reference, planned, stats) = render_reference_and_planned(&list, &target, 4096);
+    assert_eq!(reference.pixels, planned.pixels);
+    assert_eq!(stats.independent_fallback_passes, 0);
+    assert_eq!(stats.ordered_direct_passes, 1);
+}
+
+#[test]
 fn planned_stroke_path_add_fallback_matches_soft() {
     let target = Surface::new(16, 16, Format::Rgba8888);
     let mut list = DisplayList::default();

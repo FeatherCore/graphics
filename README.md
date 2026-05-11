@@ -90,7 +90,12 @@ locks the current fallback planning contract with C/Rust table-driven tests:
 safe bounded 2D fallback can stay independent and cache-visible, while
 stateful path, replace affine/path, shape, layer, 3D, no-composite, and
 capacity-shortage cases stay ordered direct software or explicit unsupported
-without touching chip-shaped encoders. Software Oracle
+without touching chip-shaped encoders. Backend-Neutral Planner/Fallback
+Contract v2 keeps that contract conservative for non-default 2D state:
+bounded gradient, mask, path, and affine fallback candidates wrapped by clip,
+opacity, or transform now downgrade to ordered direct software with no
+temporary fallback surface or synthetic composite, and C/Rust planned executor
+tests assert pixel equivalence against full soft. Software Oracle
 Vector Coverage v5 adds six more small edge vectors for empty/negative clip
 bounds, nested layer alpha precision, transformed path/stroke miter behavior,
 vertex-array material defaults, mesh transform/cull/depth behavior, and 3D
@@ -126,7 +131,7 @@ feedback vectors, raising the corpus to 145 scenes. Matrix-Guided Software
 Oracle Coverage v4 adds six focused atlas/resource, nested-layer mask, RGB565
 path/shape affine, texture-atlas vertex-array, textured normal-matrix mesh, and
 stencil/alpha mesh feedback vectors, raising the corpus to 151 scenes.
-The latest verified gate is C 17/17, Rust workspace 273 tests, `check-all`
+The latest verified gate is C 17/17, Rust workspace 274 tests, `check-all`
 151 scenes, and `check-all --diag` 151 normalized diagnostic artifacts.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses

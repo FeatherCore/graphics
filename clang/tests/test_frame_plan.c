@@ -239,6 +239,25 @@ static void init_fallback_contract_context(
                                      0.5f, 1.0f, {0, 0, 255, 255}};
 }
 
+static void begin_contract_state(fgfx_display_list_t *list)
+{
+  fgfx_transform2d_t transform =
+    {
+      65536, 0, 2 * 65536,
+      0, 65536, 1 * 65536
+    };
+
+  assert(fgfx_dl_push_state(list) == FGFX_OK);
+  assert(fgfx_dl_clip_rect(list, (fgfx_rect_t){8, 8, 8, 8}) == FGFX_OK);
+  assert(fgfx_dl_set_opacity(list, 128) == FGFX_OK);
+  assert(fgfx_dl_set_transform(list, transform) == FGFX_OK);
+}
+
+static void end_contract_state(fgfx_display_list_t *list)
+{
+  assert(fgfx_dl_pop_state(list) == FGFX_OK);
+}
+
 static void build_contract_gradient(fgfx_display_list_t *list,
                                     fgfx_fallback_contract_context_t *ctx)
 {
@@ -285,16 +304,42 @@ static void build_contract_affine(fgfx_display_list_t *list,
                              FGFX_ALPHA_STRAIGHT) == FGFX_OK);
 }
 
+static void build_contract_stateful_gradient(
+                                      fgfx_display_list_t *list,
+                                      fgfx_fallback_contract_context_t *ctx)
+{
+  begin_contract_state(list);
+  build_contract_gradient(list, ctx);
+  end_contract_state(list);
+}
+
+static void build_contract_stateful_mask(
+                                      fgfx_display_list_t *list,
+                                      fgfx_fallback_contract_context_t *ctx)
+{
+  begin_contract_state(list);
+  build_contract_mask(list, ctx);
+  end_contract_state(list);
+}
+
+static void build_contract_stateful_affine(
+                                      fgfx_display_list_t *list,
+                                      fgfx_fallback_contract_context_t *ctx)
+{
+  begin_contract_state(list);
+  build_contract_affine(list, ctx);
+  end_contract_state(list);
+}
+
 static void build_contract_stateful_path(
                                       fgfx_display_list_t *list,
                                       fgfx_fallback_contract_context_t *ctx)
 {
-  assert(fgfx_dl_push_state(list) == FGFX_OK);
-  assert(fgfx_dl_clip_rect(list, (fgfx_rect_t){8, 8, 8, 8}) == FGFX_OK);
+  begin_contract_state(list);
   assert(fgfx_dl_fill_path(list, ctx->points, 3,
                            rgba(200, 60, 30, 255),
                            FGFX_BLEND_SRC_OVER) == FGFX_OK);
-  assert(fgfx_dl_pop_state(list) == FGFX_OK);
+  end_contract_state(list);
 }
 
 static void build_contract_replace_affine(
@@ -690,6 +735,48 @@ static void test_backend_neutral_fallback_contract_cases(void)
       FGFX_FALLBACK_CACHE_EXTERNAL_RESOURCE_DEPENDENT,
       true,
       66,
+      false
+    },
+    {
+      "stateful gradient ordered",
+      &limited_backend,
+      2,
+      2,
+      build_contract_stateful_gradient,
+      FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE,
+      0,
+      0,
+      FGFX_FALLBACK_CACHE_NONE,
+      false,
+      0,
+      false
+    },
+    {
+      "stateful mask ordered",
+      &limited_backend,
+      2,
+      2,
+      build_contract_stateful_mask,
+      FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE,
+      0,
+      0,
+      FGFX_FALLBACK_CACHE_NONE,
+      false,
+      0,
+      false
+    },
+    {
+      "stateful affine ordered",
+      &limited_backend,
+      2,
+      2,
+      build_contract_stateful_affine,
+      FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE,
+      0,
+      0,
+      FGFX_FALLBACK_CACHE_NONE,
+      false,
+      0,
       false
     },
     {

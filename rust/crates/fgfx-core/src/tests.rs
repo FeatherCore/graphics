@@ -409,11 +409,46 @@ fn build_contract_affine(list: &mut DisplayList, ctx: &FallbackContractContext) 
     );
 }
 
-fn build_contract_stateful_path(list: &mut DisplayList, ctx: &FallbackContractContext) {
+fn push_contract_state(list: &mut DisplayList) {
     list.push_state().unwrap();
     list.clip_rect(Rect::new(8, 8, 8, 8));
-    list.fill_path(ctx.points.clone(), rgba(200, 60, 30, 255), Blend::SrcOver);
+    list.set_opacity(128);
+    list.set_transform(Transform2d {
+        m00: 65_536,
+        m01: 0,
+        m02: 2 * 65_536,
+        m10: 0,
+        m11: 65_536,
+        m12: 65_536,
+    });
+}
+
+fn pop_contract_state(list: &mut DisplayList) {
     list.pop_state().unwrap();
+}
+
+fn build_contract_stateful_gradient(list: &mut DisplayList, ctx: &FallbackContractContext) {
+    push_contract_state(list);
+    build_contract_gradient(list, ctx);
+    pop_contract_state(list);
+}
+
+fn build_contract_stateful_mask(list: &mut DisplayList, ctx: &FallbackContractContext) {
+    push_contract_state(list);
+    build_contract_mask(list, ctx);
+    pop_contract_state(list);
+}
+
+fn build_contract_stateful_affine(list: &mut DisplayList, ctx: &FallbackContractContext) {
+    push_contract_state(list);
+    build_contract_affine(list, ctx);
+    pop_contract_state(list);
+}
+
+fn build_contract_stateful_path(list: &mut DisplayList, ctx: &FallbackContractContext) {
+    push_contract_state(list);
+    list.fill_path(ctx.points.clone(), rgba(200, 60, 30, 255), Blend::SrcOver);
+    pop_contract_state(list);
 }
 
 fn build_contract_replace_affine(list: &mut DisplayList, ctx: &FallbackContractContext) {
@@ -534,6 +569,45 @@ fn backend_neutral_fallback_contract_cases() {
             cache_hint: Some(FallbackCacheHint::ExternalResourceDependent),
             cache_key_stable: true,
             dependent_resource_id: 66,
+            overflow: false,
+        },
+        FallbackContractCase {
+            name: "stateful gradient ordered",
+            backend: ContractBackend::Limited,
+            limits: full_limits,
+            build: build_contract_stateful_gradient,
+            fallback: FallbackKind::OrderedDirectSoftware,
+            surface_count: 0,
+            composite_count: 0,
+            cache_hint: None,
+            cache_key_stable: false,
+            dependent_resource_id: 0,
+            overflow: false,
+        },
+        FallbackContractCase {
+            name: "stateful mask ordered",
+            backend: ContractBackend::Limited,
+            limits: full_limits,
+            build: build_contract_stateful_mask,
+            fallback: FallbackKind::OrderedDirectSoftware,
+            surface_count: 0,
+            composite_count: 0,
+            cache_hint: None,
+            cache_key_stable: false,
+            dependent_resource_id: 0,
+            overflow: false,
+        },
+        FallbackContractCase {
+            name: "stateful affine ordered",
+            backend: ContractBackend::Limited,
+            limits: full_limits,
+            build: build_contract_stateful_affine,
+            fallback: FallbackKind::OrderedDirectSoftware,
+            surface_count: 0,
+            composite_count: 0,
+            cache_hint: None,
+            cache_key_stable: false,
+            dependent_resource_id: 0,
             overflow: false,
         },
         FallbackContractCase {

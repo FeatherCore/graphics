@@ -448,6 +448,101 @@ static void test_stateful_fill_path_is_ordered_direct(void)
   fgfx_display_list_deinit(&list);
 }
 
+static void test_stateful_bounded_fallbacks_are_ordered_direct(void)
+{
+  uint8_t reference_pixels[24 * 24 * 4];
+  uint8_t planned_pixels[24 * 24 * 4];
+  uint8_t src_pixels[4 * 4 * 4];
+  uint8_t mask_pixels[4 * 4] =
+    {
+      255, 196,  96,   0,
+      196, 255, 128,  32,
+       96, 128, 255, 196,
+        0,  32, 196, 255
+    };
+  uint8_t scratch[24 * 24 * 4];
+  fgfx_surface_t reference = make_surface(24, 24, reference_pixels);
+  fgfx_surface_t planned = make_surface(24, 24, planned_pixels);
+  fgfx_surface_t src = make_quad_surface(src_pixels);
+  fgfx_surface_t mask;
+  fgfx_transform2d_t state_transform =
+    {
+      65536, 0, 1 * 65536,
+      0, 65536, 1 * 65536
+    };
+  fgfx_transform2d_t affine_transform =
+    {
+      65536, 0, -6 * 65536,
+      0, 65536, -12 * 65536
+    };
+  fgfx_display_list_t list;
+  fgfx_rect_t dirty_storage[8];
+  fgfx_rect_t tile_storage[16];
+  fgfx_barrier_op_t barrier_storage[8];
+  fgfx_render_pass_t pass_storage[8];
+  fgfx_fallback_surface_t surface_storage[4];
+  fgfx_composite_t composite_storage[4];
+  fgfx_region_t dirty;
+  fgfx_region_t tiles;
+  fgfx_barrier_plan_t barriers;
+  fgfx_render_pass_plan_t passes;
+  fgfx_fallback_surface_plan_t surfaces;
+  fgfx_composite_plan_t composites;
+  fgfx_frame_plan_t plan;
+  fgfx_executor_workspace_t workspace;
+
+  memset(reference_pixels, 0, sizeof(reference_pixels));
+  memset(planned_pixels, 0, sizeof(planned_pixels));
+  memset(&mask, 0, sizeof(mask));
+  mask.width = 4;
+  mask.height = 4;
+  mask.stride = 4;
+  mask.format = FGFX_FORMAT_A8;
+  mask.pixels = mask_pixels;
+
+  init_plan(&plan, &dirty, &tiles, &barriers, &passes, &surfaces,
+            &composites, dirty_storage, tile_storage, barrier_storage,
+            pass_storage, surface_storage, composite_storage);
+  assert(fgfx_display_list_init(&list, 12) == FGFX_OK);
+  assert(fgfx_dl_fill_rect(&list, (fgfx_rect_t){0, 0, 24, 24},
+                           rgba(8, 12, 16, 255),
+                           FGFX_BLEND_REPLACE) == FGFX_OK);
+  assert(fgfx_dl_push_state(&list) == FGFX_OK);
+  assert(fgfx_dl_clip_rect(&list, (fgfx_rect_t){2, 2, 18, 18}) ==
+         FGFX_OK);
+  assert(fgfx_dl_set_opacity(&list, 176) == FGFX_OK);
+  assert(fgfx_dl_set_transform(&list, state_transform) == FGFX_OK);
+  assert(fgfx_dl_gradient_rect(&list, (fgfx_rect_t){3, 3, 8, 6},
+                               rgba(255, 32, 16, 255),
+                               rgba(16, 32, 255, 255), true,
+                               FGFX_BLEND_SRC_OVER) == FGFX_OK);
+  assert(fgfx_dl_mask_blend(&list, &mask, (fgfx_rect_t){0, 0, 4, 4},
+                            (fgfx_rect_t){10, 4, 8, 8},
+                            rgba(40, 220, 120, 192),
+                            FGFX_BLEND_SRC_OVER) == FGFX_OK);
+  assert(fgfx_dl_blit_affine(&list, &src, (fgfx_rect_t){0, 0, 4, 4},
+                             (fgfx_rect_t){6, 12, 8, 8},
+                             affine_transform, FGFX_FILTER_NEAREST,
+                             FGFX_BLEND_ADD, FGFX_ALPHA_STRAIGHT) ==
+         FGFX_OK);
+  assert(fgfx_dl_pop_state(&list) == FGFX_OK);
+
+  build_plan(&list, &planned, &plan);
+  assert(surfaces.count == 0);
+  assert(composites.count == 0);
+  assert(plan.stats.fallback_independent == 0);
+  assert(plan.stats.fallback_ordered_direct == 1);
+  fgfx_executor_workspace_init(&workspace, scratch, sizeof(scratch));
+  render_reference_and_planned(&list, &plan, &reference, &planned,
+                               &workspace);
+
+  assert(workspace.independent_fallback_passes == 0);
+  assert(workspace.ordered_direct_passes == 1);
+  assert_same_pixels(&reference, &planned);
+
+  fgfx_display_list_deinit(&list);
+}
+
 static void test_stroke_path_add_fallback_matches_soft(void)
 {
   uint8_t reference_pixels[16 * 16 * 4];
@@ -2019,6 +2114,7 @@ int main(void)
   test_path_fallback_downgrades_but_matches_soft();
   test_fill_path_src_over_fallback_matches_soft();
   test_stateful_fill_path_is_ordered_direct();
+  test_stateful_bounded_fallbacks_are_ordered_direct();
   test_stroke_path_add_fallback_matches_soft();
   test_affine_fallback_matches_soft();
   test_affine_replace_fallback_downgrades();

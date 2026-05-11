@@ -1250,13 +1250,14 @@ static bool fgfx_command_has_bounded_fallback(const fgfx_command_t *cmd,
     }
 }
 
-static bool fgfx_path_uses_non_default_state(const fgfx_command_t *cmd,
+static bool fgfx_bounded_fallback_uses_non_default_state(
+                                             const fgfx_command_t *cmd,
+                                             fgfx_rect_t bounds,
                                              const fgfx_planner_state_t *state,
                                              const fgfx_surface_t *target)
 {
-  if (cmd == NULL || state == NULL ||
-      (cmd->kind != FGFX_CMD_FILL_PATH &&
-       cmd->kind != FGFX_CMD_STROKE_PATH))
+  if (cmd == NULL || state == NULL || target == NULL ||
+      !fgfx_command_has_bounded_fallback(cmd, bounds))
     {
       return false;
     }
@@ -1279,13 +1280,18 @@ fgfx_classify_fallback(const fgfx_command_t *cmd,
       return FGFX_FALLBACK_NONE;
     }
 
-  if (fgfx_path_uses_non_default_state(cmd, state, target))
+  if (cmd == NULL || caps == NULL || target == NULL)
     {
       return FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE;
     }
 
-  if (cmd == NULL || caps == NULL || target == NULL ||
-      !fgfx_caps_support_format(caps->surface_formats, target->format) ||
+  if (fgfx_bounded_fallback_uses_non_default_state(cmd, bounds, state,
+                                                   target))
+    {
+      return FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE;
+    }
+
+  if (!fgfx_caps_support_format(caps->surface_formats, target->format) ||
       !fgfx_caps_support_format(caps->texture_formats, target->format) ||
       !fgfx_caps_support_blend(caps, fgfx_command_blend(cmd)))
     {

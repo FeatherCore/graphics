@@ -1887,6 +1887,15 @@ and fallback-surface/composite capacity overflow. Blitter2D and Nema-like
 encoders remain frozen validation scaffolds; this work only strengthens the
 backend-neutral planner and fallback semantics.
 
+Backend-Neutral Planner/Fallback Contract v2 keeps bounded 2D fallback
+classification conservative when the current 2D state is not default.
+`GradientRect`, `MaskBlend`, `FillPath`, `StrokePath`, and `BlitAffine`
+`SrcOver`/`Add` can stay independent only under the target clip, identity
+transform, and full opacity. If clip, opacity, or transform is active, C/Rust
+planner tests now require ordered direct software with zero fallback surfaces
+and zero synthetic composites, and planned executor tests assert pixel
+equivalence against the full software oracle.
+
 Conformance Profiles v1 keeps profiles host-side and backend-neutral. The
 shared vector corpus now uses only `fgfx-2d` and `fgfx-3d` as top-level vector
 profiles, while `tools/fgfx_profile_check.py` derives non-exclusive coverage
@@ -1963,8 +1972,9 @@ current correctness baseline:
   diagnostic trace decoded flags, aggregate summaries, and event-context diffs
   covered by C/Rust trace tests and the host diagnostics helper CTest
   backend-neutral planner/fallback contract covered by C/Rust table tests
+  backend-neutral stateful fallback downgrade covered by C/Rust executor tests
   151 committed golden scenes
-  C 17/17, Rust workspace 273 tests, check-all 151 scenes
+  C 17/17, Rust workspace 274 tests, check-all 151 scenes
   check-all --diag 151 normalized diagnostic artifacts
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
@@ -2009,8 +2019,9 @@ Near-term execution order:
 4. Backend-neutral planner/fallback follow-up
    - v1 complete: C/Rust table tests lock independent fallback, ordered
      downgrade, cache hints, stable keys, composites, and capacity overflow
-   - tighten software-oracle fallback and planner behavior without touching
-     chip-shaped encoders
+   - v2 complete: bounded 2D fallback under clip, opacity, or transform
+     conservatively downgrades to ordered direct software with C/Rust pixel
+     equivalence tests
    - keep unsupported work explicit, not silent success
    - keep Trace diagnostics active as the backend-neutral audit path
 
