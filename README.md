@@ -60,8 +60,10 @@ Shape Fallback Oracle Closure v1 fixes rounded-rect, rounded-radii, ellipse,
 and styled shape fallback under the planned executor as ordered direct software
 for limited backends; it covers clip, opacity, transform, state restore, and
 layer workspace behavior without claiming native hardware shape support. The
-latest verified gate is C 12/12, Rust workspace 221 tests, and `check-all`
-102 scenes.
+OBJ Vector Adapter Sample v1 adds a host-side OBJ-to-vector converter and a
+truncated-icosahedron 3D software-oracle sample using flat normals, a solid
+Lambert material, and generated smoke checks. The latest verified gate is C
+12/12, Rust workspace 222 tests, and `check-all` 103 scenes.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
@@ -102,7 +104,9 @@ feedback scenes for RGB565 blit feedback, A8 mask feedback, affine/layer
 feedback, and 3D depth/stencil texture feedback, bringing the corpus to 100
 scenes. Shape Fallback Oracle Closure v1 adds two scenes for state-restored
 shape fallback and styled shape fallback inside layers, bringing the corpus to
-102 scenes.
+102 scenes. OBJ Vector Adapter Sample v1 adds one 3D mesh import sample for a
+truncated icosahedron converted from OBJ into the existing vector schema,
+bringing the corpus to 103 scenes.
 `check-all` is the
 recommended verification gate and leaves C/Rust PPM/RGBA artifacts under
 `build/golden-check/`.
@@ -432,6 +436,9 @@ render-target feedback vectors and raises the committed corpus to 100 scenes.
 Shape Fallback Oracle Closure v1 adds rounded-rect, rounded-radii, ellipse,
 and styled shape fallback vectors for planned-executor state/layer edges and
 raises the committed corpus to 102 scenes.
+OBJ Vector Adapter Sample v1 adds a host-side OBJ-to-vector adapter plus a
+truncated-icosahedron vector/golden scene and raises the committed corpus to
+103 scenes.
 Ordered Frame Graph / Multi-Pass API v1 does not add scenes; it productizes the
 existing multi-pass behavior and keeps that corpus unchanged.
 The default renderer, vector dump, and SDL viewer remain on the full software

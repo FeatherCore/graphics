@@ -9,8 +9,31 @@ Planned tools:
 - golden update/check workflow for committed PPM/hash baselines
 - optional SDL vector viewers for PC-side visual inspection
 - PPM/P6 dump path for no-window scene inspection
+- host-side OBJ-to-vector conversion for small fixed-function mesh samples
 - image/hash comparison helper
 - golden update helper for software reference output
+
+`fgfx_obj_to_vector.py` is a host-side asset adapter, not a runtime FGFX
+loader. It converts small Wavefront OBJ polygon meshes into existing FGFX 3D
+vector JSON by parsing positions and faces, triangulating n-gons with a fan,
+auto-fitting the mesh into clip space, and emitting flat normals plus a simple
+solid Lambert material plus basic generated smoke checks. The v1 converter
+intentionally records but does not load MTL files, texture images, UVs,
+smoothing groups, animation, or scene hierarchy. Generated JSON can be
+inspected under `build/` or copied into `tests/vectors/3d/` when the scene
+should become part of the committed golden corpus.
+
+Example:
+
+```sh
+python3 tools/fgfx_obj_to_vector.py /path/to/model.obj \
+  --output build/obj-vectors/model.json \
+  --name 3d-obj-model
+```
+
+OBJ Vector Adapter Sample v1 commits only the generated
+`3d-obj-truncated-icosahedron` vector/golden scene. The source OBJ and any
+temporary converter output remain outside the repository contract.
 
 The v0 codegen path keeps JSON vectors as the only hand-written scene source.
 It generates Clang/C tests, Rust tests, and host-side scene catalogs used by

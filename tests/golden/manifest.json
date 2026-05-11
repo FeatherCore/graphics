@@ -715,6 +715,15 @@
       "rgba8888_sha256": "ec06548c4a634e17651cdb19145eb855e20997aa0cc1749f39ad2d13aa6005d4"
     },
     {
+      "name": "3d-obj-truncated-icosahedron",
+      "profile": "fgfx-3d",
+      "width": 160,
+      "height": 160,
+      "ppm": "3d-obj-truncated-icosahedron.ppm",
+      "ppm_sha256": "4c7a05f364917f5b0abd74700496313f695c63a1cc6a726e04fc84b9134be679",
+      "rgba8888_sha256": "8ad3bf5e72f9c2689f5249adf6e35640ed23fdb21c37d063b9422f8f70834867"
+    },
+    {
       "name": "3d-perspective-texture-wrap-clip-edges",
       "profile": "fgfx-3d",
       "width": 32,
