@@ -38,6 +38,9 @@ mod tests {
         target.state = SurfaceState::GPU_WRITE | SurfaceState::DIRTY_GPU;
         let backend = TraceBackend::new(Caps {
             profile_2d: true,
+            surface_formats: Caps::format_bit(Format::Rgba8888),
+            texture_formats: Caps::format_bit(Format::Rgba8888),
+            blend_modes: Caps::all_blends(),
             clear: true,
             fill_rect: true,
             line: true,
@@ -184,6 +187,9 @@ mod tests {
         ]);
         let backend = TraceBackend::new(Caps {
             profile_2d: true,
+            surface_formats: Caps::format_bit(Format::Rgba8888),
+            texture_formats: Caps::format_bit(Format::Rgba8888),
+            blend_modes: Caps::all_blends(),
             fill_rect: true,
             blit: true,
             filter_nearest: true,

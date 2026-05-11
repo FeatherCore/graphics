@@ -15,6 +15,9 @@ impl Backend for LimitedBackend {
     fn caps(&self) -> Caps {
         Caps {
             profile_2d: true,
+            surface_formats: Caps::format_bit(Format::Rgba8888),
+            texture_formats: Caps::format_bit(Format::Rgba8888) | Caps::format_bit(Format::A8),
+            blend_modes: Caps::all_blends(),
             clear: true,
             fill_rect: true,
             line: true,

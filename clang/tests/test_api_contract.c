@@ -30,6 +30,8 @@ static fgfx_caps_t trace_caps(void)
   caps.profile_2d = true;
   caps.clear = true;
   caps.surface_formats = 1u << FGFX_FORMAT_RGBA8888;
+  caps.texture_formats = caps.surface_formats;
+  caps.blend_modes = 1u << FGFX_BLEND_REPLACE;
   caps.command_list = true;
   return caps;
 }

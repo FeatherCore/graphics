@@ -1469,6 +1469,49 @@ fn render_state_supported_by_caps(state: &RenderState3d, caps: &Caps) -> bool {
     true
 }
 
+fn material_texture_surface(material: &Material) -> Option<&Surface> {
+    match material.mode {
+        MaterialMode::Textured | MaterialMode::TexturedVertexColor => material
+            .texture
+            .as_ref()
+            .and_then(|texture| texture.surface.as_ref()),
+        MaterialMode::VertexColor | MaterialMode::SolidColor => None,
+    }
+}
+
+fn material_texture_supported_by_caps(material: &Material, caps: &Caps) -> bool {
+    material_texture_surface(material)
+        .map(|surface| caps.supports_texture_format(surface.format))
+        .unwrap_or(true)
+}
+
+fn command_source_formats_supported_by_caps(command: &Command, caps: &Caps) -> bool {
+    match command {
+        Command::Blit { src, .. } | Command::BlitAffine { src, .. } => {
+            caps.supports_texture_format(src.format)
+        }
+        Command::MaskBlend { mask, .. } => caps.supports_texture_format(mask.format),
+        Command::DrawVertices { texture, .. }
+        | Command::DrawMesh { texture, .. }
+        | Command::DrawVerticesTransform { texture, .. }
+        | Command::DrawMeshTransform { texture, .. }
+        | Command::DrawVertexArray { texture, .. }
+        | Command::DrawVertexArrayTransform { texture, .. } => texture
+            .as_ref()
+            .map(|surface| caps.supports_texture_format(surface.format))
+            .unwrap_or(true),
+        Command::DrawVerticesMaterial { material, .. }
+        | Command::DrawMeshMaterial { material, .. }
+        | Command::DrawVerticesMaterialTransform { material, .. }
+        | Command::DrawMeshMaterialTransform { material, .. }
+        | Command::DrawVertexArrayMaterial { material, .. }
+        | Command::DrawVertexArrayMaterialTransform { material, .. } => {
+            material_texture_supported_by_caps(material, caps)
+        }
+        _ => true,
+    }
+}
+
 fn viewport_state_is_default(state: &RenderState3d) -> bool {
     state.viewport.is_default()
         && state.depth_min == 0.0
@@ -1557,6 +1600,10 @@ fn command_dirty_bounds_state(command: &Command, target: &Surface, state: &Plann
 }
 
 fn command_supported_by_caps(command: &Command, caps: &Caps) -> bool {
+    if !command_source_formats_supported_by_caps(command, caps) {
+        return false;
+    }
+
     match command {
         Command::PushState
         | Command::PopState
@@ -1637,8 +1684,17 @@ fn command_supported_by_caps(command: &Command, caps: &Caps) -> bool {
                 && caps.stroke_style
                 && (!style.has_dash() || caps.dash_stroke)
         }
-        Command::DrawVertices { mvp, state, .. } => {
+        Command::DrawVertices {
+            texture,
+            mvp,
+            state,
+            ..
+        } => {
             if !caps.profile_3d {
+                return false;
+            }
+
+            if texture.is_some() && !caps.texture_resource {
                 return false;
             }
 
@@ -1665,9 +1721,17 @@ fn command_supported_by_caps(command: &Command, caps: &Caps) -> bool {
             true
         }
         Command::DrawMesh {
-            mesh, mvp, state, ..
+            mesh,
+            texture,
+            mvp,
+            state,
+            ..
         } => {
             if !caps.profile_3d || !caps.mesh_resource || mesh.validate().is_err() {
+                return false;
+            }
+
+            if texture.is_some() && !caps.texture_resource {
                 return false;
             }
 
@@ -1807,9 +1871,16 @@ fn command_supported_by_caps(command: &Command, caps: &Caps) -> bool {
             true
         }
         Command::DrawVerticesTransform {
-            transform, state, ..
+            texture,
+            transform,
+            state,
+            ..
         } => {
             if !caps.profile_3d || !caps.transform_3d || !caps.camera_3d {
+                return false;
+            }
+
+            if texture.is_some() && !caps.texture_resource {
                 return false;
             }
 
@@ -1841,6 +1912,7 @@ fn command_supported_by_caps(command: &Command, caps: &Caps) -> bool {
         }
         Command::DrawMeshTransform {
             mesh,
+            texture,
             transform,
             state,
             ..
@@ -1851,6 +1923,10 @@ fn command_supported_by_caps(command: &Command, caps: &Caps) -> bool {
                 || !caps.camera_3d
                 || mesh.validate().is_err()
             {
+                return false;
+            }
+
+            if texture.is_some() && !caps.texture_resource {
                 return false;
             }
 
@@ -2017,8 +2093,16 @@ fn command_supported_by_caps(command: &Command, caps: &Caps) -> bool {
             true
         }
         Command::DrawVertexArray {
-            array, mvp, state, ..
+            array,
+            texture,
+            mvp,
+            state,
+            ..
         } => {
+            if texture.is_some() && !caps.texture_resource {
+                return false;
+            }
+
             caps.profile_3d
                 && vertex_array_supported_by_caps(array, caps)
                 && (mvp_is_identity(mvp) || caps.mvp_matrix)
@@ -2053,10 +2137,15 @@ fn command_supported_by_caps(command: &Command, caps: &Caps) -> bool {
         }
         Command::DrawVertexArrayTransform {
             array,
+            texture,
             transform,
             state,
             ..
         } => {
+            if texture.is_some() && !caps.texture_resource {
+                return false;
+            }
+
             caps.profile_3d
                 && caps.transform_3d
                 && caps.camera_3d
@@ -2112,6 +2201,12 @@ fn command_supported_by_caps_state(
         return true;
     }
     if !command_supported_by_caps(command, caps) {
+        return false;
+    }
+    if !caps.supports_surface_format(target.format) {
+        return false;
+    }
+    if !caps.supports_blend(command_blend(command)) {
         return false;
     }
     if state.layer_depth > 0 && !caps.layer {
@@ -2201,10 +2296,21 @@ fn fallback_from_outcome(
         return FallbackKind::OrderedDirectSoftware;
     }
 
+    let Some(command) = command else {
+        return FallbackKind::OrderedDirectSoftware;
+    };
+
+    if !caps.supports_surface_format(target.format)
+        || !caps.supports_texture_format(target.format)
+        || !caps.supports_blend(command_blend(command))
+    {
+        return FallbackKind::OrderedDirectSoftware;
+    }
+
     if caps.profile_2d
         && caps.blit
         && caps.filter_nearest
-        && command.map(|cmd| command_has_bounded_fallback(cmd, bounds)) == Some(true)
+        && command_has_bounded_fallback(command, bounds)
     {
         FallbackKind::IndependentPrerender
     } else {

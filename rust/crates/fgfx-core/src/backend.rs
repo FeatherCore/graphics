@@ -8,6 +8,9 @@ use super::types::*;
 pub struct Caps {
     pub profile_2d: bool,
     pub profile_3d: bool,
+    pub surface_formats: u32,
+    pub texture_formats: u32,
+    pub blend_modes: u32,
     pub clip: bool,
     pub clear: bool,
     pub fill_rect: bool,
@@ -61,10 +64,55 @@ pub struct Caps {
 }
 
 impl Caps {
+    pub const fn format_bit(format: Format) -> u32 {
+        match format {
+            Format::Rgba8888 => 1u32 << 1,
+            Format::Argb8888 => 1u32 << 2,
+            Format::Rgb565 => 1u32 << 3,
+            Format::A8 => 1u32 << 4,
+        }
+    }
+
+    pub const fn blend_bit(blend: Blend) -> u32 {
+        match blend {
+            Blend::Replace => 1u32 << 0,
+            Blend::SrcOver => 1u32 << 1,
+            Blend::Add => 1u32 << 2,
+        }
+    }
+
+    pub const fn all_formats() -> u32 {
+        Self::format_bit(Format::Rgba8888)
+            | Self::format_bit(Format::Argb8888)
+            | Self::format_bit(Format::Rgb565)
+            | Self::format_bit(Format::A8)
+    }
+
+    pub const fn all_blends() -> u32 {
+        Self::blend_bit(Blend::Replace)
+            | Self::blend_bit(Blend::SrcOver)
+            | Self::blend_bit(Blend::Add)
+    }
+
+    pub const fn supports_surface_format(&self, format: Format) -> bool {
+        self.surface_formats & Self::format_bit(format) != 0
+    }
+
+    pub const fn supports_texture_format(&self, format: Format) -> bool {
+        self.texture_formats & Self::format_bit(format) != 0
+    }
+
+    pub const fn supports_blend(&self, blend: Blend) -> bool {
+        self.blend_modes & Self::blend_bit(blend) != 0
+    }
+
     pub const fn soft_reference() -> Self {
         Self {
             profile_2d: true,
             profile_3d: true,
+            surface_formats: Self::all_formats(),
+            texture_formats: Self::all_formats(),
+            blend_modes: Self::all_blends(),
             clip: true,
             clear: true,
             fill_rect: true,

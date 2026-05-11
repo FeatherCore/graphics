@@ -72,6 +72,11 @@ static fgfx_caps_t limited_caps(const fgfx_backend_t *backend)
   (void)backend;
   memset(&caps, 0, sizeof(caps));
   caps.profile_2d = true;
+  caps.surface_formats = 1u << FGFX_FORMAT_RGBA8888;
+  caps.texture_formats = caps.surface_formats | (1u << FGFX_FORMAT_A8);
+  caps.blend_modes = (1u << FGFX_BLEND_REPLACE) |
+                     (1u << FGFX_BLEND_SRC_OVER) |
+                     (1u << FGFX_BLEND_ADD);
   caps.clear = true;
   caps.fill_rect = true;
   caps.line = true;
@@ -88,6 +93,49 @@ static fgfx_caps_t no_composite_caps(const fgfx_backend_t *backend)
 
   (void)backend;
   memset(&caps, 0, sizeof(caps));
+  caps.surface_formats = 1u << FGFX_FORMAT_RGBA8888;
+  caps.texture_formats = caps.surface_formats;
+  caps.blend_modes = 1u << FGFX_BLEND_REPLACE;
+  caps.command_list = true;
+  return caps;
+}
+
+static fgfx_caps_t rgba_texture_caps(const fgfx_backend_t *backend)
+{
+  fgfx_caps_t caps;
+
+  (void)backend;
+  memset(&caps, 0, sizeof(caps));
+  caps.profile_2d = true;
+  caps.surface_formats = 1u << FGFX_FORMAT_RGBA8888;
+  caps.texture_formats = 1u << FGFX_FORMAT_RGBA8888;
+  caps.blend_modes = (1u << FGFX_BLEND_REPLACE) |
+                     (1u << FGFX_BLEND_SRC_OVER) |
+                     (1u << FGFX_BLEND_ADD);
+  caps.clear = true;
+  caps.fill_rect = true;
+  caps.blit = true;
+  caps.filter_nearest = true;
+  caps.clip = true;
+  caps.command_list = true;
+  return caps;
+}
+
+static fgfx_caps_t replace_only_caps(const fgfx_backend_t *backend)
+{
+  fgfx_caps_t caps;
+
+  (void)backend;
+  memset(&caps, 0, sizeof(caps));
+  caps.profile_2d = true;
+  caps.surface_formats = 1u << FGFX_FORMAT_RGBA8888;
+  caps.texture_formats = caps.surface_formats;
+  caps.blend_modes = 1u << FGFX_BLEND_REPLACE;
+  caps.clear = true;
+  caps.fill_rect = true;
+  caps.blit = true;
+  caps.filter_nearest = true;
+  caps.clip = true;
   caps.command_list = true;
   return caps;
 }
@@ -106,6 +154,24 @@ static const fgfx_backend_t no_composite_backend =
   "no-composite-null-estimate",
   NULL,
   no_composite_caps,
+  NULL,
+  NULL
+};
+
+static const fgfx_backend_t rgba_texture_backend =
+{
+  "rgba-texture-null-estimate",
+  NULL,
+  rgba_texture_caps,
+  NULL,
+  NULL
+};
+
+static const fgfx_backend_t replace_only_backend =
+{
+  "replace-only-null-estimate",
+  NULL,
+  replace_only_caps,
   NULL,
   NULL
 };
@@ -249,6 +315,154 @@ static void test_frame_plan_default_estimate_and_fallback(void)
   assert(plan.cost.cpu_cycles > 0);
   assert(plan.cost.command_bytes == 64);
   assert(plan.cost.submit_count == 1);
+
+  fgfx_display_list_deinit(&list);
+}
+
+static void test_frame_plan_target_format_falls_back_ordered(void)
+{
+  fgfx_display_list_t list;
+  fgfx_surface_t target = target_surface(32, 32, 0);
+  fgfx_rect_t dirty_storage[4];
+  fgfx_rect_t tile_storage[8];
+  fgfx_barrier_op_t barrier_storage[4];
+  fgfx_render_pass_t pass_storage[2];
+  fgfx_fallback_surface_t surface_storage[1];
+  fgfx_composite_t composite_storage[1];
+  fgfx_region_t dirty;
+  fgfx_region_t tiles;
+  fgfx_barrier_plan_t barriers;
+  fgfx_render_pass_plan_t passes;
+  fgfx_fallback_surface_plan_t surfaces;
+  fgfx_composite_plan_t composites;
+  fgfx_frame_plan_t plan;
+  fgfx_tile_policy_t policy = {32, 32};
+
+  target.format = FGFX_FORMAT_RGB565;
+  target.stride = target.width * 2u;
+  init_plan(&plan, &dirty, &tiles, &barriers, dirty_storage, 4,
+            tile_storage, 8, barrier_storage, 4);
+  bind_pass_plan(&plan, &passes, pass_storage, 2);
+  bind_fallback_plans(&plan, &surfaces, surface_storage, 1,
+                      &composites, composite_storage, 1);
+
+  assert(fgfx_display_list_init(&list, 1) == FGFX_OK);
+  assert(fgfx_dl_fill_rect(&list, (fgfx_rect_t){2, 2, 8, 8},
+                           rgba(255, 0, 0, 255),
+                           FGFX_BLEND_REPLACE) == FGFX_OK);
+
+  assert(fgfx_frame_plan_build(&plan, &list, &target, &limited_backend,
+                               &policy) == FGFX_OK);
+
+  assert(plan.outcomes.native_hardware == 0);
+  assert(plan.outcomes.software_fallback == 1);
+  assert(plan.stats.unsupported_ops == 0);
+  assert(passes.passes[0].kind == FGFX_RENDER_PASS_SOFTWARE);
+  assert(passes.passes[0].fallback ==
+         FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE);
+  assert(surfaces.count == 0);
+  assert(composites.count == 0);
+
+  fgfx_display_list_deinit(&list);
+}
+
+static void test_frame_plan_source_format_falls_back_ordered(void)
+{
+  fgfx_display_list_t list;
+  fgfx_surface_t target = target_surface(32, 32, 0);
+  fgfx_surface_t source;
+  uint8_t source_pixels[16];
+  fgfx_rect_t dirty_storage[4];
+  fgfx_rect_t tile_storage[8];
+  fgfx_barrier_op_t barrier_storage[4];
+  fgfx_render_pass_t pass_storage[2];
+  fgfx_fallback_surface_t surface_storage[1];
+  fgfx_composite_t composite_storage[1];
+  fgfx_region_t dirty;
+  fgfx_region_t tiles;
+  fgfx_barrier_plan_t barriers;
+  fgfx_render_pass_plan_t passes;
+  fgfx_fallback_surface_plan_t surfaces;
+  fgfx_composite_plan_t composites;
+  fgfx_frame_plan_t plan;
+  fgfx_tile_policy_t policy = {32, 32};
+
+  memset(source_pixels, 128, sizeof(source_pixels));
+  memset(&source, 0, sizeof(source));
+  source.width = 4;
+  source.height = 4;
+  source.stride = 4;
+  source.format = FGFX_FORMAT_A8;
+  source.pixels = source_pixels;
+
+  init_plan(&plan, &dirty, &tiles, &barriers, dirty_storage, 4,
+            tile_storage, 8, barrier_storage, 4);
+  bind_pass_plan(&plan, &passes, pass_storage, 2);
+  bind_fallback_plans(&plan, &surfaces, surface_storage, 1,
+                      &composites, composite_storage, 1);
+
+  assert(fgfx_display_list_init(&list, 1) == FGFX_OK);
+  assert(fgfx_dl_blit(&list, &source, (fgfx_rect_t){0, 0, 4, 4},
+                      (fgfx_rect_t){4, 4, 4, 4}, FGFX_FILTER_NEAREST,
+                      FGFX_BLEND_REPLACE,
+                      FGFX_ALPHA_STRAIGHT) == FGFX_OK);
+
+  assert(fgfx_frame_plan_build(&plan, &list, &target,
+                               &rgba_texture_backend, &policy) == FGFX_OK);
+
+  assert(plan.outcomes.native_hardware == 0);
+  assert(plan.outcomes.software_fallback == 1);
+  assert(plan.stats.unsupported_ops == 0);
+  assert(passes.passes[0].kind == FGFX_RENDER_PASS_SOFTWARE);
+  assert(passes.passes[0].fallback ==
+         FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE);
+  assert(surfaces.count == 0);
+  assert(composites.count == 0);
+
+  fgfx_display_list_deinit(&list);
+}
+
+static void test_frame_plan_blend_falls_back_ordered(void)
+{
+  fgfx_display_list_t list;
+  fgfx_surface_t target = target_surface(32, 32, 0);
+  fgfx_rect_t dirty_storage[4];
+  fgfx_rect_t tile_storage[8];
+  fgfx_barrier_op_t barrier_storage[4];
+  fgfx_render_pass_t pass_storage[2];
+  fgfx_fallback_surface_t surface_storage[1];
+  fgfx_composite_t composite_storage[1];
+  fgfx_region_t dirty;
+  fgfx_region_t tiles;
+  fgfx_barrier_plan_t barriers;
+  fgfx_render_pass_plan_t passes;
+  fgfx_fallback_surface_plan_t surfaces;
+  fgfx_composite_plan_t composites;
+  fgfx_frame_plan_t plan;
+  fgfx_tile_policy_t policy = {32, 32};
+
+  init_plan(&plan, &dirty, &tiles, &barriers, dirty_storage, 4,
+            tile_storage, 8, barrier_storage, 4);
+  bind_pass_plan(&plan, &passes, pass_storage, 2);
+  bind_fallback_plans(&plan, &surfaces, surface_storage, 1,
+                      &composites, composite_storage, 1);
+
+  assert(fgfx_display_list_init(&list, 1) == FGFX_OK);
+  assert(fgfx_dl_fill_rect(&list, (fgfx_rect_t){4, 4, 8, 8},
+                           rgba(0, 255, 0, 128),
+                           FGFX_BLEND_ADD) == FGFX_OK);
+
+  assert(fgfx_frame_plan_build(&plan, &list, &target,
+                               &replace_only_backend, &policy) == FGFX_OK);
+
+  assert(plan.outcomes.native_hardware == 0);
+  assert(plan.outcomes.software_fallback == 1);
+  assert(plan.stats.unsupported_ops == 0);
+  assert(passes.passes[0].kind == FGFX_RENDER_PASS_SOFTWARE);
+  assert(passes.passes[0].fallback ==
+         FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE);
+  assert(surfaces.count == 0);
+  assert(composites.count == 0);
 
   fgfx_display_list_deinit(&list);
 }
@@ -686,6 +900,9 @@ int main(void)
   test_frame_plan_collects_dirty_tiles_barriers();
   test_frame_plan_capacity_overflow_flags();
   test_frame_plan_default_estimate_and_fallback();
+  test_frame_plan_target_format_falls_back_ordered();
+  test_frame_plan_source_format_falls_back_ordered();
+  test_frame_plan_blend_falls_back_ordered();
   test_frame_plan_builds_ordered_render_passes();
   test_frame_plan_pass_capacity_overflow();
   test_frame_plan_fallback_without_composite_is_ordered();

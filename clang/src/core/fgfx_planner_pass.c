@@ -3,6 +3,8 @@
 #include <limits.h>
 #include <string.h>
 
+static fgfx_blend_t fgfx_command_blend(const fgfx_command_t *cmd);
+
 static bool fgfx_mvp_is_identity(const float mvp[16])
 {
   static const float identity[16] =
@@ -97,6 +99,119 @@ static bool fgfx_stroke_style_has_dash(
   return style != NULL && style->dash_count > 0;
 }
 
+static bool fgfx_caps_support_format(uint32_t formats,
+                                     fgfx_format_t format)
+{
+  return format >= 0 && (uint32_t)format < 32u &&
+         (formats & (1u << (uint32_t)format)) != 0;
+}
+
+static bool fgfx_caps_support_blend(const fgfx_caps_t *caps,
+                                    fgfx_blend_t blend)
+{
+  return caps != NULL && blend >= 0 && (uint32_t)blend < 32u &&
+         (caps->blend_modes & (1u << (uint32_t)blend)) != 0;
+}
+
+static bool fgfx_texture_surface_supported_by_caps(
+                                      const fgfx_surface_t *surface,
+                                      const fgfx_caps_t *caps)
+{
+  return surface == NULL ||
+         fgfx_caps_support_format(caps->texture_formats, surface->format);
+}
+
+static bool fgfx_material_texture_supported_by_caps(
+                                      const fgfx_material_t *material,
+                                      const fgfx_caps_t *caps)
+{
+  if (material == NULL ||
+      (material->mode != FGFX_MATERIAL_TEXTURED &&
+       material->mode != FGFX_MATERIAL_TEXTURED_VERTEX_COLOR))
+    {
+      return true;
+    }
+
+  return material->texture != NULL &&
+         fgfx_texture_surface_supported_by_caps(material->texture->surface,
+                                                caps);
+}
+
+static bool fgfx_command_source_formats_supported_by_caps(
+                                      const fgfx_command_t *cmd,
+                                      const fgfx_caps_t *caps)
+{
+  if (cmd == NULL || caps == NULL)
+    {
+      return false;
+    }
+
+  switch (cmd->kind)
+    {
+      case FGFX_CMD_BLIT:
+        return fgfx_texture_surface_supported_by_caps(cmd->u.blit.src, caps);
+
+      case FGFX_CMD_BLIT_AFFINE:
+        return fgfx_texture_surface_supported_by_caps(
+            cmd->u.blit_affine.src, caps);
+
+      case FGFX_CMD_MASK_BLEND:
+        return fgfx_texture_surface_supported_by_caps(
+            cmd->u.mask_blend.mask, caps);
+
+      case FGFX_CMD_DRAW_VERTICES:
+        return fgfx_texture_surface_supported_by_caps(
+            cmd->u.draw_vertices.texture, caps);
+
+      case FGFX_CMD_DRAW_MESH:
+        return fgfx_texture_surface_supported_by_caps(
+            cmd->u.draw_mesh.texture, caps);
+
+      case FGFX_CMD_DRAW_VERTICES_TRANSFORM:
+        return fgfx_texture_surface_supported_by_caps(
+            cmd->u.draw_vertices_transform.texture, caps);
+
+      case FGFX_CMD_DRAW_MESH_TRANSFORM:
+        return fgfx_texture_surface_supported_by_caps(
+            cmd->u.draw_mesh_transform.texture, caps);
+
+      case FGFX_CMD_DRAW_VERTEX_ARRAY:
+        return fgfx_texture_surface_supported_by_caps(
+            cmd->u.draw_vertex_array.texture, caps);
+
+      case FGFX_CMD_DRAW_VERTEX_ARRAY_TRANSFORM:
+        return fgfx_texture_surface_supported_by_caps(
+            cmd->u.draw_vertex_array_transform.texture, caps);
+
+      case FGFX_CMD_DRAW_VERTICES_MATERIAL:
+        return fgfx_material_texture_supported_by_caps(
+            cmd->u.draw_vertices_material.material, caps);
+
+      case FGFX_CMD_DRAW_MESH_MATERIAL:
+        return fgfx_material_texture_supported_by_caps(
+            cmd->u.draw_mesh_material.material, caps);
+
+      case FGFX_CMD_DRAW_VERTICES_MATERIAL_TRANSFORM:
+        return fgfx_material_texture_supported_by_caps(
+            cmd->u.draw_vertices_material_transform.material, caps);
+
+      case FGFX_CMD_DRAW_MESH_MATERIAL_TRANSFORM:
+        return fgfx_material_texture_supported_by_caps(
+            cmd->u.draw_mesh_material_transform.material, caps);
+
+      case FGFX_CMD_DRAW_VERTEX_ARRAY_MATERIAL:
+        return fgfx_material_texture_supported_by_caps(
+            cmd->u.draw_vertex_array_material.material, caps);
+
+      case FGFX_CMD_DRAW_VERTEX_ARRAY_MATERIAL_TRANSFORM:
+        return fgfx_material_texture_supported_by_caps(
+            cmd->u.draw_vertex_array_material_transform.material, caps);
+
+      default:
+        return true;
+    }
+}
+
 static bool fgfx_index_buffer_supported_by_caps(
                                       const fgfx_index_buffer_t *indices,
                                       const fgfx_caps_t *caps)
@@ -182,6 +297,11 @@ static bool fgfx_command_supported_by_caps(const fgfx_command_t *cmd,
                                            const fgfx_caps_t *caps)
 {
   if (cmd == NULL || caps == NULL)
+    {
+      return false;
+    }
+
+  if (!fgfx_command_source_formats_supported_by_caps(cmd, caps))
     {
       return false;
     }
@@ -302,6 +422,12 @@ static bool fgfx_command_supported_by_caps(const fgfx_command_t *cmd,
             return false;
           }
 
+        if (cmd->u.draw_vertices.texture != NULL &&
+            !caps->texture_resource)
+          {
+            return false;
+          }
+
         if (!fgfx_mvp_is_identity(cmd->u.draw_vertices.mvp) &&
             !caps->mvp_matrix)
           {
@@ -340,6 +466,11 @@ static bool fgfx_command_supported_by_caps(const fgfx_command_t *cmd,
         {
           const fgfx_mesh_t *mesh = cmd->u.draw_mesh.mesh;
           if (!caps->profile_3d || !caps->mesh_resource || mesh == NULL)
+            {
+              return false;
+            }
+
+          if (cmd->u.draw_mesh.texture != NULL && !caps->texture_resource)
             {
               return false;
             }
@@ -550,6 +681,12 @@ static bool fgfx_command_supported_by_caps(const fgfx_command_t *cmd,
             return false;
           }
 
+        if (cmd->u.draw_vertices_transform.texture != NULL &&
+            !caps->texture_resource)
+          {
+            return false;
+          }
+
         if (cmd->u.draw_vertices_transform.transform.has_normal_matrix &&
             !caps->normal_matrix_3d)
           {
@@ -593,6 +730,12 @@ static bool fgfx_command_supported_by_caps(const fgfx_command_t *cmd,
           if (!caps->profile_3d || !caps->mesh_resource ||
               !caps->transform_3d || !caps->camera_3d || !caps->mvp_matrix ||
               mesh == NULL)
+            {
+              return false;
+            }
+
+          if (cmd->u.draw_mesh_transform.texture != NULL &&
+              !caps->texture_resource)
             {
               return false;
             }
@@ -816,6 +959,12 @@ static bool fgfx_command_supported_by_caps(const fgfx_command_t *cmd,
             return false;
           }
 
+        if (cmd->u.draw_vertex_array.texture != NULL &&
+            !caps->texture_resource)
+          {
+            return false;
+          }
+
         if (!fgfx_index_buffer_supported_by_caps(
                 cmd->u.draw_vertex_array.array->index_buffer, caps))
           {
@@ -863,6 +1012,12 @@ static bool fgfx_command_supported_by_caps(const fgfx_command_t *cmd,
             !caps->vertex_streams || !caps->transform_3d ||
             !caps->camera_3d || !caps->mvp_matrix ||
             cmd->u.draw_vertex_array_transform.array == NULL)
+          {
+            return false;
+          }
+
+        if (cmd->u.draw_vertex_array_transform.texture != NULL &&
+            !caps->texture_resource)
           {
             return false;
           }
@@ -933,6 +1088,17 @@ bool fgfx_command_supported_by_caps_state(
     }
 
   if (!fgfx_command_supported_by_caps(cmd, caps))
+    {
+      return false;
+    }
+
+  if (target != NULL &&
+      !fgfx_caps_support_format(caps->surface_formats, target->format))
+    {
+      return false;
+    }
+
+  if (!fgfx_caps_support_blend(caps, fgfx_command_blend(cmd)))
     {
       return false;
     }
@@ -1114,6 +1280,14 @@ fgfx_classify_fallback(const fgfx_command_t *cmd,
     }
 
   if (fgfx_path_uses_non_default_state(cmd, state, target))
+    {
+      return FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE;
+    }
+
+  if (cmd == NULL || caps == NULL || target == NULL ||
+      !fgfx_caps_support_format(caps->surface_formats, target->format) ||
+      !fgfx_caps_support_format(caps->texture_formats, target->format) ||
+      !fgfx_caps_support_blend(caps, fgfx_command_blend(cmd)))
     {
       return FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE;
     }
@@ -2095,4 +2269,3 @@ void fgfx_frame_plan_count_fallback_cache(fgfx_frame_plan_t *plan)
         }
     }
 }
-

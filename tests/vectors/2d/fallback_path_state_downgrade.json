@@ -1,0 +1,64 @@
+{
+  "name": "2d-fallback-path-state-downgrade",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [4, 4, 18, 18]
+    },
+    {
+      "op": "set_opacity",
+      "opacity": 160
+    },
+    {
+      "op": "set_transform",
+      "transform": [65536, 0, 196608, 0, 65536, 65536]
+    },
+    {
+      "op": "fill_path",
+      "points": [[2, 2], [14, 2], [8, 14]],
+      "color": [255, 0, 0, 255],
+      "blend": "src_over"
+    },
+    {
+      "op": "stroke_path",
+      "points": [[2, 14], [14, 14], [8, 4]],
+      "closed": true,
+      "color": [0, 180, 255, 255],
+      "blend": "add"
+    },
+    {
+      "op": "pop_state"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "pixel_not": [10, 8],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "pixel_not": [10, 15],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "pixel": [25, 25],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

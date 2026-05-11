@@ -388,6 +388,9 @@ impl NemaBackend {
     pub fn gfx_like() -> Self {
         Self::new(Caps {
             profile_2d: true,
+            surface_formats: Caps::format_bit(Format::Rgba8888),
+            texture_formats: Caps::format_bit(Format::Rgba8888) | Caps::format_bit(Format::A8),
+            blend_modes: Caps::all_blends(),
             clip: true,
             clear: true,
             fill_rect: true,

@@ -54,6 +54,11 @@ static fgfx_caps_t limited_caps(const fgfx_backend_t *backend)
   (void)backend;
   memset(&caps, 0, sizeof(caps));
   caps.profile_2d = true;
+  caps.surface_formats = 1u << FGFX_FORMAT_RGBA8888;
+  caps.texture_formats = caps.surface_formats | (1u << FGFX_FORMAT_A8);
+  caps.blend_modes = (1u << FGFX_BLEND_REPLACE) |
+                     (1u << FGFX_BLEND_SRC_OVER) |
+                     (1u << FGFX_BLEND_ADD);
   caps.clear = true;
   caps.fill_rect = true;
   caps.line = true;

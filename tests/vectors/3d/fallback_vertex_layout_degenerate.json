@@ -1,0 +1,73 @@
+{
+  "name": "3d-fallback-vertex-layout-degenerate",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 24,
+    "height": 24,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "vertex_arrays": {
+    "mixed": {
+      "primitive": "triangles",
+      "vertex_count": 6,
+      "streams": [
+        {
+          "stride": 12,
+          "f32": [
+            0.0, 0.0, 0.2,
+            0.0, 0.0, 0.2,
+            0.0, 0.0, 0.2,
+            -0.75, -0.75, 0.3,
+            0.75, -0.75, 0.3,
+            0.0, 0.75, 0.3
+          ]
+        },
+        {
+          "stride": 4,
+          "bytes": [
+            255, 0, 0, 255,
+            255, 0, 0, 255,
+            255, 0, 0, 255,
+            0, 255, 160, 255,
+            0, 255, 160, 255,
+            0, 255, 160, 255
+          ]
+        }
+      ],
+      "attributes": [
+        {"attribute": "position", "format": "float3", "stream": 0, "offset": 0},
+        {"attribute": "color0", "format": "u8x4_unorm", "stream": 1, "offset": 0}
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_vertex_array",
+      "vertex_array": "mixed",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel_not": [12, 12],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "depth_less_than": [12, 12, 1.0]
+    },
+    {
+      "pixel": [2, 2],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

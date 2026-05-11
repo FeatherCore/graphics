@@ -605,6 +605,19 @@ list command is inserted in v1.  If the caller-provided C plan storage or the
 Rust planner limits are too small, the pass downgrades back to
 `OrderedDirectSoftware` and the overflow is visible in frame-plan stats.
 
+Software Oracle / Fallback Intervention v1 fixes the current implementation
+contract for that path.  The ordinary render, vector dump, SDL viewer, and
+golden verification paths still execute the complete software oracle.  The
+opt-in planned path may independently prerender only bounded 2D fallback whose
+state is safe and whose target format, source texture format, blend/filter
+mode, scratch/workspace, composite ability, and cache key are all supported by
+the selected backend contract.  Path, mask, and affine fallback use that path
+only when those conditions are true.  3D fallback, layer fallback, readback
+risk, unsafe or stateful paths, and workspace shortage stay
+`OrderedDirectSoftware`.  A pass that cannot be rendered correctly through the
+software fallback model must report `Unsupported`; it must not silently appear
+successful.
+
 The ideal path is an independent, cacheable fallback:
 
 ```text
@@ -1193,8 +1206,10 @@ correctness:
   transformed textured meshes; 3D Vertex Layout / Attribute Stream Model v1
   vectors for interleaved, separate-stream, and material-transform vertex
   arrays; 2D Golden/Vector Coverage v3 vectors for gradient state, bilinear
-  alpha blit, even-odd path edges, and dash-phase strokes; check-all validates
-  74 scenes
+  alpha blit, even-odd path edges, and dash-phase strokes; Software Oracle /
+  Fallback Intervention v1 vectors for fallback cache timing, mask cache,
+  path downgrade, layer workspace, depth/stencil, sampler, vertex-layout, and
+  clip/culling edges; check-all validates 82 scenes
   NemaGFX-like Affine Blit v2 vector and golden baseline
   BlitAffine rotate/shear vector and golden baseline
 
@@ -1570,8 +1585,8 @@ opacity, transform, `SrcOver`, and `Add`; bilinear blits with straight and
 premultiplied alpha under clip; even-odd path behavior with degenerate path
 input; and dash-phase styled strokes with cap extension, closed joins, and
 clip boundaries. No public API, vector schema, renderer capability, or hardware
-backend contract changes in this stage. The committed golden set now contains
-74 scenes.
+backend contract changes in this stage. The committed golden set then
+contained 74 scenes before later fallback/oracle vectors raised it to 82.
 
 Ordered Frame Graph / Multi-Pass API v1 promotes the existing vector-only
 multi-pass/offscreen feedback path into public Clang/C and Rust APIs. It is an
@@ -1643,6 +1658,18 @@ Public Rust APIs, backend traits, frame graph callbacks, and image decode
 callbacks now return typed errors; tests assert status categories instead of
 string messages. A Clang/C API contract test fixes representative
 `Invalid`, `NoMem`, `Unsupported`, and `Overflow` public error paths.
+
+Software Oracle / Fallback Intervention v1 pauses real hardware, SDK, submit,
+and register-emulator work and tightens FGFX itself. The full software oracle
+remains the correctness authority for render/vector/golden paths. Rust `Caps`
+now carries `surface_formats`, `texture_formats`, and `blend_modes` helpers
+aligned with the C `fgfx_caps_t` bit contract, and both planners use target
+format, source texture format, blend, filter, layer, scratch/workspace, and
+cache-key safety to choose native, independent prerender, ordered direct
+software, or explicit `Unsupported`. Safe bounded 2D fallback can independently
+prerender and composite; unsafe path/mask/affine cases, layers, 3D, readback
+risk, and workspace shortage remain ordered direct software. Eight shared
+vectors raise the committed golden corpus to 82 scenes.
 ```
 
 ## Roadmap Snapshot
@@ -1661,8 +1688,10 @@ current correctness baseline:
   Clang/C and Rust software oracles
   C/Rust implementation behavior aligned by shared vectors and golden gate
   Rust typed error/status model aligned with C fgfx_status_t
-  74 committed golden scenes
-  C 12/12, Rust workspace 184 tests, check-all 74 scenes
+  backend format/blend capability contract aligned across C and Rust
+  planned fallback intervention rules covered by C/Rust contract tests
+  82 committed golden scenes
+  C 12/12, Rust workspace 195 tests, check-all 82 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and
@@ -1674,29 +1703,46 @@ current hardware boundary:
   DMA2D-like blitter encoder exists
   NemaGFX-like 2D command-list encoder exists
   no backend is allowed to claim support for semantics it cannot encode
+  these hardware-shaped encoders are validation scaffolds only
   no real hardware submit, SDK dependency, or register emulator is active yet
 ```
 
 Near-term execution order:
 
 ```text
-1. Backend contract hardening
-   - use Trace, Blitter2D, and Nema-like encoders as protocol validation tools
-   - keep unsupported work as explicit software fallback, not silent success
-   - defer real hardware and register-emulator work until the contract is stable
+1. Software oracle edge closure
+   - keep the full soft backend as the correctness oracle for the current
+     protocol before expanding hardware work
+   - add targeted 2D/3D vectors for uncovered state, resource, cache, and
+     fallback combinations
+   - keep pixel output strict through shared C/Rust golden comparison
 
 2. Public API and FFI follow-up audit
    - keep C ABI unchanged unless a versioned break is explicitly planned
    - keep Rust typed status categories aligned with C status values
    - keep generated vectors using public APIs rather than private shortcuts
 
-3. Diagnostic artifact ergonomics
+3. Fallback diagnostics ergonomics
+   - make full-soft, ordered direct software, independent prerender, cache
+     hit/miss/store failure, downgrade, and unsupported outcomes obvious in
+     plan stats and trace artifacts
+   - keep downgrade reasons grouped as unsafe state, insufficient workspace or
+     scratch, missing composite, unstable cache key, and unsupported blend or
+     format
+
+4. Diagnostic artifact ergonomics
    - make trace/plan/cost/hazard/barrier outputs easier to inspect beside
      golden pixel artifacts
    - keep graph hazard and graph barrier plans declarative and auditable
    - preserve ordered graph semantics until a scheduler is explicitly added
 
-4. Golden/vector coverage expansion for remaining edge cases
+5. Backend contract hardening follow-up
+   - use Trace, Blitter2D, and Nema-like encoders as protocol validation tools
+   - keep unsupported work explicit, not silent success
+   - defer real hardware and register-emulator work until the software oracle
+     and planner contract remain stable under broader vectors
+
+6. Golden/vector coverage expansion for remaining edge cases
    - add targeted vectors for uncovered public state and command combinations
    - keep strict PPM/RGBA hash comparison
    - require check-all artifacts for every correctness-changing stage

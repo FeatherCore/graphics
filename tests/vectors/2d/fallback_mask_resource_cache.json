@@ -1,0 +1,68 @@
+{
+  "name": "2d-fallback-mask-resource-cache",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 24,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "soft_mask": {
+      "format": "A8",
+      "width": 4,
+      "height": 4,
+      "values": [
+        0, 64, 128, 255,
+        64, 128, 255, 128,
+        128, 255, 128, 64,
+        255, 128, 64, 0
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [10, 10, 10, 255]
+    },
+    {
+      "op": "fill_rect",
+      "rect": [3, 3, 18, 18],
+      "color": [40, 40, 60, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "mask_blend",
+      "mask": "soft_mask",
+      "mask_rect": [0, 0, 4, 4],
+      "dst_rect": [6, 6, 12, 12],
+      "color": [255, 80, 40, 255],
+      "blend": "src_over"
+    },
+    {
+      "op": "mask_blend",
+      "mask": "soft_mask",
+      "mask_rect": [0, 0, 4, 4],
+      "dst_rect": [8, 8, 8, 8],
+      "color": [20, 120, 255, 192],
+      "blend": "add"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [1, 1],
+      "rgba": [10, 10, 10, 255]
+    },
+    {
+      "pixel": [4, 4],
+      "rgba": [40, 40, 60, 255]
+    },
+    {
+      "pixel_not": [10, 10],
+      "rgba": [40, 40, 60, 255]
+    },
+    {
+      "pixel_not": [15, 15],
+      "rgba": [40, 40, 60, 255]
+    }
+  ]
+}

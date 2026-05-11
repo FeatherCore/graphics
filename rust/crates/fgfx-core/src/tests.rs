@@ -3,6 +3,8 @@ use super::*;
 struct TestBackend;
 struct LimitedBackend;
 struct NoCompositeBackend;
+struct RgbaTextureBackend;
+struct ReplaceOnlyBackend;
 
 impl Backend for TestBackend {
     fn name(&self) -> &'static str {
@@ -26,6 +28,9 @@ impl Backend for LimitedBackend {
     fn caps(&self) -> Caps {
         Caps {
             profile_2d: true,
+            surface_formats: Caps::format_bit(Format::Rgba8888),
+            texture_formats: Caps::format_bit(Format::Rgba8888) | Caps::format_bit(Format::A8),
+            blend_modes: Caps::all_blends(),
             clear: true,
             fill_rect: true,
             line: true,
@@ -49,6 +54,61 @@ impl Backend for NoCompositeBackend {
 
     fn caps(&self) -> Caps {
         Caps {
+            surface_formats: Caps::format_bit(Format::Rgba8888),
+            texture_formats: Caps::format_bit(Format::Rgba8888),
+            blend_modes: Caps::blend_bit(Blend::Replace),
+            command_list: true,
+            ..Caps::default()
+        }
+    }
+
+    fn render(&self, _list: &DisplayList, _target: &mut Surface) -> FgfxResult<Diagnostics> {
+        unreachable!("frame planner tests do not render")
+    }
+}
+
+impl Backend for RgbaTextureBackend {
+    fn name(&self) -> &'static str {
+        "rgba-texture-native"
+    }
+
+    fn caps(&self) -> Caps {
+        Caps {
+            profile_2d: true,
+            surface_formats: Caps::format_bit(Format::Rgba8888),
+            texture_formats: Caps::format_bit(Format::Rgba8888),
+            blend_modes: Caps::all_blends(),
+            clear: true,
+            fill_rect: true,
+            blit: true,
+            filter_nearest: true,
+            clip: true,
+            command_list: true,
+            ..Caps::default()
+        }
+    }
+
+    fn render(&self, _list: &DisplayList, _target: &mut Surface) -> FgfxResult<Diagnostics> {
+        unreachable!("frame planner tests do not render")
+    }
+}
+
+impl Backend for ReplaceOnlyBackend {
+    fn name(&self) -> &'static str {
+        "replace-only-native"
+    }
+
+    fn caps(&self) -> Caps {
+        Caps {
+            profile_2d: true,
+            surface_formats: Caps::format_bit(Format::Rgba8888),
+            texture_formats: Caps::format_bit(Format::Rgba8888),
+            blend_modes: Caps::blend_bit(Blend::Replace),
+            clear: true,
+            fill_rect: true,
+            blit: true,
+            filter_nearest: true,
+            clip: true,
             command_list: true,
             ..Caps::default()
         }
@@ -61,6 +121,17 @@ impl Backend for NoCompositeBackend {
 
 fn rgba(r: u8, g: u8, b: u8, a: u8) -> Color {
     Color::rgba(r, g, b, a)
+}
+
+fn planner_contract_limits() -> FramePlanLimits {
+    FramePlanLimits {
+        dirty_capacity: 4,
+        tile_capacity: 8,
+        barrier_capacity: 4,
+        pass_capacity: 4,
+        fallback_surface_capacity: 2,
+        composite_capacity: 2,
+    }
 }
 
 #[test]
@@ -1092,6 +1163,77 @@ fn frame_plan_default_estimate_and_software_fallback() {
         plan.synthetic_composites[0].eligible_backend,
         PlannedBackend::Native
     );
+}
+
+#[test]
+fn planner_target_format_gap_uses_ordered_soft_fallback() {
+    let target = Surface::new(32, 32, Format::Rgb565);
+    let mut list = DisplayList::default();
+    list.fill_rect(Rect::new(2, 2, 8, 8), rgba(255, 0, 0, 255), Blend::Replace);
+
+    let plan = list.plan_for_backend(
+        &target,
+        &LimitedBackend,
+        TilePolicy::default(),
+        planner_contract_limits(),
+    );
+
+    assert_eq!(plan.outcomes.native_hardware, 0);
+    assert_eq!(plan.outcomes.software_fallback, 1);
+    assert_eq!(plan.stats.unsupported_ops, 0);
+    assert_eq!(plan.passes[0].kind, RenderPassKind::Software);
+    assert_eq!(plan.passes[0].fallback, FallbackKind::OrderedDirectSoftware);
+    assert!(plan.fallback_surfaces.is_empty());
+}
+
+#[test]
+fn planner_source_format_gap_uses_ordered_soft_fallback() {
+    let target = Surface::new(32, 32, Format::Rgba8888);
+    let source = Surface::new(4, 4, Format::A8);
+    let mut list = DisplayList::default();
+    list.commands.push(Command::Blit {
+        src: source,
+        src_rect: Rect::new(0, 0, 4, 4),
+        dst_rect: Rect::new(4, 4, 4, 4),
+        filter: Filter::Nearest,
+        blend: Blend::Replace,
+        alpha_mode: AlphaMode::Straight,
+    });
+
+    let plan = list.plan_for_backend(
+        &target,
+        &RgbaTextureBackend,
+        TilePolicy::default(),
+        planner_contract_limits(),
+    );
+
+    assert_eq!(plan.outcomes.native_hardware, 0);
+    assert_eq!(plan.outcomes.software_fallback, 1);
+    assert_eq!(plan.stats.unsupported_ops, 0);
+    assert_eq!(plan.passes[0].kind, RenderPassKind::Software);
+    assert_eq!(plan.passes[0].fallback, FallbackKind::OrderedDirectSoftware);
+    assert!(plan.fallback_surfaces.is_empty());
+}
+
+#[test]
+fn planner_blend_gap_uses_ordered_soft_fallback() {
+    let target = Surface::new(32, 32, Format::Rgba8888);
+    let mut list = DisplayList::default();
+    list.fill_rect(Rect::new(4, 4, 8, 8), rgba(0, 255, 0, 128), Blend::Add);
+
+    let plan = list.plan_for_backend(
+        &target,
+        &ReplaceOnlyBackend,
+        TilePolicy::default(),
+        planner_contract_limits(),
+    );
+
+    assert_eq!(plan.outcomes.native_hardware, 0);
+    assert_eq!(plan.outcomes.software_fallback, 1);
+    assert_eq!(plan.stats.unsupported_ops, 0);
+    assert_eq!(plan.passes[0].kind, RenderPassKind::Software);
+    assert_eq!(plan.passes[0].fallback, FallbackKind::OrderedDirectSoftware);
+    assert!(plan.fallback_surfaces.is_empty());
 }
 
 #[test]

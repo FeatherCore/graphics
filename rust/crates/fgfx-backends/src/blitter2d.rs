@@ -209,6 +209,9 @@ impl Blitter2dBackend {
     pub fn dma2d_like() -> Self {
         Self::new(Caps {
             profile_2d: true,
+            surface_formats: Caps::format_bit(Format::Rgba8888),
+            texture_formats: Caps::format_bit(Format::Rgba8888),
+            blend_modes: Caps::blend_bit(Blend::Replace) | Caps::blend_bit(Blend::SrcOver),
             clip: true,
             clear: true,
             fill_rect: true,

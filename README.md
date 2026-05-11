@@ -39,8 +39,13 @@ prototype files into maintainable modules. Rust public APIs now return typed
 cross-language contract. Planner/frame-graph diagnostics now have field-level
 C/Rust contract coverage for plan summary flags, graph hazard/resource events,
 resource transitions, graph barriers, and typed overflow/unsupported outcomes.
-The latest verified gate is C 12/12, Rust workspace 184 tests, and `check-all`
-74 scenes.
+Software Oracle / Fallback Intervention v1 keeps the default render/vector/
+golden path on the full soft oracle, aligns Rust `Caps` format/blend fields
+with C `fgfx_caps_t`, and makes planned fallback intervention explicit:
+bounded safe 2D may prerender and composite, while unsafe state, layer, 3D,
+workspace-shortage, readback-risk, and unsupported cases remain ordered direct
+software or explicit `Unsupported`. The latest verified gate is C 12/12, Rust
+workspace 195 tests, and `check-all` 82 scenes.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
@@ -62,8 +67,12 @@ and nested path/mask groups. Later 3D resource, lighting, transform, and
 vertex-layout stages extend the committed corpus to 70 scenes. 2D Golden/Vector
 Coverage v3 adds four more edge scenes for gradient state, bilinear alpha
 blits, even-odd path edges, and dash-phase strokes, bringing the corpus to
-74 scenes. `check-all` is the recommended verification gate and leaves C/Rust
-PPM/RGBA artifacts under `build/golden-check/`.
+74 scenes. Software Oracle / Fallback Intervention v1 adds eight more scenes
+for fallback gradient/cache timing, mask resource cache behavior, path state
+downgrade, layer workspace edges, depth/stencil edges, sampler wrap/filter
+edges, degenerate vertex layouts, and clip/culling boundaries, bringing the
+corpus to 82 scenes. `check-all` is the recommended verification gate and
+leaves C/Rust PPM/RGBA artifacts under `build/golden-check/`.
 2D Shape/Stroke Oracle Completeness v1 adds rounded-rectangle and
 ellipse/circle fill/stroke commands to the software oracle, including clip,
 transform, opacity, and layer coverage. Hardware-shaped encoders do not claim
@@ -222,6 +231,15 @@ both can cache converted/decoded image, mask, and glyph-atlas surfaces by
 shelf allocation, bitmap upload, generation bumping, and mask-surface views.
 It is still infrastructure only; no image decoder, font rasterizer, hardware
 submit path, vector dump path, or SDL viewer path depends on it.
+Software Oracle / Fallback Intervention v1 tightens the current execution
+boundary without adding hardware work. Rust `Caps` now exposes
+`surface_formats`, `texture_formats`, and `blend_modes` helpers matching the C
+capability bits; planners on both sides use target format, source texture
+format, blend, filter, layer, scratch, workspace, and cache-safety conditions
+when deciding native, independent fallback, ordered direct software, or
+explicit unsupported outcomes. The soft backend declares the full current
+protocol capability set, while hardware-shaped backends remain contract test
+fixtures until real submit/register work resumes later.
 Glyph/Conversion Cache Users + Golden Artifact Manifest v1 adds the first
 user-facing helpers on top of that scaffold: glyph runs can expand atlas
 entries into ordinary `MaskBlend` commands, and same-size surface conversion
@@ -364,9 +382,11 @@ scenes. 3D Vertex Layout / Attribute Stream Model v1 adds interleaved,
 separate-stream, and material-transform vertex-array vectors; the committed
 golden corpus reaches 70 scenes. 2D Golden/Vector Coverage v3 adds gradient
 state, bilinear alpha blit, even-odd path, and dash-phase stroke edge scenes;
-the committed golden corpus now contains 74 scenes. Ordered Frame Graph /
-Multi-Pass API v1 does not add scenes; it productizes the existing multi-pass
-behavior and keeps the current corpus unchanged.
+the committed golden corpus then reached 74 scenes. Software Oracle / Fallback
+Intervention v1 adds fallback/cache/workspace and 3D edge scenes for the
+software oracle and raises the committed corpus to 82 scenes. Ordered Frame
+Graph / Multi-Pass API v1 does not add scenes; it productizes the existing
+multi-pass behavior and keeps that corpus unchanged.
 The default renderer, vector dump, and SDL viewer remain on the full software
 oracle path.
 
