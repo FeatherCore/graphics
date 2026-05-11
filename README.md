@@ -37,7 +37,7 @@ prototype files into maintainable modules. Rust public APIs now return typed
 `FgfxResult<T>` errors carrying an `FgfxStatus` that matches the C
 `fgfx_status_t` contract; detailed messages remain diagnostic text, not the
 cross-language contract. The latest verified gate is C 12/12, Rust workspace
-180 tests, and `check-all` 70 scenes.
+184 tests, and `check-all` 74 scenes.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
@@ -56,9 +56,11 @@ opacity, nested offscreen composition, and layer interaction with path/3D
 drawing. Layer Planned Executor + Planner Tightening v1 adds four additional
 layer scenes for empty groups, clipped composites, transform-prefixed groups,
 and nested path/mask groups. Later 3D resource, lighting, transform, and
-vertex-layout stages extend the committed corpus to 70 scenes. `check-all` is
-the recommended verification gate and leaves C/Rust PPM/RGBA artifacts under
-`build/golden-check/`.
+vertex-layout stages extend the committed corpus to 70 scenes. 2D Golden/Vector
+Coverage v3 adds four more edge scenes for gradient state, bilinear alpha
+blits, even-odd path edges, and dash-phase strokes, bringing the corpus to
+74 scenes. `check-all` is the recommended verification gate and leaves C/Rust
+PPM/RGBA artifacts under `build/golden-check/`.
 2D Shape/Stroke Oracle Completeness v1 adds rounded-rectangle and
 ellipse/circle fill/stroke commands to the software oracle, including clip,
 transform, opacity, and layer coverage. Hardware-shaped encoders do not claim
@@ -353,9 +355,11 @@ adds model lighting, camera view/projection, non-uniform normal-matrix, and
 transformed textured mesh vectors; the committed golden corpus now contains 67
 scenes. 3D Vertex Layout / Attribute Stream Model v1 adds interleaved,
 separate-stream, and material-transform vertex-array vectors; the committed
-golden corpus now contains 70 scenes. Ordered Frame Graph / Multi-Pass API v1
-does not add scenes; it productizes the existing multi-pass behavior and keeps
-the current corpus unchanged.
+golden corpus reaches 70 scenes. 2D Golden/Vector Coverage v3 adds gradient
+state, bilinear alpha blit, even-odd path, and dash-phase stroke edge scenes;
+the committed golden corpus now contains 74 scenes. Ordered Frame Graph /
+Multi-Pass API v1 does not add scenes; it productizes the existing multi-pass
+behavior and keeps the current corpus unchanged.
 The default renderer, vector dump, and SDL viewer remain on the full software
 oracle path.
 

@@ -1192,7 +1192,9 @@ correctness:
   model lighting, camera view/projection, non-uniform normal matrices, and
   transformed textured meshes; 3D Vertex Layout / Attribute Stream Model v1
   vectors for interleaved, separate-stream, and material-transform vertex
-  arrays; check-all validates 70 scenes
+  arrays; 2D Golden/Vector Coverage v3 vectors for gradient state, bilinear
+  alpha blit, even-odd path edges, and dash-phase strokes; check-all validates
+  74 scenes
   NemaGFX-like Affine Blit v2 vector and golden baseline
   BlitAffine rotate/shear vector and golden baseline
 
@@ -1562,6 +1564,15 @@ paths. Hardware-shaped encoders do not gain native 3D support in this stage;
 they continue to diagnose these draws as ordered software fallback. Three
 vertex-layout vectors raise the committed golden set to 70 scenes.
 
+2D Golden/Vector Coverage v3 adds four focused edge scenes on top of the
+existing 2D oracle. The new vectors cover gradient rendering under clip,
+opacity, transform, `SrcOver`, and `Add`; bilinear blits with straight and
+premultiplied alpha under clip; even-odd path behavior with degenerate path
+input; and dash-phase styled strokes with cap extension, closed joins, and
+clip boundaries. No public API, vector schema, renderer capability, or hardware
+backend contract changes in this stage. The committed golden set now contains
+74 scenes.
+
 Ordered Frame Graph / Multi-Pass API v1 promotes the existing vector-only
 multi-pass/offscreen feedback path into public Clang/C and Rust APIs. It is an
 ordered executor rather than a scheduler: passes run exactly in caller order,
@@ -1642,8 +1653,8 @@ current correctness baseline:
   Clang/C and Rust software oracles
   C/Rust implementation behavior aligned by shared vectors and golden gate
   Rust typed error/status model aligned with C fgfx_status_t
-  70 committed golden scenes
-  C 12/12, Rust workspace 180 tests, check-all 70 scenes
+  74 committed golden scenes
+  C 12/12, Rust workspace 184 tests, check-all 74 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   large prototype files and C core responsibilities split into maintainable modules
