@@ -1,0 +1,73 @@
+{
+  "name": "3d-perspective-texture-wrap-clip-edges",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "resources": {
+    "checker": {
+      "format": "RGBA8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [255, 64, 64, 255],
+        [64, 255, 64, 255],
+        [64, 64, 255, 255],
+        [255, 255, 255, 255]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [2, 4, 6, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-1.25, -0.85, 0.35, 1.0, -0.35, 0.10, [255, 255, 255, 255]],
+        [1.15, -0.75, 0.35, 1.0, 1.85, 0.10, [255, 255, 255, 255]],
+        [0.10, 1.25, 0.35, 1.0, 0.65, 1.75, [255, 255, 255, 255]]
+      ],
+      "texture": "checker",
+      "texture_filter": "bilinear",
+      "wrap_u": "repeat",
+      "wrap_v": "clamp",
+      "mvp": [
+        0.92, 0.0, 0.0, 0.0,
+        0.0, 0.92, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.45,
+        0.0, 0.0, 0.0, 1.0
+      ],
+      "viewport": [2, 2, 28, 28],
+      "depth_range": [0.15, 0.85],
+      "depth_clip": true,
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel_not": [16, 16],
+      "rgba": [2, 4, 6, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 1.0]
+    },
+    {
+      "pixel": [0, 0],
+      "rgba": [2, 4, 6, 255]
+    },
+    {
+      "pixel": [31, 31],
+      "rgba": [2, 4, 6, 255]
+    }
+  ]
+}

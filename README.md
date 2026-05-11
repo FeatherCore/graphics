@@ -46,8 +46,11 @@ bounded safe 2D may prerender and composite, while unsafe state, layer, 3D,
 workspace-shortage, readback-risk, and unsupported cases remain ordered direct
 software or explicit `Unsupported`. Software Oracle Edge Closure v2 keeps that
 contract small-scene based and adds more 2D/3D oracle edge coverage without
-adding hardware work. The latest verified gate is C 12/12, Rust workspace 202
-tests, and `check-all` 88 scenes.
+adding hardware work. Software Oracle Vector Coverage v3 extends the same
+small-vector strategy across state restore, source-boundary blits, degenerate
+path/stroke layers, point/line stencil reads, u32 indexed geometry, and
+perspective textured clipping. The latest verified gate is C 12/12, Rust
+workspace 208 tests, and `check-all` 94 scenes.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
@@ -76,7 +79,11 @@ edges, degenerate vertex layouts, and clip/culling boundaries, bringing the
 corpus to 82 scenes. Software Oracle Edge Closure v2 adds six scenes for
 affine state/alpha, layer format/blend, styled shape degenerates, vertex-layout
 offset padding, depth/stencil/color-mask interlock, and material light/clip/
-transform edges, bringing the corpus to 88 scenes. `check-all` is the
+transform edges, bringing the corpus to 88 scenes. Software Oracle Vector
+Coverage v3 adds six more scenes for state restore through layer replay,
+source-boundary format blits, degenerate path/stroke layers, point/line
+stencil reads, u32 indexed cull/transform behavior, and perspective textured
+clip/wrap behavior, bringing the corpus to 94 scenes. `check-all` is the
 recommended verification gate and leaves C/Rust PPM/RGBA artifacts under
 `build/golden-check/`.
 2D Shape/Stroke Oracle Completeness v1 adds rounded-rectangle and
@@ -395,9 +402,10 @@ the committed golden corpus then reached 74 scenes. Software Oracle / Fallback
 Intervention v1 adds fallback/cache/workspace and 3D edge scenes for the
 software oracle and raises the committed corpus to 82 scenes. Software Oracle
 Edge Closure v2 adds six additional 2D/3D edge scenes and raises the committed
-corpus to 88 scenes. Ordered Frame Graph / Multi-Pass API v1 does not add
-scenes; it productizes the existing multi-pass behavior and keeps that corpus
-unchanged.
+corpus to 88 scenes. Software Oracle Vector Coverage v3 adds six more
+small-scene oracle vectors and raises the committed corpus to 94 scenes.
+Ordered Frame Graph / Multi-Pass API v1 does not add scenes; it productizes the
+existing multi-pass behavior and keeps that corpus unchanged.
 The default renderer, vector dump, and SDL viewer remain on the full software
 oracle path.
 

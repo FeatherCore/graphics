@@ -1,0 +1,107 @@
+{
+  "name": "3d-point-line-stencil-depth-edges",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true,
+    "stencil": true
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [10, 20, 30, 255],
+      "depth": 1.0,
+      "stencil": 0
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-0.95, 0.95, 0.4, 1.0, 0.0, 0.0, [255, 0, 0, 255]],
+        [-0.05, 0.95, 0.4, 1.0, 0.0, 0.0, [255, 0, 0, 255]],
+        [-0.95, 0.05, 0.4, 1.0, 0.0, 0.0, [255, 0, 0, 255]]
+      ],
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "replace",
+      "color_write_mask": "none",
+      "stencil": {
+        "enabled": true,
+        "func": "always",
+        "reference": 2,
+        "read_mask": 255,
+        "write_mask": 255,
+        "fail_op": "keep",
+        "depth_fail_op": "keep",
+        "pass_op": "replace"
+      }
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "points",
+      "vertices": [
+        [-0.5, 0.5, 0.3, 1.0, 0.0, 0.0, [255, 0, 0, 255]],
+        [0.5, -0.5, 0.3, 1.0, 0.0, 0.0, [255, 0, 0, 255]]
+      ],
+      "indices": [1, 0],
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace",
+      "color_write_mask": ["g"],
+      "stencil": {
+        "enabled": true,
+        "func": "equal",
+        "reference": 2,
+        "read_mask": 255,
+        "write_mask": 255,
+        "fail_op": "keep",
+        "depth_fail_op": "keep",
+        "pass_op": "keep"
+      }
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "lines",
+      "vertices": [
+        [-0.5, 0.5, 0.2, 1.0, 0.0, 0.0, [220, 240, 80, 255]],
+        [0.5, -0.5, 0.2, 1.0, 0.0, 0.0, [220, 240, 80, 255]]
+      ],
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace",
+      "color_write_mask": ["g"],
+      "stencil": {
+        "enabled": true,
+        "func": "equal",
+        "reference": 2,
+        "read_mask": 255,
+        "write_mask": 255,
+        "fail_op": "keep",
+        "depth_fail_op": "keep",
+        "pass_op": "incr"
+      }
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [8, 8],
+      "rgba": [10, 240, 30, 255]
+    },
+    {
+      "pixel": [24, 24],
+      "rgba": [10, 20, 30, 255]
+    },
+    {
+      "pixel": [1, 1],
+      "rgba": [10, 20, 30, 255]
+    }
+  ]
+}
