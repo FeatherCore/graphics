@@ -453,5 +453,13 @@ mod tests {
             .unwrap_err();
         assert_eq!(err.status, FgfxStatus::Overflow);
         assert!(trace.overflow);
+
+        let mut invalid_plan = graph_plan.clone();
+        invalid_plan.passes.push(graph_plan.passes[0].clone());
+        let mut trace = TraceLog::new(32);
+        let err = backend
+            .encode_frame_graph_plan(&graph, &invalid_plan, &mut trace)
+            .unwrap_err();
+        assert_eq!(err.status, FgfxStatus::Invalid);
     }
 }

@@ -339,7 +339,7 @@ impl TraceBackend {
         encode_frame_plan(&mut encoder, list, target, plan)?;
 
         if trace.overflow {
-            Err(FgfxError::from_static("trace log overflow"))
+            Err(FgfxError::overflow("trace log overflow"))
         } else {
             Ok(())
         }
@@ -352,9 +352,7 @@ impl TraceBackend {
         trace: &mut TraceLog,
     ) -> FgfxResult<()> {
         if graph_plan.passes.len() > graph.passes.len() {
-            return Err(FgfxError::from_static(
-                "frame graph plan exceeds pass count",
-            ));
+            return Err(FgfxError::invalid("frame graph plan exceeds pass count"));
         }
 
         let mut begin = TraceEvent::new(TraceEventKind::FrameBegin);
@@ -365,7 +363,7 @@ impl TraceBackend {
             let pass = graph
                 .passes
                 .get(index)
-                .ok_or_else(|| FgfxError::from_static("frame graph pass out of range"))?;
+                .ok_or_else(|| FgfxError::invalid("frame graph pass out of range"))?;
             trace_frame_graph_hazards(index as u32, graph_plan, trace);
             trace_frame_graph_transitions(index as u32, graph_plan, trace);
             let mut encoder = TracePlanEncoder {
@@ -386,7 +384,7 @@ impl TraceBackend {
         trace.push(end);
 
         if trace.overflow {
-            Err(FgfxError::from_static("trace log overflow"))
+            Err(FgfxError::overflow("trace log overflow"))
         } else {
             Ok(())
         }

@@ -250,13 +250,13 @@ impl DisplayList {
             match command {
                 Command::BeginLayer { .. } => {
                     if depth >= FGFX_LAYER_STACK_MAX {
-                        return Err(FgfxError::from_static("layer stack overflow"));
+                        return Err(FgfxError::overflow("layer stack overflow"));
                     }
                     depth += 1;
                 }
                 Command::EndLayer => {
                     if depth == 0 {
-                        return Err(FgfxError::from_static("layer stack underflow"));
+                        return Err(FgfxError::invalid("layer stack underflow"));
                     }
                     depth -= 1;
                 }
@@ -272,13 +272,13 @@ impl DisplayList {
             match command {
                 Command::PushState => {
                     if depth >= FGFX_STATE_STACK_MAX {
-                        return Err(FgfxError::from_static("state stack overflow"));
+                        return Err(FgfxError::overflow("state stack overflow"));
                     }
                     depth += 1;
                 }
                 Command::PopState => {
                     if depth == 0 {
-                        return Err(FgfxError::from_static("state stack underflow"));
+                        return Err(FgfxError::invalid("state stack underflow"));
                     }
                     depth -= 1;
                 }
@@ -290,7 +290,7 @@ impl DisplayList {
 
     pub fn push_state(&mut self) -> FgfxResult<()> {
         if self.state_depth()? >= FGFX_STATE_STACK_MAX {
-            return Err(FgfxError::from_static("state stack overflow"));
+            return Err(FgfxError::overflow("state stack overflow"));
         }
         self.commands.push(Command::PushState);
         Ok(())
@@ -298,7 +298,7 @@ impl DisplayList {
 
     pub fn pop_state(&mut self) -> FgfxResult<()> {
         if self.state_depth()? == 0 {
-            return Err(FgfxError::from_static("state stack underflow"));
+            return Err(FgfxError::invalid("state stack underflow"));
         }
         self.commands.push(Command::PopState);
         Ok(())
@@ -326,7 +326,7 @@ impl DisplayList {
 
     pub fn begin_layer(&mut self, bounds: Rect, opacity: u8, blend: Blend) -> FgfxResult<()> {
         if self.layer_depth()? >= FGFX_LAYER_STACK_MAX {
-            return Err(FgfxError::from_static("layer stack overflow"));
+            return Err(FgfxError::overflow("layer stack overflow"));
         }
         self.commands.push(Command::BeginLayer {
             bounds,
@@ -338,7 +338,7 @@ impl DisplayList {
 
     pub fn end_layer(&mut self) -> FgfxResult<()> {
         if self.layer_depth()? == 0 {
-            return Err(FgfxError::from_static("layer stack underflow"));
+            return Err(FgfxError::invalid("layer stack underflow"));
         }
         self.commands.push(Command::EndLayer);
         Ok(())
@@ -624,7 +624,7 @@ impl DisplayList {
         for glyph in glyphs {
             let (mask, mask_rect) = atlas
                 .mask_surface(glyph.glyph_id)
-                .ok_or_else(|| FgfxError::from_static("glyph is not present in atlas"))?;
+                .ok_or_else(|| FgfxError::invalid("glyph is not present in atlas"))?;
             let dst_rect = Rect::new(glyph.x, glyph.y, mask_rect.w, mask_rect.h);
             expanded.push((mask, mask_rect, dst_rect));
         }
@@ -773,7 +773,7 @@ impl DisplayList {
         state: RenderState3d,
     ) -> FgfxResult<()> {
         if vertices.is_empty() {
-            return Err(FgfxError::from_static("vertex buffer is empty"));
+            return Err(FgfxError::invalid("vertex buffer is empty"));
         }
         transform.validate()?;
         state.validate()?;
@@ -817,7 +817,7 @@ impl DisplayList {
         state: RenderState3d,
     ) -> FgfxResult<()> {
         if vertices.is_empty() {
-            return Err(FgfxError::from_static("vertex buffer is empty"));
+            return Err(FgfxError::invalid("vertex buffer is empty"));
         }
         material.validate()?;
         state.validate()?;
@@ -842,7 +842,7 @@ impl DisplayList {
         state: RenderState3d,
     ) -> FgfxResult<()> {
         if vertices.is_empty() {
-            return Err(FgfxError::from_static("vertex buffer is empty"));
+            return Err(FgfxError::invalid("vertex buffer is empty"));
         }
         material.validate()?;
         transform.validate()?;
@@ -1300,14 +1300,14 @@ impl PlannerState {
         match command {
             Command::PushState => {
                 if stack.len() >= FGFX_STATE_STACK_MAX {
-                    return Err(FgfxError::from_static("state stack overflow"));
+                    return Err(FgfxError::overflow("state stack overflow"));
                 }
                 stack.push(*self);
                 Ok(())
             }
             Command::PopState => {
                 let Some(restored) = stack.pop() else {
-                    return Err(FgfxError::from_static("state stack underflow"));
+                    return Err(FgfxError::invalid("state stack underflow"));
                 };
                 *self = restored;
                 Ok(())
@@ -1345,14 +1345,14 @@ impl PlannerState {
             }
             Command::BeginLayer { .. } => {
                 if self.layer_depth >= FGFX_LAYER_STACK_MAX {
-                    return Err(FgfxError::from_static("layer stack overflow"));
+                    return Err(FgfxError::overflow("layer stack overflow"));
                 }
                 self.layer_depth += 1;
                 Ok(())
             }
             Command::EndLayer => {
                 if self.layer_depth == 0 {
-                    return Err(FgfxError::from_static("layer stack underflow"));
+                    return Err(FgfxError::invalid("layer stack underflow"));
                 }
                 self.layer_depth -= 1;
                 Ok(())
@@ -2913,7 +2913,7 @@ pub trait PlanEncoder {
 
 fn encode_result(result: PlanEncodeResult) -> FgfxResult<PlanEncodeResult> {
     if result == PlanEncodeResult::Abort {
-        Err(FgfxError::from_static("plan encoder aborted"))
+        Err(FgfxError::unsupported("plan encoder aborted"))
     } else {
         Ok(result)
     }

@@ -237,7 +237,7 @@ impl Blitter2dBackend {
         encode_frame_plan(&mut encoder, list, target, plan)?;
 
         if commands.overflow {
-            Err(FgfxError::from_static("blitter2d command buffer overflow"))
+            Err(FgfxError::overflow("blitter2d command buffer overflow"))
         } else {
             Ok(())
         }

@@ -150,6 +150,14 @@ add_test(NAME fgfx_vector_catalog
           --check
 )
 
+add_test(NAME fgfx_vector_codegen_audit
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/fgfx_vector_codegen_audit.py"
+          --root "${CMAKE_CURRENT_SOURCE_DIR}"
+          --input tests/vectors
+          --work-dir "${CMAKE_BINARY_DIR}/vector-codegen-audit"
+)
+
 add_executable(fgfx_vector_dump clang/tools/vector_dump.c)
 target_link_libraries(fgfx_vector_dump PRIVATE fgfx)
 target_include_directories(fgfx_vector_dump PRIVATE "${FGFX_GENERATED_DIR}")

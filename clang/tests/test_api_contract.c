@@ -48,12 +48,20 @@ static void test_status_values_match_public_contract(void)
 static void test_display_list_invalid_and_overflow_contracts(void)
 {
   fgfx_display_list_t list;
+  fgfx_stroke_style_t invalid_style;
   size_t i;
 
   assert(fgfx_display_list_init(NULL, 1) == FGFX_ERR_INVALID);
   assert(fgfx_display_list_init(&list, FGFX_STATE_STACK_MAX + 1u) ==
          FGFX_OK);
   assert(fgfx_dl_pop_state(&list) == FGFX_ERR_INVALID);
+  invalid_style = (fgfx_stroke_style_t){0, FGFX_STROKE_CAP_BUTT,
+                                        FGFX_STROKE_JOIN_MITER, 4, {0}, 0,
+                                        0};
+  assert(fgfx_dl_stroke_rect_styled(&list, (fgfx_rect_t){0, 0, 4, 4},
+                                    &invalid_style, rgba(1, 2, 3, 255),
+                                    FGFX_BLEND_REPLACE) ==
+         FGFX_ERR_INVALID);
 
   for (i = 0; i < FGFX_STATE_STACK_MAX; i++)
     {
@@ -61,6 +69,17 @@ static void test_display_list_invalid_and_overflow_contracts(void)
     }
 
   assert(fgfx_dl_push_state(&list) == FGFX_ERR_OVERFLOW);
+  fgfx_display_list_deinit(&list);
+
+  assert(fgfx_display_list_init(&list, FGFX_LAYER_STACK_MAX + 1u) ==
+         FGFX_OK);
+  for (i = 0; i < FGFX_LAYER_STACK_MAX; i++)
+    {
+      assert(fgfx_dl_begin_layer(&list, (fgfx_rect_t){0, 0, 4, 4}, 255,
+                                 FGFX_BLEND_REPLACE) == FGFX_OK);
+    }
+  assert(fgfx_dl_begin_layer(&list, (fgfx_rect_t){0, 0, 4, 4}, 255,
+                             FGFX_BLEND_REPLACE) == FGFX_ERR_OVERFLOW);
   fgfx_display_list_deinit(&list);
 }
 

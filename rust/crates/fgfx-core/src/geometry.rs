@@ -127,33 +127,31 @@ impl VertexArray {
 
     pub fn validate(&self) -> FgfxResult<()> {
         if self.vertex_count == 0 {
-            return Err(FgfxError::from_static("vertex array is empty"));
+            return Err(FgfxError::invalid("vertex array is empty"));
         }
         if self.streams.is_empty() || self.streams.len() > VERTEX_STREAM_MAX {
-            return Err(FgfxError::from_static("invalid vertex stream count"));
+            return Err(FgfxError::invalid("invalid vertex stream count"));
         }
         if self.attributes.is_empty() || self.attributes.len() > VERTEX_ATTRIBUTE_MAX {
-            return Err(FgfxError::from_static("invalid vertex attribute count"));
+            return Err(FgfxError::invalid("invalid vertex attribute count"));
         }
         for stream in &self.streams {
             if stream.data.is_empty() || stream.stride == 0 {
-                return Err(FgfxError::from_static("invalid vertex stream"));
+                return Err(FgfxError::invalid("invalid vertex stream"));
             }
             if stream.data.len() < stream.stride.saturating_mul(self.vertex_count) {
-                return Err(FgfxError::from_static("vertex stream is too small"));
+                return Err(FgfxError::no_mem("vertex stream is too small"));
             }
         }
 
         let mut has_position = false;
         for attr in &self.attributes {
             if attr.stream_index >= self.streams.len() {
-                return Err(FgfxError::from_static(
-                    "vertex attribute stream out of range",
-                ));
+                return Err(FgfxError::invalid("vertex attribute stream out of range"));
             }
             let stream = &self.streams[attr.stream_index];
             if attr.offset.saturating_add(attr.format.size()) > stream.stride {
-                return Err(FgfxError::from_static("vertex attribute exceeds stride"));
+                return Err(FgfxError::invalid("vertex attribute exceeds stride"));
             }
             match attr.attribute {
                 VertexAttribute::Position => {
@@ -161,33 +159,33 @@ impl VertexArray {
                         attr.format,
                         VertexFormat::Float2 | VertexFormat::Float3 | VertexFormat::Float4
                     ) {
-                        return Err(FgfxError::from_static("position attribute must be float"));
+                        return Err(FgfxError::invalid("position attribute must be float"));
                     }
                     has_position = true;
                 }
                 VertexAttribute::Texcoord0 => {
                     if attr.format != VertexFormat::Float2 {
-                        return Err(FgfxError::from_static("texcoord attribute must be float2"));
+                        return Err(FgfxError::invalid("texcoord attribute must be float2"));
                     }
                 }
                 VertexAttribute::Color0 => {
                     if !matches!(attr.format, VertexFormat::Float4 | VertexFormat::U8x4Unorm) {
-                        return Err(FgfxError::from_static("color attribute has invalid format"));
+                        return Err(FgfxError::invalid("color attribute has invalid format"));
                     }
                 }
                 VertexAttribute::Normal => {
                     if attr.format != VertexFormat::Float3 {
-                        return Err(FgfxError::from_static("normal attribute must be float3"));
+                        return Err(FgfxError::invalid("normal attribute must be float3"));
                     }
                 }
             }
         }
         if !has_position {
-            return Err(FgfxError::from_static("vertex array missing position"));
+            return Err(FgfxError::invalid("vertex array missing position"));
         }
         if let Some(indices) = &self.index_buffer {
             if indices.is_empty() {
-                return Err(FgfxError::from_static("vertex array index buffer is empty"));
+                return Err(FgfxError::invalid("vertex array index buffer is empty"));
             }
             let out_of_range = match &indices.data {
                 IndexData::U16(values) => values
@@ -198,7 +196,7 @@ impl VertexArray {
                     .any(|index| usize::try_from(*index).map_or(true, |i| i >= self.vertex_count)),
             };
             if out_of_range {
-                return Err(FgfxError::from_static("vertex array index out of range"));
+                return Err(FgfxError::invalid("vertex array index out of range"));
             }
         }
         Ok(())
@@ -289,7 +287,7 @@ impl VertexArray {
         (0..self.vertex_count)
             .map(|index| {
                 self.decode_vertex(index)
-                    .ok_or_else(|| FgfxError::from_static("failed to decode vertex array"))
+                    .ok_or_else(|| FgfxError::invalid("failed to decode vertex array"))
             })
             .collect()
     }
@@ -487,11 +485,11 @@ impl Mesh {
 
     pub fn validate(&self) -> FgfxResult<()> {
         if self.vertex_buffer.vertices.is_empty() {
-            return Err(FgfxError::from_static("mesh vertex buffer is empty"));
+            return Err(FgfxError::invalid("mesh vertex buffer is empty"));
         }
         if let Some(buffer) = &self.index_buffer {
             if buffer.is_empty() {
-                return Err(FgfxError::from_static("mesh index buffer is empty"));
+                return Err(FgfxError::invalid("mesh index buffer is empty"));
             }
             let vertex_count = self.vertex_buffer.vertices.len();
             let out_of_range = match &buffer.data {
@@ -503,7 +501,7 @@ impl Mesh {
                     .any(|index| usize::try_from(*index).map_or(true, |i| i >= vertex_count)),
             };
             if out_of_range {
-                return Err(FgfxError::from_static("mesh index out of range"));
+                return Err(FgfxError::invalid("mesh index out of range"));
             }
         }
         Ok(())
@@ -584,7 +582,7 @@ impl Texture {
 
     pub fn from_render_target(surface: &Surface) -> FgfxResult<Self> {
         if !surface.is_valid() || !surface.has_resource_identity() {
-            return Err(FgfxError::from_static("invalid render target surface"));
+            return Err(FgfxError::invalid("invalid render target surface"));
         }
 
         let mut texture = Self::new(surface.clone());
@@ -596,7 +594,7 @@ impl Texture {
 
     pub fn refresh_from_render_target(&mut self, surface: &Surface) -> FgfxResult<()> {
         if !surface.is_valid() || !surface.has_resource_identity() {
-            return Err(FgfxError::from_static("invalid render target surface"));
+            return Err(FgfxError::invalid("invalid render target surface"));
         }
 
         self.surface = Some(surface.clone());
@@ -609,7 +607,7 @@ impl Texture {
     pub fn validate(&self) -> FgfxResult<()> {
         match &self.surface {
             Some(surface) if surface.is_valid() => Ok(()),
-            _ => Err(FgfxError::from_static("invalid texture surface")),
+            _ => Err(FgfxError::invalid("invalid texture surface")),
         }
     }
 
@@ -726,7 +724,7 @@ impl Transform3d {
                 .as_ref()
                 .map_or(true, |matrix| matrix.iter().all(|v| v.is_finite()))
         {
-            return Err(FgfxError::from_static("invalid transform matrix"));
+            return Err(FgfxError::invalid("invalid transform matrix"));
         }
         Ok(())
     }
@@ -744,7 +742,7 @@ impl Transform3d {
         }
         inverse_transpose3_from_model(&self.model)
             .map(Some)
-            .ok_or_else(|| FgfxError::from_static("singular model matrix for Lambert material"))
+            .ok_or_else(|| FgfxError::invalid("singular model matrix for Lambert material"))
     }
 }
 
@@ -784,7 +782,7 @@ impl Material {
             MaterialMode::Textured | MaterialMode::TexturedVertexColor => self
                 .texture
                 .as_ref()
-                .ok_or_else(|| FgfxError::from_static("textured material has no texture"))
+                .ok_or_else(|| FgfxError::invalid("textured material has no texture"))
                 .and_then(Texture::validate),
         }
     }

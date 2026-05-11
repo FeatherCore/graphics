@@ -152,11 +152,11 @@ impl Backend for SoftBackend {
             .iter()
             .any(|command| matches!(command, Command::BeginLayer { .. } | Command::EndLayer))
         {
-            return Err(FgfxError::from_static("layer workspace required"));
+            return Err(FgfxError::no_mem("layer workspace required"));
         }
 
         if !target.is_valid() {
-            return Err(FgfxError::from_static("invalid target surface"));
+            return Err(FgfxError::invalid("invalid target surface"));
         }
 
         let mut barrier_plan = BarrierPlan::new(4);
@@ -927,7 +927,7 @@ impl SoftBackend {
         }
 
         if !target.is_valid() {
-            return Err(FgfxError::from_static("invalid target surface"));
+            return Err(FgfxError::invalid("invalid target surface"));
         }
 
         let mut diag = Diagnostics::default();
@@ -979,7 +979,7 @@ impl SoftBackend {
                     }
                     index = end + 1;
                 }
-                Command::EndLayer => return Err(FgfxError::from_static("layer stack underflow")),
+                Command::EndLayer => return Err(FgfxError::invalid("layer stack underflow")),
                 command => {
                     if is_state_command(command) {
                         if let Some(state) = pending_state.take() {
@@ -1018,7 +1018,7 @@ impl SoftBackend {
         graph.stats = FrameGraphStats::default();
         if graph.passes.is_empty() {
             graph.stats.validation_failure_count += 1;
-            return Err(FgfxError::from_static("frame graph has no passes"));
+            return Err(FgfxError::invalid("frame graph has no passes"));
         }
         graph.stats.pass_count = graph.passes.len() as u32;
 
@@ -1095,7 +1095,7 @@ impl SoftBackend {
         graph.stats = FrameGraphStats::default();
         if graph.passes.is_empty() {
             graph.stats.validation_failure_count += 1;
-            return Err(FgfxError::from_static("frame graph has no passes"));
+            return Err(FgfxError::invalid("frame graph has no passes"));
         }
 
         graph.stats.pass_count = graph.passes.len() as u32;
@@ -1216,9 +1216,9 @@ impl SoftBackend {
         let count = count as usize;
         let end = first
             .checked_add(count)
-            .ok_or_else(|| FgfxError::from_static("invalid command range"))?;
+            .ok_or_else(|| FgfxError::invalid("invalid command range"))?;
         if first > list.commands.len() || end > list.commands.len() {
-            return Err(FgfxError::from_static("invalid command range"));
+            return Err(FgfxError::invalid("invalid command range"));
         }
 
         let mut commands: Vec<Command> = list.commands[..first]
@@ -1325,7 +1325,7 @@ impl SoftBackend {
 
         let bounds = surface.bounds.normalize();
         if bounds.is_empty() {
-            return Err(FgfxError::from_static("invalid fallback bounds"));
+            return Err(FgfxError::invalid("invalid fallback bounds"));
         }
 
         let mut temp = Surface {

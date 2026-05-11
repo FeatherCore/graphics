@@ -202,7 +202,7 @@ impl FrameGraphBarrierPlan {
     ) -> FgfxResult<()> {
         if self.transitions.len() == self.transition_capacity {
             self.transition_overflow = true;
-            return Err(FgfxError::from_static(
+            return Err(FgfxError::overflow(
                 "frame graph transition storage overflow",
             ));
         }
@@ -369,7 +369,7 @@ impl<'a> FrameGraph<'a> {
 
     pub fn validate(&self) -> FgfxResult<()> {
         if self.passes.is_empty() {
-            return Err(FgfxError::from_static("frame graph has no passes"));
+            return Err(FgfxError::invalid("frame graph has no passes"));
         }
 
         for index in 0..self.passes.len() {
@@ -382,16 +382,16 @@ impl<'a> FrameGraph<'a> {
         let pass = self
             .passes
             .get(index)
-            .ok_or_else(|| FgfxError::from_static("frame graph pass out of range"))?;
+            .ok_or_else(|| FgfxError::invalid("frame graph pass out of range"))?;
         let target = pass.target.surface_ref();
         if !target.is_valid() {
-            return Err(FgfxError::from_static("invalid frame graph target"));
+            return Err(FgfxError::invalid("invalid frame graph target"));
         }
         if pass.list.commands.is_empty() {
-            return Err(FgfxError::from_static("empty frame graph pass"));
+            return Err(FgfxError::invalid("empty frame graph pass"));
         }
         if display_list_has_layer(&pass.list) && pass.layer_workspace.is_none() {
-            return Err(FgfxError::from_static(
+            return Err(FgfxError::no_mem(
                 "frame graph pass requires layer workspace",
             ));
         }
@@ -405,9 +405,9 @@ impl<'a> FrameGraph<'a> {
     ) -> FgfxResult<(FrameGraphHazardReport, FrameGraphStats)> {
         let end = first_pass
             .checked_add(pass_count)
-            .ok_or_else(|| FgfxError::from_static("frame graph pass range overflow"))?;
+            .ok_or_else(|| FgfxError::overflow("frame graph pass range overflow"))?;
         if first_pass > self.passes.len() || end > self.passes.len() {
-            return Err(FgfxError::from_static("frame graph pass out of range"));
+            return Err(FgfxError::invalid("frame graph pass out of range"));
         }
 
         let mut report = FrameGraphHazardReport::default();
@@ -544,7 +544,7 @@ impl<'a> FrameGraph<'a> {
 
     pub fn analyze_hazards_prepared(&self) -> FgfxResult<FrameGraphHazardReport> {
         if self.passes.is_empty() {
-            return Err(FgfxError::from_static("frame graph has no passes"));
+            return Err(FgfxError::invalid("frame graph has no passes"));
         }
         let (report, _) = self.analyze_hazards_range(0, self.passes.len())?;
         Ok(report)
@@ -558,12 +558,12 @@ impl<'a> FrameGraph<'a> {
         barrier_capacity: usize,
     ) -> FgfxResult<FrameGraphBarrierPlan> {
         if !hazards.hazards.is_empty() || hazards.overflow {
-            return Err(FgfxError::from_static(
+            return Err(FgfxError::unsupported(
                 "frame graph hazards must be resolved before barrier planning",
             ));
         }
         if pass_plans.len() < self.passes.len() {
-            return Err(FgfxError::from_static("missing frame graph pass plan"));
+            return Err(FgfxError::invalid("missing frame graph pass plan"));
         }
 
         let mut plan = FrameGraphBarrierPlan::new(transition_capacity, barrier_capacity);
@@ -577,7 +577,7 @@ impl<'a> FrameGraph<'a> {
             match access.kind {
                 FrameGraphAccessKind::TargetWrite => {
                     let target_index = access.target_pass_index.ok_or_else(|| {
-                        FgfxError::from_static("invalid frame graph target write access")
+                        FgfxError::invalid("invalid frame graph target write access")
                     })? as usize;
                     let completed = pass_plans
                         .get(access.pass_index as usize)
@@ -588,9 +588,7 @@ impl<'a> FrameGraph<'a> {
                             state.commit(completed);
                         }
                     } else {
-                        return Err(FgfxError::from_static(
-                            "frame graph target access out of range",
-                        ));
+                        return Err(FgfxError::invalid("frame graph target access out of range"));
                     }
                     let first = plan.barriers.ops.len();
                     plan.push_transition(
@@ -607,21 +605,19 @@ impl<'a> FrameGraph<'a> {
                         continue;
                     };
                     if target_pass_index >= access.pass_index {
-                        return Err(FgfxError::from_static(
+                        return Err(FgfxError::unsupported(
                             "invalid frame graph feedback access",
                         ));
                     }
                     let target_index = target_pass_index as usize;
                     let desired = frame_graph_desired_source_access(pass_plans, access);
                     let state = states.get_mut(target_index).ok_or_else(|| {
-                        FgfxError::from_static("frame graph source access out of range")
+                        FgfxError::invalid("frame graph source access out of range")
                     })?;
                     let first = plan.barriers.ops.len();
                     state.prepare(desired, &mut plan.barriers);
                     if plan.barriers.overflow {
-                        return Err(FgfxError::from_static(
-                            "frame graph barrier storage overflow",
-                        ));
+                        return Err(FgfxError::overflow("frame graph barrier storage overflow"));
                     }
                     let count = plan.barriers.ops.len() - first;
                     plan.push_transition(
@@ -680,7 +676,7 @@ impl<'a> FrameGraph<'a> {
         limits: FramePlanLimits,
     ) -> FgfxResult<FrameGraphPlan> {
         if self.passes.is_empty() {
-            return Err(FgfxError::from_static("frame graph has no passes"));
+            return Err(FgfxError::invalid("frame graph has no passes"));
         }
 
         let mut graph_plan = FrameGraphPlan {

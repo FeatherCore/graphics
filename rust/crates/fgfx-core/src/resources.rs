@@ -326,9 +326,7 @@ impl ResourceRegistry {
             slot
         } else {
             if self.entries.len() == self.capacity {
-                return Err(FgfxError::from_static(
-                    "resource registry capacity exceeded",
-                ));
+                return Err(FgfxError::no_mem("resource registry capacity exceeded"));
             }
             self.entries.push(ResourceEntry {
                 valid: false,
@@ -391,10 +389,10 @@ impl ResourceRegistry {
 
     pub fn attach_surface(&self, surface: &mut Surface, slot: usize) -> FgfxResult<()> {
         let Some(entry) = self.entries.get(slot) else {
-            return Err(FgfxError::from_static("resource slot out of range"));
+            return Err(FgfxError::invalid("resource slot out of range"));
         };
         if !entry.valid {
-            return Err(FgfxError::from_static("resource slot is not valid"));
+            return Err(FgfxError::invalid("resource slot is not valid"));
         }
 
         surface.resource_id = entry.resource_id;
@@ -421,12 +419,10 @@ impl ResourceRegistry {
 
     pub fn attach_vertex_buffer(&self, buffer: &mut VertexBuffer, slot: usize) -> FgfxResult<()> {
         let Some(entry) = self.entries.get(slot) else {
-            return Err(FgfxError::from_static("resource slot out of range"));
+            return Err(FgfxError::invalid("resource slot out of range"));
         };
         if !entry.valid || entry.kind != ResourceKind::VertexBuffer {
-            return Err(FgfxError::from_static(
-                "resource slot is not a vertex buffer",
-            ));
+            return Err(FgfxError::invalid("resource slot is not a vertex buffer"));
         }
 
         buffer.resource_id = entry.resource_id;
@@ -453,12 +449,10 @@ impl ResourceRegistry {
 
     pub fn attach_index_buffer(&self, buffer: &mut IndexBuffer, slot: usize) -> FgfxResult<()> {
         let Some(entry) = self.entries.get(slot) else {
-            return Err(FgfxError::from_static("resource slot out of range"));
+            return Err(FgfxError::invalid("resource slot out of range"));
         };
         if !entry.valid || entry.kind != ResourceKind::IndexBuffer {
-            return Err(FgfxError::from_static(
-                "resource slot is not an index buffer",
-            ));
+            return Err(FgfxError::invalid("resource slot is not an index buffer"));
         }
 
         buffer.resource_id = entry.resource_id;
@@ -483,10 +477,10 @@ impl ResourceRegistry {
 
     pub fn attach_mesh(&self, mesh: &mut Mesh, slot: usize) -> FgfxResult<()> {
         let Some(entry) = self.entries.get(slot) else {
-            return Err(FgfxError::from_static("resource slot out of range"));
+            return Err(FgfxError::invalid("resource slot out of range"));
         };
         if !entry.valid || entry.kind != ResourceKind::Mesh {
-            return Err(FgfxError::from_static("resource slot is not a mesh"));
+            return Err(FgfxError::invalid("resource slot is not a mesh"));
         }
 
         mesh.resource_id = entry.resource_id;
@@ -497,10 +491,10 @@ impl ResourceRegistry {
 
     pub fn register_texture(&mut self, texture: &mut Texture, flags: u32) -> FgfxResult<()> {
         let Some(surface) = texture.surface.as_ref() else {
-            return Err(FgfxError::from_static("texture has no surface"));
+            return Err(FgfxError::invalid("texture has no surface"));
         };
         if !surface.is_valid() {
-            return Err(FgfxError::from_static("texture surface is invalid"));
+            return Err(FgfxError::invalid("texture surface is invalid"));
         }
         let slot = self.register(
             ResourceKind::Texture,
@@ -519,10 +513,10 @@ impl ResourceRegistry {
 
     pub fn attach_texture(&self, texture: &mut Texture, slot: usize) -> FgfxResult<()> {
         let Some(entry) = self.entries.get(slot) else {
-            return Err(FgfxError::from_static("resource slot out of range"));
+            return Err(FgfxError::invalid("resource slot out of range"));
         };
         if !entry.valid || entry.kind != ResourceKind::Texture {
-            return Err(FgfxError::from_static("resource slot is not a texture"));
+            return Err(FgfxError::invalid("resource slot is not a texture"));
         }
 
         texture.resource_id = entry.resource_id;
@@ -538,10 +532,10 @@ impl ResourceRegistry {
 
     pub fn attach_material(&self, material: &mut Material, slot: usize) -> FgfxResult<()> {
         let Some(entry) = self.entries.get(slot) else {
-            return Err(FgfxError::from_static("resource slot out of range"));
+            return Err(FgfxError::invalid("resource slot out of range"));
         };
         if !entry.valid || entry.kind != ResourceKind::Material {
-            return Err(FgfxError::from_static("resource slot is not a material"));
+            return Err(FgfxError::invalid("resource slot is not a material"));
         }
 
         material.resource_id = entry.resource_id;
@@ -584,10 +578,10 @@ impl ResourceRegistry {
             self.find_mut(surface.resource_id)
         };
         let Some(entry) = entry else {
-            return Err(FgfxError::from_static("surface resource not found"));
+            return Err(FgfxError::invalid("surface resource not found"));
         };
         if !entry.valid || entry.resource_id != surface.resource_id {
-            return Err(FgfxError::from_static("surface resource is not valid"));
+            return Err(FgfxError::invalid("surface resource is not valid"));
         }
 
         entry.generation = surface.generation;
@@ -612,7 +606,7 @@ impl ResourceRegistry {
 
     pub fn release(&mut self, resource_id: u64) -> FgfxResult<()> {
         let Some(entry) = self.find_mut(resource_id) else {
-            return Err(FgfxError::from_static("resource not found"));
+            return Err(FgfxError::invalid("resource not found"));
         };
         entry.valid = false;
         Ok(())
@@ -627,7 +621,7 @@ impl ResourceRegistry {
         flags: u32,
     ) -> FgfxResult<()> {
         let Some(entry) = self.find_mut(resource_id) else {
-            return Err(FgfxError::from_static("resource not found"));
+            return Err(FgfxError::invalid("resource not found"));
         };
 
         entry.cache_class = Some(cache_class);
@@ -1081,7 +1075,7 @@ pub struct TextLayout<'a> {
 
 pub fn layout_glyphs(layout: &TextLayout<'_>) -> FgfxResult<Vec<GlyphInstance>> {
     if layout.glyphs.len() > layout.capacity {
-        return Err(FgfxError::from_static("text layout capacity exceeded"));
+        return Err(FgfxError::no_mem("text layout capacity exceeded"));
     }
 
     let mut pen_x = layout.baseline_x;
@@ -1146,7 +1140,7 @@ impl GlyphAtlas {
             || height > self.surface.height
             || self.entries.len() == self.capacity
         {
-            return Err(FgfxError::from_static("glyph atlas capacity exceeded"));
+            return Err(FgfxError::no_mem("glyph atlas capacity exceeded"));
         }
 
         if self.cursor_x + width > self.surface.width {
@@ -1156,7 +1150,7 @@ impl GlyphAtlas {
         }
 
         if self.cursor_y + height > self.surface.height {
-            return Err(FgfxError::from_static("glyph atlas is full"));
+            return Err(FgfxError::no_mem("glyph atlas is full"));
         }
 
         let rect = Rect::new(
@@ -1186,7 +1180,7 @@ impl GlyphAtlas {
         stride: u32,
     ) -> FgfxResult<Rect> {
         if stride < width || pixels.len() < stride as usize * height as usize {
-            return Err(FgfxError::from_static("glyph pixels are too small"));
+            return Err(FgfxError::no_mem("glyph pixels are too small"));
         }
 
         let rect = self.allocate(glyph_id, width, height)?;
@@ -1287,7 +1281,7 @@ fn write_surface_pixel(surface: &mut Surface, x: u32, y: u32, color: Color) {
 
 pub fn convert_surface(source: &Surface, dst_format: Format) -> FgfxResult<Surface> {
     if !source.is_valid() {
-        return Err(FgfxError::from_static("invalid source surface"));
+        return Err(FgfxError::invalid("invalid source surface"));
     }
 
     let mut converted = Surface::new(source.width, source.height, dst_format);
@@ -1318,7 +1312,7 @@ pub fn decode_image_cached(
     output: &mut Surface,
 ) -> FgfxResult<CacheDecision> {
     if desc.width == 0 || desc.height == 0 {
-        return Err(FgfxError::from_static("invalid image dimensions"));
+        return Err(FgfxError::invalid("invalid image dimensions"));
     }
 
     if let Some(cache) = cache.as_deref_mut() {
@@ -1337,7 +1331,7 @@ pub fn decode_image_cached(
         || output.height != desc.height
         || output.format != desc.format
     {
-        return Err(FgfxError::from_static("invalid output surface"));
+        return Err(FgfxError::invalid("invalid output surface"));
     }
 
     (desc.decode)(desc, output)?;
@@ -1347,7 +1341,7 @@ pub fn decode_image_cached(
         || output.height != desc.height
         || output.format != desc.format
     {
-        return Err(FgfxError::from_static("decoder returned invalid output"));
+        return Err(FgfxError::invalid("decoder returned invalid output"));
     }
 
     if let Some(cache) = cache.as_deref_mut() {

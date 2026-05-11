@@ -274,7 +274,7 @@ mod tests {
                 let src = prepare_feedback
                     .borrow()
                     .as_ref()
-                    .ok_or_else(|| FgfxError::from_static("missing feedback surface"))?
+                    .ok_or_else(|| FgfxError::invalid("missing feedback surface"))?
                     .clone();
                 pass.list.commands.push(Command::Blit {
                     src,
@@ -455,7 +455,7 @@ mod tests {
                 let src = prepare_feedback
                     .borrow()
                     .as_ref()
-                    .ok_or_else(|| FgfxError::from_static("missing feedback surface"))?
+                    .ok_or_else(|| FgfxError::invalid("missing feedback surface"))?
                     .clone();
                 pass.list.commands.push(Command::Blit {
                     src,

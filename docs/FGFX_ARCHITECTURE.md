@@ -1700,6 +1700,13 @@ callbacks now return typed errors; tests assert status categories instead of
 string messages. A Clang/C API contract test fixes representative
 `Invalid`, `NoMem`, `Unsupported`, and `Overflow` public error paths.
 
+Public API / FFI Follow-up Audit v1 tightens that contract without changing
+the C ABI or freezing a Rust/C unsafe ABI. Rust public/runtime paths now use
+explicit typed error constructors instead of heuristic message classification
+where the status is known. `fgfx-ffi` remains a safe re-export placeholder, and
+a host-side codegen audit CTest verifies generated vector scenes keep using
+public DisplayList helpers rather than raw command construction.
+
 Software Oracle / Fallback Intervention v1 pauses real hardware, SDK, submit,
 and register-emulator work and tightens FGFX itself. The full software oracle
 remains the correctness authority for render/vector/golden paths. Rust `Caps`
@@ -1829,10 +1836,11 @@ The immediate baseline is:
 ```text
 current correctness baseline:
   local protocol stack baseline committed on main
-  local main contains unpushed baseline and API contract cleanup commits
+  local main contains unpushed baseline and API/FFI contract audit commits
   Clang/C and Rust software oracles
   C/Rust implementation behavior aligned by shared vectors and golden gate
   Rust typed error/status model aligned with C fgfx_status_t
+  Public API / FFI follow-up audit v1 keeps C ABI unchanged and fgfx-ffi safe
   backend format/blend capability contract aligned across C and Rust
   planned fallback intervention rules covered by C/Rust contract tests
   software backend completeness closure v1 covered by shared 2D/3D vectors
@@ -1848,7 +1856,7 @@ current correctness baseline:
   fallback diagnostics ergonomics covered by C/Rust trace and stats tests
   diagnostic artifact dumps covered by C/Rust normalized check-all --diag
   127 committed golden scenes
-  C 14/14, Rust workspace 247 tests, check-all 127 scenes
+  C 15/15, Rust workspace 248 tests, check-all 127 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and
@@ -1875,6 +1883,8 @@ Near-term execution order:
    - keep pixel output strict through shared C/Rust golden comparison
 
 2. Public API and FFI follow-up audit
+   - v1 complete: C ABI unchanged, Rust runtime errors explicitly typed,
+     fgfx-ffi still a safe placeholder
    - keep C ABI unchanged unless a versioned break is explicitly planned
    - keep Rust typed status categories aligned with C status values
    - keep generated vectors using public APIs rather than private shortcuts

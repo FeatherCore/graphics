@@ -423,7 +423,7 @@ impl NemaBackend {
         encode_frame_plan(&mut encoder, list, target, plan)?;
 
         if commands.overflow {
-            Err(FgfxError::from_static("nema command buffer overflow"))
+            Err(FgfxError::overflow("nema command buffer overflow"))
         } else {
             Ok(())
         }

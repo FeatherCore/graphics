@@ -29,16 +29,21 @@ emulators can model real register blocks, command queues, IRQ/fence behavior,
 and memory ordering for specific IPs while comparing their output against
 the soft correctness backend.
 
-Current local baseline: the protocol stack baseline and API contract cleanup
+Current local baseline: the protocol stack baseline and API/FFI contract audit
 have been committed locally on `main`, with no push performed. The Clang/C and
 Rust software oracles are functionally aligned by the shared vector and golden
 gate. The soft backend and C core sources have been split out of their large
 prototype files into maintainable modules. Rust public APIs now return typed
 `FgfxResult<T>` errors carrying an `FgfxStatus` that matches the C
 `fgfx_status_t` contract; detailed messages remain diagnostic text, not the
-cross-language contract. Planner/frame-graph diagnostics now have field-level
-C/Rust contract coverage for plan summary flags, graph hazard/resource events,
-resource transitions, graph barriers, and typed overflow/unsupported outcomes.
+cross-language contract. Public API / FFI Follow-up Audit v1 replaces the
+remaining heuristic error classification in Rust public/runtime paths with
+explicit typed statuses, keeps `fgfx-ffi` as a safe re-export placeholder
+without freezing an unsafe ABI, and adds a codegen audit CTest so generated
+vector scenes keep using public DisplayList helpers. Planner/frame-graph
+diagnostics now have field-level C/Rust contract coverage for plan summary
+flags, graph hazard/resource events, resource transitions, graph barriers, and
+typed overflow/unsupported outcomes.
 Software Oracle / Fallback Intervention v1 keeps the default render/vector/
 golden path on the full soft oracle, aligns Rust `Caps` format/blend fields
 with C `fgfx_caps_t`, and makes planned fallback intervention explicit:
@@ -84,8 +89,8 @@ mesh/material stencil-alpha interlock, and vertex-array material feedback.
 Software Oracle Vector Coverage v7 adds six more edge vectors for multipass
 line/path/stroke feedback, A8/RGB565 render-target feedback, indexed
 vertex-array material cull/depth behavior, normal-matrix alpha layers, and
-stencil texture feedback. The latest verified gate is C 14/14, Rust workspace
-247 tests, `check-all` 127 scenes, and `check-all --diag` 127
+stencil texture feedback. The latest verified gate is C 15/15, Rust workspace
+248 tests, `check-all` 127 scenes, and `check-all --diag` 127
 normalized diagnostic artifacts.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
@@ -94,7 +99,9 @@ vectors; generated files stay under `build/` or Cargo `OUT_DIR`. The generated
 [FGFX vector catalog](docs/FGFX_VECTOR_CATALOG.md) lists every committed scene,
 its vector file, covered operation/data categories, checks, and golden PPM; the
 `fgfx_vector_catalog` CTest keeps it synchronized with the JSON vectors and
-golden manifest.
+golden manifest. The `fgfx_vector_codegen_audit` CTest also regenerates scene
+artifacts into `build/` and rejects generated Rust code that directly pushes
+raw `Command` values instead of public DisplayList helpers.
 Vector Coverage + Golden Baselines v1 extends that shared schema with local
 RGBA/RGB565/A8 resources plus stroke rect, line, stroke path, blit, indexed
 draws, textured draws, triangle strips, culling, and deeper depth/stencil edge

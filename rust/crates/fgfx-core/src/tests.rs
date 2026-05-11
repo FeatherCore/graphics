@@ -280,6 +280,38 @@ fn display_list_draw_vertices_helper_validates() {
     ));
 }
 
+#[test]
+fn public_error_paths_report_typed_statuses() {
+    let mut list = DisplayList::default();
+    assert_eq!(list.pop_state().unwrap_err().status, FgfxStatus::Invalid);
+    for _ in 0..FGFX_STATE_STACK_MAX {
+        list.push_state().unwrap();
+    }
+    assert_eq!(list.push_state().unwrap_err().status, FgfxStatus::Overflow);
+
+    let invalid_style = StrokeStyle {
+        thickness: 0,
+        ..StrokeStyle::default()
+    };
+    assert_eq!(
+        invalid_style.validate().unwrap_err().status,
+        FgfxStatus::Invalid
+    );
+
+    let mut registry = ResourceRegistry::new(0);
+    let mut surface = Surface::new(1, 1, Format::Rgba8888);
+    assert_eq!(
+        registry
+            .register_surface(&mut surface, ResourceKind::Surface, 0)
+            .unwrap_err()
+            .status,
+        FgfxStatus::NoMem
+    );
+
+    let array = VertexArray::new(Primitive::Triangles, Vec::new(), Vec::new(), 0, None);
+    assert_eq!(array.validate().unwrap_err().status, FgfxStatus::Invalid);
+}
+
 fn planner_contract_limits() -> FramePlanLimits {
     FramePlanLimits {
         dirty_capacity: 4,
@@ -1004,7 +1036,7 @@ fn image_decode_cached_hits_misses_and_ignores_store_failure() {
     let decode = |desc: &ImageDecodeDesc<'_>, surface: &mut Surface| {
         calls.set(calls.get() + 1);
         if desc.format != Format::Rgba8888 {
-            return Err(FgfxError::from_static("unsupported format"));
+            return Err(FgfxError::unsupported("unsupported format"));
         }
 
         for y in 0..surface.height as usize {
@@ -1077,7 +1109,7 @@ fn image_decode_cached_hits_misses_and_ignores_store_failure() {
     assert_eq!(rejected.pixels[0], 13);
 
     let fail = |_desc: &ImageDecodeDesc<'_>, _surface: &mut Surface| {
-        Err(FgfxError::from_static("decode failed"))
+        Err(FgfxError::invalid("decode failed"))
     };
     let fail_desc = ImageDecodeDesc {
         decode: &fail,
@@ -1087,7 +1119,7 @@ fn image_decode_cached_hits_misses_and_ignores_store_failure() {
     let mut failed = Surface::new(2, 2, Format::Rgba8888);
     assert_eq!(
         decode_image_cached(Some(&mut cache), &fail_desc, &mut failed),
-        Err(FgfxError::from_static("decode failed"))
+        Err(FgfxError::invalid("decode failed"))
     );
 }
 
@@ -1944,7 +1976,8 @@ fn encoder_contract_aborts_walk() {
         ..MockPlanEncoder::default()
     };
 
-    assert!(encode_frame_plan(&mut encoder, &list, &target, &plan).is_err());
+    let err = encode_frame_plan(&mut encoder, &list, &target, &plan).unwrap_err();
+    assert_eq!(err.status, FgfxStatus::Unsupported);
     assert_eq!(encoder.events.last(), Some(&MockEncodeEvent::PassBegin));
 }
 
