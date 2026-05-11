@@ -1111,6 +1111,19 @@ def emit_c_multipass_command(lines: list[str], command: dict, idx: str,
         r = command["rect"]
         lines.append(f"{prefix}fgfx_dl_fill_rect(&{list_var}, (fgfx_rect_t){{{r[0]}, {r[1]}, {r[2]}, {r[3]}}},")
         lines.append(f"                             {color_c(command['color']).replace('rgba', color_fn)}, {blend_c(command.get('blend'))}){suffix}")
+    elif op == "stroke_rect":
+        r = command["rect"]
+        thickness = int(command.get("thickness", 1))
+        lines.append(f"{prefix}fgfx_dl_stroke_rect(&{list_var}, (fgfx_rect_t){{{r[0]}, {r[1]}, {r[2]}, {r[3]}}},")
+        lines.append(f"                               {thickness}, {color_c(command['color']).replace('rgba', color_fn)},")
+        lines.append(f"                               {blend_c(command.get('blend'))}){suffix}")
+    elif op == "stroke_rect_styled":
+        r = command["rect"]
+        style = f"stroke_style_{idx}"
+        lines.append(f"  fgfx_stroke_style_t {style} = {stroke_style_c(command.get('stroke_style'))};")
+        lines.append(f"{prefix}fgfx_dl_stroke_rect_styled(&{list_var}, (fgfx_rect_t){{{r[0]}, {r[1]}, {r[2]}, {r[3]}}},")
+        lines.append(f"                                      &{style}, {color_c(command['color']).replace('rgba', color_fn)},")
+        lines.append(f"                                      {blend_c(command.get('blend'))}){suffix}")
     elif op == "fill_rounded_rect":
         r = command["rect"]
         radius = int(command.get("radius", 0))
@@ -1149,6 +1162,51 @@ def emit_c_multipass_command(lines: list[str], command: dict, idx: str,
         lines.append(f"                                 {color_c(command['from']).replace('rgba', color_fn)},")
         lines.append(f"                                 {color_c(command['to']).replace('rgba', color_fn)},")
         lines.append(f"                                 {'true' if vertical else 'false'}, {blend_c(command.get('blend'))}){suffix}")
+    elif op == "line":
+        p0 = command["from"]
+        p1 = command["to"]
+        lines.append(f"{prefix}fgfx_dl_line(&{list_var}, {p0[0]}, {p0[1]}, {p1[0]}, {p1[1]},")
+        lines.append(f"                        {color_c(command['color']).replace('rgba', color_fn)}, {blend_c(command.get('blend'))}){suffix}")
+    elif op == "line_styled":
+        p0 = command["from"]
+        p1 = command["to"]
+        style = f"stroke_style_{idx}"
+        lines.append(f"  fgfx_stroke_style_t {style} = {stroke_style_c(command.get('stroke_style'))};")
+        lines.append(f"{prefix}fgfx_dl_line_styled(&{list_var}, {p0[0]}, {p0[1]}, {p1[0]}, {p1[1]},")
+        lines.append(f"                              &{style}, {color_c(command['color']).replace('rgba', color_fn)},")
+        lines.append(f"                              {blend_c(command.get('blend'))}){suffix}")
+    elif op == "fill_path":
+        points = command["points"]
+        arr = f"points_{idx}"
+        lines.append(f"  fgfx_point_t {arr}[{len(points)}] = {{")
+        for point in points:
+            lines.append(f"    {{{point[0]}, {point[1]}}},")
+        lines.append("  };")
+        lines.append(f"{prefix}fgfx_dl_fill_path(&{list_var}, {arr}, {len(points)},")
+        lines.append(f"                            {color_c(command['color']).replace('rgba', color_fn)},")
+        lines.append(f"                            {blend_c(command.get('blend'))}){suffix}")
+    elif op == "stroke_path":
+        points = command["points"]
+        arr = f"points_{idx}"
+        lines.append(f"  fgfx_point_t {arr}[{len(points)}] = {{")
+        for point in points:
+            lines.append(f"    {{{point[0]}, {point[1]}}},")
+        lines.append("  };")
+        lines.append(f"{prefix}fgfx_dl_stroke_path(&{list_var}, {arr}, {len(points)}, {'true' if command.get('closed', False) else 'false'},")
+        lines.append(f"                              {color_c(command['color']).replace('rgba', color_fn)},")
+        lines.append(f"                              {blend_c(command.get('blend'))}){suffix}")
+    elif op == "stroke_path_styled":
+        points = command["points"]
+        arr = f"points_{idx}"
+        style = f"stroke_style_{idx}"
+        lines.append(f"  fgfx_stroke_style_t {style} = {stroke_style_c(command.get('stroke_style'))};")
+        lines.append(f"  fgfx_point_t {arr}[{len(points)}] = {{")
+        for point in points:
+            lines.append(f"    {{{point[0]}, {point[1]}}},")
+        lines.append("  };")
+        lines.append(f"{prefix}fgfx_dl_stroke_path_styled(&{list_var}, {arr}, {len(points)}, {'true' if command.get('closed', False) else 'false'},")
+        lines.append(f"                                     &{style}, {color_c(command['color']).replace('rgba', color_fn)},")
+        lines.append(f"                                     {blend_c(command.get('blend'))}){suffix}")
     elif op == "mask_blend":
         mr = command["mask_rect"]
         dr = command["dst_rect"]
@@ -1264,6 +1322,16 @@ def emit_rs_multipass_command(lines: list[str], command: dict, idx: str,
         r = command["rect"]
         lines.append(f"    list.fill_rect(Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
         lines.append(f"        {color_rs(command['color'])}, {blend_rs(command.get('blend'))});")
+    elif op == "stroke_rect":
+        r = command["rect"]
+        thickness = int(command.get("thickness", 1))
+        lines.append(f"    list.stroke_rect(Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
+        lines.append(f"        {thickness}, {color_rs(command['color'])}, {blend_rs(command.get('blend'))});")
+    elif op == "stroke_rect_styled":
+        r = command["rect"]
+        lines.append(f"    list.stroke_rect_styled(Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
+        lines.append(f"        {stroke_style_rs(command.get('stroke_style'))}, {color_rs(command['color'])},")
+        lines.append(f"        {blend_rs(command.get('blend'))}).unwrap();")
     elif op == "fill_rounded_rect":
         r = command["rect"]
         radius = int(command.get("radius", 0))
@@ -1298,6 +1366,29 @@ def emit_rs_multipass_command(lines: list[str], command: dict, idx: str,
         lines.append(f"        {color_rs(command['from'])}, {color_rs(command['to'])},")
         lines.append(f"        {'true' if vertical else 'false'}, {blend_rs(command.get('blend'))},")
         lines.append("    );")
+    elif op == "line":
+        p0 = command["from"]
+        p1 = command["to"]
+        lines.append(f"    list.line({p0[0]}, {p0[1]}, {p1[0]}, {p1[1]},")
+        lines.append(f"        {color_rs(command['color'])}, {blend_rs(command.get('blend'))});")
+    elif op == "line_styled":
+        p0 = command["from"]
+        p1 = command["to"]
+        lines.append(f"    list.line_styled({p0[0]}, {p0[1]}, {p1[0]}, {p1[1]},")
+        lines.append(f"        {stroke_style_rs(command.get('stroke_style'))}, {color_rs(command['color'])},")
+        lines.append(f"        {blend_rs(command.get('blend'))}).unwrap();")
+    elif op == "fill_path":
+        points = ", ".join(f"Point {{ x: {p[0]}, y: {p[1]} }}" for p in command["points"])
+        lines.append(f"    list.fill_path(vec![{points}], {color_rs(command['color'])}, {blend_rs(command.get('blend'))});")
+    elif op == "stroke_path":
+        points = ", ".join(f"Point {{ x: {p[0]}, y: {p[1]} }}" for p in command["points"])
+        lines.append(f"    list.stroke_path(vec![{points}], {'true' if command.get('closed', False) else 'false'},")
+        lines.append(f"        {color_rs(command['color'])}, {blend_rs(command.get('blend'))});")
+    elif op == "stroke_path_styled":
+        points = ", ".join(f"Point {{ x: {p[0]}, y: {p[1]} }}" for p in command["points"])
+        lines.append(f"    list.stroke_path_styled(vec![{points}], {'true' if command.get('closed', False) else 'false'},")
+        lines.append(f"        {stroke_style_rs(command.get('stroke_style'))}, {color_rs(command['color'])},")
+        lines.append(f"        {blend_rs(command.get('blend'))}).unwrap();")
     elif op == "mask_blend":
         mr = command["mask_rect"]
         dr = command["dst_rect"]

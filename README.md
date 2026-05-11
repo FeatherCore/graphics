@@ -80,9 +80,12 @@ vertex-array material defaults, mesh transform/cull/depth behavior, and 3D
 multipass material/layer feedback. Software Oracle Vector Coverage v6 adds
 six more edge vectors for line/stroke reset behavior, A8 glyph-like masks in
 layers, shape render-target feedback, textured vertex-array materials,
-mesh/material stencil-alpha interlock, and vertex-array material feedback. The
-latest verified gate is C 14/14, Rust workspace 241 tests, `check-all` 121
-scenes, and `check-all --diag` 121
+mesh/material stencil-alpha interlock, and vertex-array material feedback.
+Software Oracle Vector Coverage v7 adds six more edge vectors for multipass
+line/path/stroke feedback, A8/RGB565 render-target feedback, indexed
+vertex-array material cull/depth behavior, normal-matrix alpha layers, and
+stencil texture feedback. The latest verified gate is C 14/14, Rust workspace
+247 tests, `check-all` 127 scenes, and `check-all --diag` 127
 normalized diagnostic artifacts.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
@@ -479,6 +482,11 @@ transform reset, A8 glyph-like mask layer state, shape render-target feedback,
 textured vertex-array material streams, mesh/material stencil-alpha behavior,
 and render-target vertex-array material feedback, raising the committed corpus
 to 121 scenes.
+Software Oracle Vector Coverage v7 adds six targeted vectors for multipass
+path/stroke render-target feedback, A8 stroke mask feedback, RGB565 stroke
+affine layer feedback, indexed vertex-array material cull/depth edges,
+normal-matrix alpha layer material draws, and multipass stencil texture
+feedback, raising the committed corpus to 127 scenes.
 Fallback Diagnostics Ergonomics v1 does not add scenes; it fixes the trace flag
 contract for planner overflow, pass fallback classification, layer fallback,
 fallback-surface cache hints, stable cache keys, and synthetic composite fields

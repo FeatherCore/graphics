@@ -1,0 +1,168 @@
+{
+  "name": "3d-vertex-array-indexed-material-cull-depth-edges",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "materials": {
+    "back": {
+      "mode": "solid_color",
+      "base_color": [220, 70, 60, 255],
+      "shading": "lambert"
+    },
+    "front": {
+      "mode": "solid_color",
+      "base_color": [80, 190, 240, 255],
+      "shading": "lambert"
+    },
+    "accent": {
+      "mode": "solid_color",
+      "base_color": [255, 220, 60, 210]
+    }
+  },
+  "vertex_arrays": {
+    "back_u32": {
+      "primitive": "triangles",
+      "vertex_count": 4,
+      "index_type": "u32",
+      "indices": [0, 1, 2, 0, 2, 3],
+      "streams": [
+        {
+          "stride": 28,
+          "f32": [
+            -0.72, -0.66, 0.58, 0.0, 0.0, 1.0, 99.0,
+             0.72, -0.66, 0.58, 0.0, 0.0, 1.0, 99.0,
+             0.72,  0.66, 0.58, 0.0, 0.0, 1.0, 99.0,
+            -0.72,  0.66, 0.58, 0.0, 0.0, 1.0, 99.0
+          ]
+        }
+      ],
+      "attributes": [
+        {"attribute": "position", "format": "float3", "stream": 0, "offset": 0},
+        {"attribute": "normal", "format": "float3", "stream": 0, "offset": 12}
+      ]
+    },
+    "front_u16": {
+      "primitive": "triangles",
+      "vertex_count": 5,
+      "index_type": "u16",
+      "indices": [0, 1, 2, 0, 2, 3, 4, 4, 4],
+      "streams": [
+        {
+          "stride": 24,
+          "f32": [
+            -0.58, -0.52, 0.26, 0.0, 0.0, 1.0,
+             0.58, -0.52, 0.26, 0.0, 0.0, 1.0,
+             0.58,  0.52, 0.26, 0.0, 0.0, 1.0,
+            -0.58,  0.52, 0.26, 0.0, 0.0, 1.0,
+             0.00,  0.00, 0.12, 0.0, 0.0, 1.0
+          ]
+        },
+        {
+          "stride": 4,
+          "bytes": [
+            255, 255, 255, 255,
+            255, 255, 255, 255,
+            255, 255, 255, 255,
+            255, 255, 255, 255,
+            255, 0, 0, 255
+          ]
+        }
+      ],
+      "attributes": [
+        {"attribute": "position", "format": "float3", "stream": 0, "offset": 0},
+        {"attribute": "normal", "format": "float3", "stream": 0, "offset": 12},
+        {"attribute": "color0", "format": "u8x4_unorm", "stream": 1, "offset": 0}
+      ]
+    },
+    "culled_u32": {
+      "primitive": "triangles",
+      "vertex_count": 3,
+      "index_type": "u32",
+      "indices": [0, 1, 2],
+      "streams": [
+        {
+          "stride": 24,
+          "f32": [
+            -0.82, 0.82, 0.18, 0.0, 0.0, 1.0,
+            -0.20, 0.82, 0.18, 0.0, 0.0, 1.0,
+            -0.50, 0.24, 0.18, 0.0, 0.0, 1.0
+          ]
+        }
+      ],
+      "attributes": [
+        {"attribute": "position", "format": "float3", "stream": 0, "offset": 0},
+        {"attribute": "normal", "format": "float3", "stream": 0, "offset": 12}
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_vertex_array_material",
+      "vertex_array": "back_u32",
+      "material": "back",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace",
+      "ambient_light": [18, 18, 18, 255],
+      "lights": [
+        {
+          "type": "directional",
+          "direction": [0.0, 0.0, 1.0],
+          "color": [255, 255, 255, 255]
+        }
+      ]
+    },
+    {
+      "op": "draw_vertex_array_material",
+      "vertex_array": "front_u16",
+      "material": "front",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace",
+      "ambient_light": [18, 18, 18, 255],
+      "lights": [
+        {
+          "type": "directional",
+          "direction": [0.0, 0.0, 1.0],
+          "color": [255, 255, 255, 255]
+        }
+      ]
+    },
+    {
+      "op": "draw_vertex_array_material",
+      "vertex_array": "culled_u32",
+      "material": "accent",
+      "mvp": "identity",
+      "cull": "back",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "add"
+    }
+  ],
+  "checks": [
+    {
+      "pixel_not": [16, 16],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 1.0]
+    },
+    {
+      "pixel": [2, 2],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

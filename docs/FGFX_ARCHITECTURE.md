@@ -1244,7 +1244,10 @@ correctness:
   transform reset, A8 glyph-like mask layer state, shape render-target
   feedback, textured vertex-array material streams, mesh/material stencil-alpha,
   and render-target vertex-array material feedback vectors; check-all validates
-  121 scenes; Fallback Diagnostics
+  121 scenes; Software Oracle Vector Coverage v7 adds multipass path/stroke
+  feedback, A8/RGB565 render-target feedback, indexed vertex-array material
+  cull/depth, normal-matrix alpha layer, and stencil texture feedback vectors;
+  check-all validates 127 scenes; Fallback Diagnostics
   Ergonomics v1 names trace flag semantics for plan overflow, pass fallback
   class, layer fallback, fallback-surface cache hints, and stable cache keys
   NemaGFX-like Affine Blit v2 vector and golden baseline
@@ -1790,6 +1793,13 @@ render-target feedback, textured vertex-array material streams, mesh/material
 stencil-alpha interlock, and render-target vertex-array material feedback. The
 committed golden corpus now contains 121 scenes.
 
+Software Oracle Vector Coverage v7 continues the small-vector strategy with
+three 2D and three 3D scenes for multipass line/path/stroke feedback, A8 stroke
+mask render-target feedback, RGB565 stroke affine layer feedback, indexed
+vertex-array material depth/cull behavior, normal-matrix alpha layer material
+draws, and multipass stencil texture feedback. The committed golden corpus now
+contains 127 scenes.
+
 Fallback Diagnostics Ergonomics v1 does not add golden scenes and tightens the
 diagnostic artifact contract. Trace plan summaries now use named overflow flag
 bits, pass-begin events classify native, software, unsupported, ordered direct
@@ -1833,11 +1843,12 @@ current correctness baseline:
   software oracle vector coverage v4 covered by shared 2D/3D vectors
   software oracle vector coverage v5 covered by shared 2D/3D vectors
   software oracle vector coverage v6 covered by shared 2D/3D vectors
+  software oracle vector coverage v7 covered by shared 2D/3D vectors
   generated vector catalog covers every committed shared vector scene
   fallback diagnostics ergonomics covered by C/Rust trace and stats tests
   diagnostic artifact dumps covered by C/Rust normalized check-all --diag
-  121 committed golden scenes
-  C 14/14, Rust workspace 241 tests, check-all 121 scenes
+  127 committed golden scenes
+  C 14/14, Rust workspace 247 tests, check-all 127 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and

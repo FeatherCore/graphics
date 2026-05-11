@@ -1,0 +1,121 @@
+{
+  "name": "2d-render-target-path-stroke-feedback",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "render_targets": {
+    "path_rt": {
+      "width": 16,
+      "height": 16,
+      "format": "RGBA8888"
+    }
+  },
+  "passes": [
+    {
+      "target": "path_rt",
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 0]
+        },
+        {
+          "op": "fill_path",
+          "points": [[2, 13], [8, 2], [14, 13], [8, 10]],
+          "color": [180, 80, 240, 220],
+          "blend": "src_over"
+        },
+        {
+          "op": "stroke_path",
+          "points": [[2, 3], [13, 3], [13, 12], [2, 12]],
+          "closed": true,
+          "color": [60, 220, 180, 255],
+          "blend": "src_over"
+        },
+        {
+          "op": "line_styled",
+          "from": [1, 14],
+          "to": [15, 1],
+          "stroke_style": {
+            "thickness": 2,
+            "cap": "round",
+            "join": "round",
+            "dash": [3, 1],
+            "dash_phase": 1
+          },
+          "color": [255, 210, 40, 220],
+          "blend": "add"
+        },
+        {
+          "op": "stroke_rect_styled",
+          "rect": [4, 5, 8, 6],
+          "stroke_style": {
+            "thickness": 2,
+            "cap": "square",
+            "join": "bevel",
+            "miter_limit": 2
+          },
+          "color": [40, 150, 255, 220],
+          "blend": "src_over"
+        }
+      ]
+    },
+    {
+      "target": "final",
+      "commands": [
+        {
+          "op": "clear",
+          "color": [5, 6, 10, 255]
+        },
+        {
+          "op": "begin_layer",
+          "bounds": [5, 3, 22, 18],
+          "opacity": 220,
+          "blend": "src_over"
+        },
+        {
+          "op": "blit",
+          "src": "path_rt",
+          "src_rect": [0, 0, 16, 16],
+          "dst_rect": [6, 4, 16, 16],
+          "filter": "nearest",
+          "blend": "src_over",
+          "alpha_mode": "straight"
+        },
+        {
+          "op": "blit_affine",
+          "src": "path_rt",
+          "src_rect": [0, 0, 16, 16],
+          "dst_bounds": [17, 8, 8, 8],
+          "dst_to_src": [131072, 0, -2228224, 0, 131072, -1048576],
+          "filter": "bilinear",
+          "blend": "add",
+          "alpha_mode": "straight"
+        },
+        {
+          "op": "end_layer"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [1, 1],
+      "rgba": [5, 6, 10, 255]
+    },
+    {
+      "pixel_not": [12, 10],
+      "rgba": [5, 6, 10, 255]
+    },
+    {
+      "pixel_not": [22, 12],
+      "rgba": [5, 6, 10, 255]
+    },
+    {
+      "pixel": [30, 22],
+      "rgba": [5, 6, 10, 255]
+    }
+  ]
+}

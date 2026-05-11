@@ -1,0 +1,113 @@
+{
+  "name": "3d-mesh-material-normal-matrix-alpha-layer-edges",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "materials": {
+    "lit_alpha": {
+      "mode": "solid_color",
+      "base_color": [210, 180, 90, 210],
+      "shading": "lambert"
+    },
+    "overlay": {
+      "mode": "solid_color",
+      "base_color": [60, 150, 250, 170]
+    }
+  },
+  "meshes": {
+    "tilted": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.56, -0.58, 0.30, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.70710677, 0.0, 0.70710677]],
+        [0.56, -0.58, 0.30, 1.0, 1.0, 0.0, [255, 255, 255, 255], [0.70710677, 0.0, 0.70710677]],
+        [0.00, 0.66, 0.30, 1.0, 0.5, 1.0, [255, 255, 255, 255], [0.70710677, 0.0, 0.70710677]]
+      ]
+    },
+    "overlay_tri": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.32, -0.20, 0.22, 1.0, 0.0, 0.0, [255, 255, 255, 255]],
+        [0.72, -0.18, 0.22, 1.0, 1.0, 0.0, [255, 255, 255, 255]],
+        [0.20, 0.48, 0.22, 1.0, 0.5, 1.0, [255, 255, 255, 255]]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [6, 8, 12, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "clip_rect",
+      "rect": [4, 4, 24, 24]
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [5, 5, 22, 22],
+      "opacity": 218,
+      "blend": "src_over"
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "tilted",
+      "material": "lit_alpha",
+      "model": [
+        1.55, 0.0, 0.0, 0.0,
+        0.0, 0.72, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0,
+        0.0, 0.0, 0.0, 1.0
+      ],
+      "view": "identity",
+      "projection": "identity",
+      "normal_matrix": [
+        0.6451613, 0.0, 0.0,
+        0.0, 1.3888888, 0.0,
+        0.0, 0.0, 1.0
+      ],
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "src_over",
+      "ambient_light": [28, 28, 28, 255],
+      "lights": [
+        {
+          "type": "directional",
+          "direction": [0.0, 0.0, 1.0],
+          "color": [230, 230, 230, 255]
+        }
+      ]
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "overlay_tri",
+      "material": "overlay",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "lequal",
+      "depth_write": false,
+      "blend": "add"
+    },
+    {
+      "op": "end_layer"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [6, 8, 12, 255]
+    },
+    {
+      "pixel_not": [16, 16],
+      "rgba": [6, 8, 12, 255]
+    },
+    {
+      "pixel": [30, 30],
+      "rgba": [6, 8, 12, 255]
+    }
+  ]
+}
