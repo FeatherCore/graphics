@@ -1,0 +1,163 @@
+{
+  "name": "3d-multipass-vertex-array-mesh-feedback",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "render_targets": {
+    "mixed_rt": {
+      "width": 10,
+      "height": 10,
+      "format": "RGBA8888",
+      "depth": true
+    }
+  },
+  "vertex_arrays": {
+    "producer_va": {
+      "primitive": "triangles",
+      "vertex_count": 3,
+      "streams": [
+        {
+          "stride": 24,
+          "f32": [
+            -0.86, -0.80, 0.26, 0.0, 0.0, 1.0,
+             0.86, -0.80, 0.26, 0.0, 0.0, 1.0,
+             0.00,  0.86, 0.26, 0.0, 0.0, 1.0
+          ]
+        },
+        {
+          "stride": 4,
+          "bytes": [
+            240, 90, 70, 255,
+            70, 230, 120, 255,
+            80, 120, 245, 255
+          ]
+        }
+      ],
+      "attributes": [
+        {"attribute": "position", "format": "float3", "stream": 0, "offset": 0},
+        {"attribute": "normal", "format": "float3", "stream": 0, "offset": 12},
+        {"attribute": "color0", "format": "u8x4_unorm", "stream": 1, "offset": 0}
+      ]
+    }
+  },
+  "meshes": {
+    "feedback_mesh": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.76, -0.72, 0.34, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.76, -0.72, 0.34, 1.0, 1.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.00, 0.78, 0.34, 1.0, 0.5, 1.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    }
+  },
+  "passes": [
+    {
+      "target": "mixed_rt",
+      "materials": {
+        "producer_mat": {
+          "mode": "vertex_color",
+          "base_color": [230, 230, 255, 255],
+          "shading": "lambert"
+        }
+      },
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 255],
+          "depth": 1.0
+        },
+        {
+          "op": "draw_vertex_array_material",
+          "vertex_array": "producer_va",
+          "material": "producer_mat",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "replace",
+          "ambient_light": [28, 28, 28, 255],
+          "lights": [
+            {
+              "type": "directional",
+              "direction": [0.0, 0.0, 1.0],
+              "color": [255, 255, 255, 255]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": "final",
+      "textures": {
+        "mixed_tex": {
+          "render_target": "mixed_rt"
+        }
+      },
+      "materials": {
+        "mesh_feedback": {
+          "mode": "textured",
+          "base_color": [235, 235, 255, 220],
+          "texture": "mixed_tex",
+          "texture_filter": "nearest",
+          "shading": "lambert"
+        }
+      },
+      "commands": [
+        {
+          "op": "clear",
+          "color": [4, 6, 11, 255],
+          "depth": 1.0
+        },
+        {
+          "op": "clip_rect",
+          "rect": [4, 4, 24, 24]
+        },
+        {
+          "op": "begin_layer",
+          "bounds": [5, 5, 22, 22],
+          "opacity": 214,
+          "blend": "src_over"
+        },
+        {
+          "op": "draw_mesh_material",
+          "mesh": "feedback_mesh",
+          "material": "mesh_feedback",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "src_over",
+          "ambient_light": [32, 32, 32, 255],
+          "lights": [
+            {
+              "type": "directional",
+              "direction": [0.0, 0.0, 1.0],
+              "color": [230, 230, 230, 255]
+            }
+          ]
+        },
+        {
+          "op": "end_layer"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [4, 6, 11, 255]
+    },
+    {
+      "pixel_not": [16, 16],
+      "rgba": [4, 6, 11, 255]
+    },
+    {
+      "pixel": [30, 30],
+      "rgba": [4, 6, 11, 255]
+    }
+  ]
+}
