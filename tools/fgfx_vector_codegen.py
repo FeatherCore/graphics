@@ -1157,7 +1157,7 @@ def emit_rs_multipass_command(lines: list[str], command: dict, idx: str,
                               resources: dict, render_targets: dict) -> None:
     op = command["op"]
     if op == "clear":
-        lines.append(f"    list.commands.push(Command::Clear {{ color: {color_rs(command['color'])} }});")
+        lines.append(f"    list.clear({color_rs(command['color'])});")
     elif op == "fill_rect":
         r = command["rect"]
         lines.append(f"    list.fill_rect(Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
@@ -1174,14 +1174,12 @@ def emit_rs_multipass_command(lines: list[str], command: dict, idx: str,
         src = surface_rs(command["src"], resources, render_targets)
         filter_name = "Filter::Bilinear" if command.get("filter") == "bilinear" else "Filter::Nearest"
         alpha = "AlphaMode::Premultiplied" if command.get("alpha_mode") == "premultiplied" else "AlphaMode::Straight"
-        lines.append("    list.commands.push(Command::Blit {")
-        lines.append(f"        src: {src}.clone(),")
-        lines.append(f"        src_rect: Rect {{ x: {sr[0]}, y: {sr[1]}, w: {sr[2]}, h: {sr[3]} }},")
-        lines.append(f"        dst_rect: Rect {{ x: {dr[0]}, y: {dr[1]}, w: {dr[2]}, h: {dr[3]} }},")
-        lines.append(f"        filter: {filter_name},")
-        lines.append(f"        blend: {blend_rs(command.get('blend'))},")
-        lines.append(f"        alpha_mode: {alpha},")
-        lines.append("    });")
+        lines.append("    list.blit(")
+        lines.append(f"        {src}.clone(),")
+        lines.append(f"        Rect {{ x: {sr[0]}, y: {sr[1]}, w: {sr[2]}, h: {sr[3]} }},")
+        lines.append(f"        Rect {{ x: {dr[0]}, y: {dr[1]}, w: {dr[2]}, h: {dr[3]} }},")
+        lines.append(f"        {filter_name}, {blend_rs(command.get('blend'))}, {alpha},")
+        lines.append("    ).unwrap();")
     elif op == "draw_mesh_material":
         state = emit_rs_state(lines, command, idx)
         if command_uses_transform3d(command):
@@ -1940,7 +1938,7 @@ def generate_rust(vectors: list[tuple[Path, dict]], output: Path) -> None:
             elif op == "end_layer":
                 lines.append("    list.end_layer().unwrap();")
             elif op == "clear":
-                lines.append(f"    list.commands.push(Command::Clear {{ color: {color_rs(command['color'])} }});")
+                lines.append(f"    list.clear({color_rs(command['color'])});")
             elif op == "fill_rect":
                 r = command["rect"]
                 lines.append(f"    list.fill_rect(Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
@@ -2004,13 +2002,11 @@ def generate_rust(vectors: list[tuple[Path, dict]], output: Path) -> None:
             elif op == "gradient_rect":
                 r = command["rect"]
                 vertical = command.get("axis") == "vertical"
-                lines.append("    list.commands.push(Command::GradientRect {")
-                lines.append(f"        rect: Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
-                lines.append(f"        c0: {color_rs(command['from'])},")
-                lines.append(f"        c1: {color_rs(command['to'])},")
-                lines.append(f"        vertical: {'true' if vertical else 'false'},")
-                lines.append(f"        blend: {blend_rs(command.get('blend'))},")
-                lines.append("    });")
+                lines.append("    list.gradient_rect(")
+                lines.append(f"        Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
+                lines.append(f"        {color_rs(command['from'])}, {color_rs(command['to'])},")
+                lines.append(f"        {'true' if vertical else 'false'}, {blend_rs(command.get('blend'))},")
+                lines.append("    );")
             elif op == "mask_blend":
                 mr = command["mask_rect"]
                 dr = command["dst_rect"]
@@ -2020,27 +2016,24 @@ def generate_rust(vectors: list[tuple[Path, dict]], output: Path) -> None:
                     mask_expr = "mask"
                     lines.append("    let mut mask = Surface::new(8, 8, Format::A8);")
                     lines.append("    mask.pixels.fill(255);")
-                lines.append("    list.commands.push(Command::MaskBlend {")
-                lines.append(f"        mask: {mask_expr},")
-                lines.append(f"        mask_rect: Rect {{ x: {mr[0]}, y: {mr[1]}, w: {mr[2]}, h: {mr[3]} }},")
-                lines.append(f"        dst_rect: Rect {{ x: {dr[0]}, y: {dr[1]}, w: {dr[2]}, h: {dr[3]} }},")
-                lines.append(f"        color: {color_rs(command['color'])},")
-                lines.append(f"        blend: {blend_rs(command.get('blend'))},")
-                lines.append("    });")
+                lines.append("    list.mask_blend(")
+                lines.append(f"        {mask_expr},")
+                lines.append(f"        Rect {{ x: {mr[0]}, y: {mr[1]}, w: {mr[2]}, h: {mr[3]} }},")
+                lines.append(f"        Rect {{ x: {dr[0]}, y: {dr[1]}, w: {dr[2]}, h: {dr[3]} }},")
+                lines.append(f"        {color_rs(command['color'])}, {blend_rs(command.get('blend'))},")
+                lines.append("    ).unwrap();")
             elif op == "blit":
                 sr = command["src_rect"]
                 dr = command["dst_rect"]
                 src = resource_var(command["src"])
                 filter_name = "Filter::Bilinear" if command.get("filter") == "bilinear" else "Filter::Nearest"
                 alpha = "AlphaMode::Premultiplied" if command.get("alpha_mode") == "premultiplied" else "AlphaMode::Straight"
-                lines.append("    list.commands.push(Command::Blit {")
-                lines.append(f"        src: {src}.clone(),")
-                lines.append(f"        src_rect: Rect {{ x: {sr[0]}, y: {sr[1]}, w: {sr[2]}, h: {sr[3]} }},")
-                lines.append(f"        dst_rect: Rect {{ x: {dr[0]}, y: {dr[1]}, w: {dr[2]}, h: {dr[3]} }},")
-                lines.append(f"        filter: {filter_name},")
-                lines.append(f"        blend: {blend_rs(command.get('blend'))},")
-                lines.append(f"        alpha_mode: {alpha},")
-                lines.append("    });")
+                lines.append("    list.blit(")
+                lines.append(f"        {src}.clone(),")
+                lines.append(f"        Rect {{ x: {sr[0]}, y: {sr[1]}, w: {sr[2]}, h: {sr[3]} }},")
+                lines.append(f"        Rect {{ x: {dr[0]}, y: {dr[1]}, w: {dr[2]}, h: {dr[3]} }},")
+                lines.append(f"        {filter_name}, {blend_rs(command.get('blend'))}, {alpha},")
+                lines.append("    ).unwrap();")
             elif op == "blit_affine":
                 sr = command["src_rect"]
                 db = command["dst_bounds"]
@@ -2083,17 +2076,17 @@ def generate_rust(vectors: list[tuple[Path, dict]], output: Path) -> None:
                     lines.append(f"        {state},")
                     lines.append("    ).unwrap();")
                 else:
-                    lines.append("    list.commands.push(Command::DrawVertices {")
-                    lines.append(f"        primitive: {primitive_rs(command['primitive'])},")
-                    lines.append("        vertices: vec![")
+                    lines.append("    list.draw_vertices(")
+                    lines.append(f"        {primitive_rs(command['primitive'])},")
+                    lines.append("        vec![")
                     for v in command["vertices"]:
                         lines.append(f"            {vertex_rs(v)},")
                     lines.append("        ],")
-                    lines.append(f"        indices: vec![{indices}],")
-                    lines.append(f"        texture: {texture},")
-                    lines.append(f"        mvp: {mvp_rs(command)},")
-                    lines.append(f"        state: {state},")
-                    lines.append("    });")
+                    lines.append(f"        vec![{indices}],")
+                    lines.append(f"        {texture},")
+                    lines.append(f"        {mvp_rs(command)},")
+                    lines.append(f"        {state},")
+                    lines.append("    ).unwrap();")
             elif op == "draw_mesh":
                 state = emit_rs_state(lines, command, str(idx))
                 texture = f"Some({resource_var(command['texture'])}.clone())" if command.get("texture") else "None"
@@ -2702,7 +2695,7 @@ def generate_rust_scenes(vectors: list[tuple[Path, dict]], output: Path) -> None
             elif op == "end_layer":
                 lines.append("    list.end_layer().unwrap();")
             elif op == "clear":
-                lines.append(f"    list.commands.push(Command::Clear {{ color: {color_rs(command['color'])} }});")
+                lines.append(f"    list.clear({color_rs(command['color'])});")
             elif op == "fill_rect":
                 r = command["rect"]
                 lines.append(f"    list.fill_rect(Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
@@ -2766,13 +2759,11 @@ def generate_rust_scenes(vectors: list[tuple[Path, dict]], output: Path) -> None
             elif op == "gradient_rect":
                 r = command["rect"]
                 vertical = command.get("axis") == "vertical"
-                lines.append("    list.commands.push(Command::GradientRect {")
-                lines.append(f"        rect: Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
-                lines.append(f"        c0: {color_rs(command['from'])},")
-                lines.append(f"        c1: {color_rs(command['to'])},")
-                lines.append(f"        vertical: {'true' if vertical else 'false'},")
-                lines.append(f"        blend: {blend_rs(command.get('blend'))},")
-                lines.append("    });")
+                lines.append("    list.gradient_rect(")
+                lines.append(f"        Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
+                lines.append(f"        {color_rs(command['from'])}, {color_rs(command['to'])},")
+                lines.append(f"        {'true' if vertical else 'false'}, {blend_rs(command.get('blend'))},")
+                lines.append("    );")
             elif op == "mask_blend":
                 mr = command["mask_rect"]
                 dr = command["dst_rect"]
@@ -2782,27 +2773,24 @@ def generate_rust_scenes(vectors: list[tuple[Path, dict]], output: Path) -> None
                     mask_expr = f"mask_{idx}"
                     lines.append(f"    let mut mask_{idx} = Surface::new(8, 8, Format::A8);")
                     lines.append(f"    mask_{idx}.pixels.fill(255);")
-                lines.append("    list.commands.push(Command::MaskBlend {")
-                lines.append(f"        mask: {mask_expr},")
-                lines.append(f"        mask_rect: Rect {{ x: {mr[0]}, y: {mr[1]}, w: {mr[2]}, h: {mr[3]} }},")
-                lines.append(f"        dst_rect: Rect {{ x: {dr[0]}, y: {dr[1]}, w: {dr[2]}, h: {dr[3]} }},")
-                lines.append(f"        color: {color_rs(command['color'])},")
-                lines.append(f"        blend: {blend_rs(command.get('blend'))},")
-                lines.append("    });")
+                lines.append("    list.mask_blend(")
+                lines.append(f"        {mask_expr},")
+                lines.append(f"        Rect {{ x: {mr[0]}, y: {mr[1]}, w: {mr[2]}, h: {mr[3]} }},")
+                lines.append(f"        Rect {{ x: {dr[0]}, y: {dr[1]}, w: {dr[2]}, h: {dr[3]} }},")
+                lines.append(f"        {color_rs(command['color'])}, {blend_rs(command.get('blend'))},")
+                lines.append("    ).unwrap();")
             elif op == "blit":
                 sr = command["src_rect"]
                 dr = command["dst_rect"]
                 src = resource_var(command["src"])
                 filter_name = "Filter::Bilinear" if command.get("filter") == "bilinear" else "Filter::Nearest"
                 alpha = "AlphaMode::Premultiplied" if command.get("alpha_mode") == "premultiplied" else "AlphaMode::Straight"
-                lines.append("    list.commands.push(Command::Blit {")
-                lines.append(f"        src: {src}.clone(),")
-                lines.append(f"        src_rect: Rect {{ x: {sr[0]}, y: {sr[1]}, w: {sr[2]}, h: {sr[3]} }},")
-                lines.append(f"        dst_rect: Rect {{ x: {dr[0]}, y: {dr[1]}, w: {dr[2]}, h: {dr[3]} }},")
-                lines.append(f"        filter: {filter_name},")
-                lines.append(f"        blend: {blend_rs(command.get('blend'))},")
-                lines.append(f"        alpha_mode: {alpha},")
-                lines.append("    });")
+                lines.append("    list.blit(")
+                lines.append(f"        {src}.clone(),")
+                lines.append(f"        Rect {{ x: {sr[0]}, y: {sr[1]}, w: {sr[2]}, h: {sr[3]} }},")
+                lines.append(f"        Rect {{ x: {dr[0]}, y: {dr[1]}, w: {dr[2]}, h: {dr[3]} }},")
+                lines.append(f"        {filter_name}, {blend_rs(command.get('blend'))}, {alpha},")
+                lines.append("    ).unwrap();")
             elif op == "blit_affine":
                 sr = command["src_rect"]
                 db = command["dst_bounds"]
@@ -2845,17 +2833,17 @@ def generate_rust_scenes(vectors: list[tuple[Path, dict]], output: Path) -> None
                     lines.append(f"        {state},")
                     lines.append("    ).unwrap();")
                 else:
-                    lines.append("    list.commands.push(Command::DrawVertices {")
-                    lines.append(f"        primitive: {primitive_rs(command['primitive'])},")
-                    lines.append("        vertices: vec![")
+                    lines.append("    list.draw_vertices(")
+                    lines.append(f"        {primitive_rs(command['primitive'])},")
+                    lines.append("        vec![")
                     for v in command["vertices"]:
                         lines.append(f"            {vertex_rs(v)},")
                     lines.append("        ],")
-                    lines.append(f"        indices: vec![{indices}],")
-                    lines.append(f"        texture: {texture},")
-                    lines.append(f"        mvp: {mvp_rs(command)},")
-                    lines.append(f"        state: {state},")
-                    lines.append("    });")
+                    lines.append(f"        vec![{indices}],")
+                    lines.append(f"        {texture},")
+                    lines.append(f"        {mvp_rs(command)},")
+                    lines.append(f"        {state},")
+                    lines.append("    ).unwrap();")
             elif op == "draw_mesh":
                 state = emit_rs_state(lines, command, str(idx))
                 texture = f"Some({resource_var(command['texture'])}.clone())" if command.get("texture") else "None"

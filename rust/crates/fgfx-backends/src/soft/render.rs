@@ -716,15 +716,9 @@ impl Backend for SoftBackend {
                                 let y = v.y.round() as i32;
                                 let clip = effective_3d_clip(target, &render_state, state);
                                 if point_in_rect(x, y, clip) {
-                                    write_pixel_masked(
-                                        target,
-                                        x,
-                                        y,
-                                        v.color,
-                                        state.blend,
-                                        state.color_write_mask,
+                                    write_fragment_3d(
+                                        target, x, y, v.z, v.z01, v.color, state, &mut diag,
                                     );
-                                    diag.pixels_touched += 1;
                                 }
                             }
                         }
@@ -757,16 +751,19 @@ impl Backend for SoftBackend {
                                         i += 2;
                                         continue;
                                     }
-                                    line_3d(
+                                    line_3d_fragment(
                                         target,
                                         effective_3d_clip(target, &render_state, state),
                                         va.x.round() as i32,
                                         va.y.round() as i32,
+                                        va.z,
+                                        va.z01,
                                         vb.x.round() as i32,
                                         vb.y.round() as i32,
+                                        vb.z,
+                                        vb.z01,
                                         va.color,
-                                        state.blend,
-                                        state.color_write_mask,
+                                        state,
                                         &mut diag,
                                     );
                                 }
@@ -895,6 +892,26 @@ impl Backend for SoftBackend {
 }
 
 impl SoftBackend {
+    fn render_chunk_with_state(
+        &self,
+        commands: &mut Vec<Command>,
+        state: SoftState,
+        target: &mut Surface,
+    ) -> FgfxResult<Diagnostics> {
+        if commands.is_empty() {
+            return Ok(Diagnostics::default());
+        }
+
+        let mut chunk_commands = layer_state_prefix(&state, target.bounds());
+        chunk_commands.extend(core::mem::take(commands));
+        self.render(
+            &DisplayList {
+                commands: chunk_commands,
+            },
+            target,
+        )
+    }
+
     pub fn render_with_workspace(
         &self,
         list: &DisplayList,
@@ -915,6 +932,7 @@ impl SoftBackend {
 
         let mut diag = Diagnostics::default();
         let mut pending: Vec<Command> = Vec::new();
+        let mut pending_state: Option<SoftState> = None;
         let mut current_state = SoftState::new(target);
         let mut current_stack = Vec::new();
         let mut index = 0usize;
@@ -922,17 +940,15 @@ impl SoftBackend {
         while index < list.commands.len() {
             match &list.commands[index] {
                 Command::BeginLayer { opacity, blend, .. } => {
-                    let layer_state = current_state;
-                    if command_list_has_draw(&pending) {
-                        let chunk = DisplayList {
-                            commands: core::mem::take(&mut pending),
-                        };
-                        let chunk_diag = self.render(&chunk, target)?;
+                    if let Some(state) = pending_state.take() {
+                        let chunk_diag =
+                            self.render_chunk_with_state(&mut pending, state, target)?;
                         diag.op_count += chunk_diag.op_count;
                         diag.soft_ops += chunk_diag.soft_ops;
                         diag.unsupported_ops += chunk_diag.unsupported_ops;
                         diag.pixels_touched += chunk_diag.pixels_touched;
                     }
+                    let layer_state = current_state;
                     pending.clear();
 
                     let end = find_matching_layer_end(&list.commands, index)?;
@@ -966,17 +982,28 @@ impl SoftBackend {
                 Command::EndLayer => return Err(FgfxError::from_static("layer stack underflow")),
                 command => {
                     if is_state_command(command) {
+                        if let Some(state) = pending_state.take() {
+                            let chunk_diag =
+                                self.render_chunk_with_state(&mut pending, state, target)?;
+                            diag.op_count += chunk_diag.op_count;
+                            diag.soft_ops += chunk_diag.soft_ops;
+                            diag.unsupported_ops += chunk_diag.unsupported_ops;
+                            diag.pixels_touched += chunk_diag.pixels_touched;
+                        }
                         current_state.apply(command, target, &mut current_stack)?;
+                    } else {
+                        if pending_state.is_none() {
+                            pending_state = Some(current_state);
+                        }
+                        pending.push(command.clone());
                     }
-                    pending.push(command.clone());
                     index += 1;
                 }
             }
         }
 
-        if command_list_has_draw(&pending) {
-            let chunk = DisplayList { commands: pending };
-            let chunk_diag = self.render(&chunk, target)?;
+        if let Some(state) = pending_state {
+            let chunk_diag = self.render_chunk_with_state(&mut pending, state, target)?;
             diag.op_count += chunk_diag.op_count;
             diag.soft_ops += chunk_diag.soft_ops;
             diag.unsupported_ops += chunk_diag.unsupported_ops;

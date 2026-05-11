@@ -539,6 +539,83 @@ pub(super) fn stencil_update(
     stencil[idx] = stencil_apply_op(stencil[idx], state.reference, state.write_mask, op);
 }
 
+pub(super) fn write_fragment_3d(
+    target: &mut Surface,
+    x: i32,
+    y: i32,
+    z: f32,
+    z01: f32,
+    color: Color,
+    state: &RenderState3d,
+    diag: &mut Diagnostics,
+) {
+    if state.depth_clip && !(0.0..=1.0).contains(&z01) {
+        return;
+    }
+    if !stencil_pass(target, x, y, &state.stencil) {
+        stencil_update(target, x, y, &state.stencil, state.stencil.fail_op);
+        return;
+    }
+    if !depth_pass(target, x, y, z, state.depth_func) {
+        stencil_update(target, x, y, &state.stencil, state.stencil.depth_fail_op);
+        return;
+    }
+
+    write_pixel_masked(target, x, y, color, state.blend, state.color_write_mask);
+    if state.depth_write {
+        write_depth(target, x, y, z);
+    }
+    stencil_update(target, x, y, &state.stencil, state.stencil.pass_op);
+    diag.pixels_touched += 1;
+}
+
+pub(super) fn line_3d_fragment(
+    target: &mut Surface,
+    clip: Rect,
+    mut x0: i32,
+    mut y0: i32,
+    z0: f32,
+    z01_0: f32,
+    x1: i32,
+    y1: i32,
+    z1: f32,
+    z01_1: f32,
+    color: Color,
+    state: &RenderState3d,
+    diag: &mut Diagnostics,
+) {
+    let dx = (x1 - x0).abs();
+    let sx = if x0 < x1 { 1 } else { -1 };
+    let dy = -(y1 - y0).abs();
+    let sy = if y0 < y1 { 1 } else { -1 };
+    let mut err = dx + dy;
+    let steps = dx.max(-dy).max(1);
+    let mut step = 0;
+
+    loop {
+        if point_in_rect(x0, y0, clip) {
+            let t = step as f32 / steps as f32;
+            let z = z0 + (z1 - z0) * t;
+            let z01 = z01_0 + (z01_1 - z01_0) * t;
+            write_fragment_3d(target, x0, y0, z, z01, color, state, diag);
+        }
+        if x0 == x1 && y0 == y1 {
+            break;
+        }
+
+        let e2 = 2 * err;
+        if e2 >= dy {
+            err += dy;
+            x0 += sx;
+        }
+        if e2 <= dx {
+            err += dx;
+            y0 += sy;
+        }
+        step += 1;
+    }
+}
+
 pub(super) fn shade(command: &Command, tri: &[SoftVertex; 3], w0: f32, w1: f32, w2: f32) -> Color {
     let iw = tri[0].inv_w * w0 + tri[1].inv_w * w1 + tri[2].inv_w * w2;
     let inv_iw = if iw == 0.0 { 1.0 } else { 1.0 / iw };
@@ -783,22 +860,9 @@ pub(super) fn raster_triangle(
             if state.depth_clip && !(0.0..=1.0).contains(&z01) {
                 continue;
             }
-            if !stencil_pass(target, x, y, &state.stencil) {
-                stencil_update(target, x, y, &state.stencil, state.stencil.fail_op);
-                continue;
-            }
             let z = tri[0].z * w0 + tri[1].z * w1 + tri[2].z * w2;
-            if !depth_pass(target, x, y, z, state.depth_func) {
-                stencil_update(target, x, y, &state.stencil, state.stencil.depth_fail_op);
-                continue;
-            }
             let color = shade(command, &tri, w0, w1, w2);
-            write_pixel_masked(target, x, y, color, state.blend, state.color_write_mask);
-            if state.depth_write {
-                write_depth(target, x, y, z);
-            }
-            stencil_update(target, x, y, &state.stencil, state.stencil.pass_op);
-            diag.pixels_touched += 1;
+            write_fragment_3d(target, x, y, z, z01, color, state, diag);
         }
     }
 }
@@ -992,15 +1056,16 @@ pub(super) fn render_draw_vertices_command(
                 let y = v.y.round() as i32;
                 let clip = effective_3d_clip(target, render_state, state);
                 if point_in_rect(x, y, clip) {
-                    write_pixel_masked(
+                    write_fragment_3d(
                         target,
                         x,
                         y,
+                        v.z,
+                        v.z01,
                         shade_point(command, v),
-                        state.blend,
-                        state.color_write_mask,
+                        state,
+                        diag,
                     );
-                    diag.pixels_touched += 1;
                 }
             }
         }
@@ -1032,16 +1097,19 @@ pub(super) fn render_draw_vertices_command(
                         i += 2;
                         continue;
                     }
-                    line_3d(
+                    line_3d_fragment(
                         target,
                         effective_3d_clip(target, render_state, state),
                         va.x.round() as i32,
                         va.y.round() as i32,
+                        va.z,
+                        va.z01,
                         vb.x.round() as i32,
                         vb.y.round() as i32,
+                        vb.z,
+                        vb.z01,
                         shade_point(command, va),
-                        state.blend,
-                        state.color_write_mask,
+                        state,
                         diag,
                     );
                 }

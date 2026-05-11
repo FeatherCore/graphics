@@ -1215,8 +1215,9 @@ correctness:
   transform edges; Software Oracle Vector Coverage v3 vectors for state
   restore through layer replay, source-boundary format blits, degenerate
   path/stroke layers, point/line stencil reads, u32 indexed cull/transform
-  behavior, and perspective textured clip/wrap behavior; check-all validates
-  94 scenes
+  behavior, and perspective textured clip/wrap behavior; Software Backend
+  Completeness Closure v1 vectors for layer/state stack interlock and
+  point/line depth-stencil writes; check-all validates 96 scenes
   NemaGFX-like Affine Blit v2 vector and golden baseline
   BlitAffine rotate/shear vector and golden baseline
 
@@ -1384,8 +1385,9 @@ scripts now also watch vector directories so adding a new JSON vector reliably
 regenerates generated tests and scene catalogs.
 3D Oracle Coverage + Raster Determinism v1 tightens the fixed-function 3D
 oracle before more hardware-specific work. Points and lines now honor the
-current state clip/scissor consistently on both Clang/C and Rust, and 3D line
-primitives apply color-write masks like points and triangles. The shared
+current state clip/scissor consistently on both Clang/C and Rust, and point,
+line, and triangle fragments share stencil test, depth test, stencil update,
+depth write, and color-write mask semantics. The shared
 vector set now covers indexed point draws, clipped line draws, triangle-strip
 culling behavior, RGB565 texture sampling, and alpha blending through the 3D
 pipeline. 3D dirty bounds remain conservative full-target bounds clipped by
@@ -1696,6 +1698,16 @@ RGBA/RGB565/A8 resources, degenerate path/stroke layers, point/line stencil
 read behavior, u32 indexed geometry under cull/transform state, and perspective
 textured clipping with wrap/filter/depth-range state. The committed golden
 corpus now contains 94 scenes.
+
+Software Backend Completeness Closure v1 closes two semantic gaps in the
+current software oracle instead of adding broad new feature areas. State pushes
+may now legally wrap layer begin/end in the Rust planned path without replay
+underflow, and both C/Rust point and line primitives share the same fragment
+contract as triangles for stencil test, depth test, stencil update, depth
+write, and color-write mask. Rust also exposes additive `DisplayList` helpers
+for gradients, masks, blits, and direct vertex draws so generated vectors can
+exercise public validation paths. Two focused vectors raise the committed
+golden corpus to 96 scenes.
 ```
 
 ## Roadmap Snapshot
@@ -1716,9 +1728,9 @@ current correctness baseline:
   Rust typed error/status model aligned with C fgfx_status_t
   backend format/blend capability contract aligned across C and Rust
   planned fallback intervention rules covered by C/Rust contract tests
-  software oracle vector coverage v3 covered by shared 2D/3D vectors
-  94 committed golden scenes
-  C 12/12, Rust workspace 208 tests, check-all 94 scenes
+  software backend completeness closure v1 covered by shared 2D/3D vectors
+  96 committed golden scenes
+  C 12/12, Rust workspace 212 tests, check-all 96 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and

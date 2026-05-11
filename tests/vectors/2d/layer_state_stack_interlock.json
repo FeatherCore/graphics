@@ -1,0 +1,121 @@
+{
+  "name": "2d-layer-state-stack-interlock",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "mask_a8": {
+      "format": "A8",
+      "width": 4,
+      "height": 4,
+      "values": [
+        64, 128, 192, 255,
+        128, 192, 255, 64,
+        192, 255, 64, 128,
+        255, 64, 128, 192
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [12, 14, 18, 255]
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [4, 3, 21, 15]
+    },
+    {
+      "op": "set_opacity",
+      "opacity": 192
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [5, 4, 18, 13],
+      "opacity": 180,
+      "blend": "src_over"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [5, 4, 18, 13],
+      "color": [20, 80, 170, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "set_transform",
+      "transform": [65536, 0, 131072, 0, 65536, -65536]
+    },
+    {
+      "op": "set_opacity",
+      "opacity": 160
+    },
+    {
+      "op": "fill_rect",
+      "rect": [5, 7, 7, 5],
+      "color": [240, 80, 40, 255],
+      "blend": "src_over"
+    },
+    {
+      "op": "mask_blend",
+      "mask": "mask_a8",
+      "mask_rect": [0, 0, 4, 4],
+      "dst_rect": [12, 8, 8, 8],
+      "color": [40, 240, 120, 224],
+      "blend": "add"
+    },
+    {
+      "op": "pop_state"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [20, 14, 3, 3],
+      "color": [250, 250, 60, 255],
+      "blend": "src_over"
+    },
+    {
+      "op": "end_layer"
+    },
+    {
+      "op": "pop_state"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [1, 20, 3, 2],
+      "color": [220, 30, 40, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [27, 2, 3, 3],
+      "color": [40, 220, 250, 255],
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel_not": [14, 10],
+      "rgba": [12, 14, 18, 255]
+    },
+    {
+      "pixel": [2, 21],
+      "rgba": [220, 30, 40, 255]
+    },
+    {
+      "pixel": [28, 3],
+      "rgba": [40, 220, 250, 255]
+    },
+    {
+      "pixel": [1, 1],
+      "rgba": [12, 14, 18, 255]
+    }
+  ]
+}

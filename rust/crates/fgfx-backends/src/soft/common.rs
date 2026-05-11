@@ -312,14 +312,6 @@ pub(super) fn layer_state_prefix(state: &SoftState, bounds: Rect) -> Vec<Command
     commands
 }
 
-pub(super) fn command_draws_pixels(command: &Command) -> bool {
-    !is_state_command(command) && !matches!(command, Command::BeginLayer { .. } | Command::EndLayer)
-}
-
-pub(super) fn command_list_has_draw(commands: &[Command]) -> bool {
-    commands.iter().any(command_draws_pixels)
-}
-
 pub(super) fn composite_layer(
     parent: &mut Surface,
     layer: &Surface,

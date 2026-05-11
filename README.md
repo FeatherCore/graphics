@@ -49,8 +49,11 @@ contract small-scene based and adds more 2D/3D oracle edge coverage without
 adding hardware work. Software Oracle Vector Coverage v3 extends the same
 small-vector strategy across state restore, source-boundary blits, degenerate
 path/stroke layers, point/line stencil reads, u32 indexed geometry, and
-perspective textured clipping. The latest verified gate is C 12/12, Rust
-workspace 208 tests, and `check-all` 94 scenes.
+perspective textured clipping. Software Backend Completeness Closure v1 closes
+the current layer/state replay and point/line depth-stencil write gaps, and
+adds Rust public DisplayList helpers for core 2D/3D commands without removing
+the existing command surface. The latest verified gate is C 12/12, Rust
+workspace 212 tests, and `check-all` 96 scenes.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
@@ -83,7 +86,10 @@ transform edges, bringing the corpus to 88 scenes. Software Oracle Vector
 Coverage v3 adds six more scenes for state restore through layer replay,
 source-boundary format blits, degenerate path/stroke layers, point/line
 stencil reads, u32 indexed cull/transform behavior, and perspective textured
-clip/wrap behavior, bringing the corpus to 94 scenes. `check-all` is the
+clip/wrap behavior, bringing the corpus to 94 scenes. Software Backend
+Completeness Closure v1 adds two focused scenes for layer/state stack interlock
+and point/line depth-stencil writes, bringing the corpus to 96 scenes.
+`check-all` is the
 recommended verification gate and leaves C/Rust PPM/RGBA artifacts under
 `build/golden-check/`.
 2D Shape/Stroke Oracle Completeness v1 adds rounded-rectangle and
@@ -332,8 +338,9 @@ fallback stays ordered-direct software in the planned executor. The
 `2d-path-state-oracle` vector and golden baseline cover this behavior.
 3D Oracle Coverage + Raster Determinism v1 expands the fixed-function 3D
 oracle coverage before hardware-specific emulator work. Points and lines now
-respect state clip/scissor consistently in both Clang/C and Rust, and 3D lines
-apply color-write masks like the triangle path. New shared vectors and golden
+respect state clip/scissor consistently in both Clang/C and Rust; point, line,
+and triangle fragments share stencil test, depth test, stencil update, depth
+write, and color-write mask semantics. New shared vectors and golden
 baselines cover clipped indexed point/line draws, triangle-strip culling, and
 RGB565 textured alpha blending through the 3D pipeline.
 3D Viewport/Sampler/Clip Oracle v1 adds explicit fixed-function 3D state for
@@ -404,6 +411,9 @@ software oracle and raises the committed corpus to 82 scenes. Software Oracle
 Edge Closure v2 adds six additional 2D/3D edge scenes and raises the committed
 corpus to 88 scenes. Software Oracle Vector Coverage v3 adds six more
 small-scene oracle vectors and raises the committed corpus to 94 scenes.
+Software Backend Completeness Closure v1 adds layer/state interlock and
+point/line depth-stencil write vectors and raises the committed corpus to
+96 scenes.
 Ordered Frame Graph / Multi-Pass API v1 does not add scenes; it productizes the
 existing multi-pass behavior and keeps that corpus unchanged.
 The default renderer, vector dump, and SDL viewer remain on the full software

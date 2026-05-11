@@ -540,6 +540,79 @@ impl DisplayList {
         Ok(())
     }
 
+    pub fn gradient_rect(
+        &mut self,
+        rect: Rect,
+        c0: Color,
+        c1: Color,
+        vertical: bool,
+        blend: Blend,
+    ) {
+        if rect.is_empty() {
+            return;
+        }
+
+        self.commands.push(Command::GradientRect {
+            rect: rect.normalize(),
+            c0,
+            c1,
+            vertical,
+            blend,
+        });
+    }
+
+    pub fn blit(
+        &mut self,
+        src: Surface,
+        src_rect: Rect,
+        dst_rect: Rect,
+        filter: Filter,
+        blend: Blend,
+        alpha_mode: AlphaMode,
+    ) -> FgfxResult<()> {
+        if !src.is_valid() {
+            return Err(FgfxError::invalid("invalid source surface"));
+        }
+        if src_rect.is_empty() || dst_rect.is_empty() {
+            return Ok(());
+        }
+
+        self.commands.push(Command::Blit {
+            src,
+            src_rect: src_rect.normalize(),
+            dst_rect: dst_rect.normalize(),
+            filter,
+            blend,
+            alpha_mode,
+        });
+        Ok(())
+    }
+
+    pub fn mask_blend(
+        &mut self,
+        mask: Surface,
+        mask_rect: Rect,
+        dst_rect: Rect,
+        color: Color,
+        blend: Blend,
+    ) -> FgfxResult<()> {
+        if !mask.is_valid() {
+            return Err(FgfxError::invalid("invalid mask surface"));
+        }
+        if mask_rect.is_empty() || dst_rect.is_empty() {
+            return Ok(());
+        }
+
+        self.commands.push(Command::MaskBlend {
+            mask,
+            mask_rect: mask_rect.normalize(),
+            dst_rect: dst_rect.normalize(),
+            color,
+            blend,
+        });
+        Ok(())
+    }
+
     pub fn glyph_run_mask_blend(
         &mut self,
         atlas: &GlyphAtlas,
@@ -652,6 +725,37 @@ impl DisplayList {
         state.validate()?;
         self.commands.push(Command::DrawMesh {
             mesh,
+            texture,
+            mvp,
+            state,
+        });
+        Ok(())
+    }
+
+    pub fn draw_vertices(
+        &mut self,
+        primitive: Primitive,
+        vertices: Vec<Vertex>,
+        indices: Vec<u32>,
+        texture: Option<Surface>,
+        mvp: [f32; 16],
+        state: RenderState3d,
+    ) -> FgfxResult<()> {
+        if vertices.is_empty() {
+            return Err(FgfxError::invalid("vertex buffer is empty"));
+        }
+        if texture
+            .as_ref()
+            .map(|surface| !surface.is_valid())
+            .unwrap_or(false)
+        {
+            return Err(FgfxError::invalid("invalid texture surface"));
+        }
+        state.validate()?;
+        self.commands.push(Command::DrawVertices {
+            primitive,
+            vertices,
+            indices,
             texture,
             mvp,
             state,

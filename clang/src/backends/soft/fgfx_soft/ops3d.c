@@ -1179,6 +1179,95 @@ void stencil_update(fgfx_surface_t *target, int32_t x, int32_t y,
   *slot = stencil_apply_op(*slot, state->reference, state->write_mask, op);
 }
 
+static void draw_fragment_3d(fgfx_surface_t *target, int32_t x, int32_t y,
+                             float z, float z01, fgfx_color_t color,
+                             const fgfx_3d_state_t *state,
+                             fgfx_diagnostics_t *diag)
+{
+  if (state->depth_clip && (z01 < 0.0f || z01 > 1.0f))
+    {
+      return;
+    }
+
+  if (!stencil_pass(target, x, y, &state->stencil))
+    {
+      stencil_update(target, x, y, &state->stencil,
+                     state->stencil.fail_op);
+      return;
+    }
+
+  if (!depth_pass(target, x, y, z, state->depth_func))
+    {
+      stencil_update(target, x, y, &state->stencil,
+                     state->stencil.depth_fail_op);
+      return;
+    }
+
+  write_pixel_masked(target, x, y, color, state->blend,
+                     state->color_write_mask);
+
+  if (state->depth_write)
+    {
+      depth_write(target, x, y, z);
+    }
+
+  stencil_update(target, x, y, &state->stencil, state->stencil.pass_op);
+  diag->pixels_touched++;
+}
+
+static void draw_line_fragment_3d(fgfx_surface_t *target, fgfx_rect_t clip,
+                                  int32_t x0, int32_t y0, float z0,
+                                  float z01_0, int32_t x1, int32_t y1,
+                                  float z1, float z01_1,
+                                  fgfx_color_t color,
+                                  const fgfx_3d_state_t *state,
+                                  fgfx_diagnostics_t *diag)
+{
+  int32_t dx = x0 < x1 ? x1 - x0 : x0 - x1;
+  int32_t sx = x0 < x1 ? 1 : -1;
+  int32_t dy = y0 < y1 ? y0 - y1 : y1 - y0;
+  int32_t sy = y0 < y1 ? 1 : -1;
+  int32_t err = dx + dy;
+  int32_t steps = dx > -dy ? dx : -dy;
+  int32_t step = 0;
+
+  if (steps <= 0)
+    {
+      steps = 1;
+    }
+
+  for (;;)
+    {
+      if (point_in_rect_i32(x0, y0, clip))
+        {
+          float t = (float)step / (float)steps;
+          float z = z0 + (z1 - z0) * t;
+          float z01 = z01_0 + (z01_1 - z01_0) * t;
+          draw_fragment_3d(target, x0, y0, z, z01, color, state, diag);
+        }
+
+      if (x0 == x1 && y0 == y1)
+        {
+          break;
+        }
+
+      {
+        int32_t e2 = 2 * err;
+        if (e2 >= dy)
+          {
+            err += dy;
+            x0 += sx;
+          }
+        if (e2 <= dx)
+          {
+            err += dx;
+            y0 += sy;
+          }
+      }
+      step++;
+    }
+}
+
 fgfx_color_t shade_triangle(const fgfx_command_t *cmd,
                                    const soft_vertex_t v[3],
                                    float w0, float w1, float w2)
@@ -1361,38 +1450,9 @@ void raster_triangle(fgfx_surface_t *target, const soft_state_t *st,
             }
 
           z01 = v[0].z01 * w0 + v[1].z01 * w1 + v[2].z01 * w2;
-          if (state->depth_clip && (z01 < 0.0f || z01 > 1.0f))
-            {
-              continue;
-            }
-
-          if (!stencil_pass(target, x, y, &state->stencil))
-            {
-              stencil_update(target, x, y, &state->stencil,
-                             state->stencil.fail_op);
-              continue;
-            }
-
           z = v[0].z * w0 + v[1].z * w1 + v[2].z * w2;
-          if (!depth_pass(target, x, y, z, state->depth_func))
-            {
-              stencil_update(target, x, y, &state->stencil,
-                             state->stencil.depth_fail_op);
-              continue;
-            }
-
           color = shade_triangle(cmd, v, w0, w1, w2);
-          write_pixel_masked(target, x, y, color, state->blend,
-                             state->color_write_mask);
-
-          if (state->depth_write)
-            {
-              depth_write(target, x, y, z);
-            }
-
-          stencil_update(target, x, y, &state->stencil,
-                         state->stencil.pass_op);
-          diag->pixels_touched++;
+          draw_fragment_3d(target, x, y, z, z01, color, state, diag);
         }
     }
 }
@@ -1562,21 +1622,13 @@ void op_draw_vertices(fgfx_surface_t *target, const soft_state_t *st,
                 continue;
               }
 
-            if (state->depth_clip && (v.z01 < 0.0f || v.z01 > 1.0f))
-              {
-                continue;
-              }
-
             clip = effective_3d_clip(target, st, state);
             if (point_in_rect_i32((int32_t)roundf(v.x), (int32_t)roundf(v.y),
                                   clip))
               {
-                write_pixel_masked(target, (int32_t)roundf(v.x),
-                                   (int32_t)roundf(v.y),
-                                   shade_soft_vertex(cmd, &v),
-                                   state->blend,
-                                   state->color_write_mask);
-                diag->pixels_touched++;
+                draw_fragment_3d(target, (int32_t)roundf(v.x),
+                                 (int32_t)roundf(v.y), v.z, v.z01,
+                                 shade_soft_vertex(cmd, &v), state, diag);
               }
           }
         break;
@@ -1615,32 +1667,12 @@ void op_draw_vertices(fgfx_surface_t *target, const soft_state_t *st,
                 continue;
               }
 
-            if (state->depth_clip &&
-                ((va.z01 < 0.0f || va.z01 > 1.0f) ||
-                 (vb.z01 < 0.0f || vb.z01 > 1.0f)))
-              {
-                continue;
-              }
-
-            {
-              soft_state_t line_state;
-              if (st == NULL)
-                {
-                  soft_state_init(&line_state, target);
-                }
-              else
-                {
-                  line_state = *st;
-                }
-              line_state.state.clip = effective_3d_clip(
-                  target, st, state);
-              op_line_3d(target, &line_state, (int32_t)roundf(va.x),
-                       (int32_t)roundf(va.y),
-                       (int32_t)roundf(vb.x),
-                       (int32_t)roundf(vb.y),
-                       shade_soft_vertex(cmd, &va), state->blend,
-                       state->color_write_mask, diag);
-            }
+            draw_line_fragment_3d(target, effective_3d_clip(target, st, state),
+                                  (int32_t)roundf(va.x),
+                                  (int32_t)roundf(va.y), va.z, va.z01,
+                                  (int32_t)roundf(vb.x),
+                                  (int32_t)roundf(vb.y), vb.z, vb.z01,
+                                  shade_soft_vertex(cmd, &va), state, diag);
           }
         break;
 
@@ -1673,4 +1705,3 @@ void op_draw_vertices(fgfx_surface_t *target, const soft_state_t *st,
         break;
     }
 }
-

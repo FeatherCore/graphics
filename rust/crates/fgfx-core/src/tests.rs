@@ -123,6 +123,163 @@ fn rgba(r: u8, g: u8, b: u8, a: u8) -> Color {
     Color::rgba(r, g, b, a)
 }
 
+#[test]
+fn display_list_2d_helpers_match_command_shapes() {
+    let src = Surface::new(4, 4, Format::Rgba8888);
+    let mask = Surface::new(4, 4, Format::A8);
+    let mut list = DisplayList::default();
+
+    list.gradient_rect(
+        Rect::new(4, 5, 6, 7),
+        rgba(1, 2, 3, 255),
+        rgba(8, 9, 10, 255),
+        true,
+        Blend::Add,
+    );
+    list.blit(
+        src.clone(),
+        Rect::new(0, 0, 4, 4),
+        Rect::new(10, 11, 5, 6),
+        Filter::Bilinear,
+        Blend::SrcOver,
+        AlphaMode::Premultiplied,
+    )
+    .unwrap();
+    list.mask_blend(
+        mask.clone(),
+        Rect::new(0, 0, 4, 4),
+        Rect::new(12, 13, 4, 4),
+        rgba(20, 30, 40, 200),
+        Blend::SrcOver,
+    )
+    .unwrap();
+
+    assert!(matches!(
+        &list.commands[0],
+        Command::GradientRect {
+            rect,
+            c0,
+            c1,
+            vertical: true,
+            blend: Blend::Add,
+        } if *rect == Rect::new(4, 5, 6, 7)
+            && *c0 == rgba(1, 2, 3, 255)
+            && *c1 == rgba(8, 9, 10, 255)
+    ));
+    assert!(matches!(
+        &list.commands[1],
+        Command::Blit {
+            src_rect,
+            dst_rect,
+            filter: Filter::Bilinear,
+            blend: Blend::SrcOver,
+            alpha_mode: AlphaMode::Premultiplied,
+            ..
+        } if *src_rect == Rect::new(0, 0, 4, 4)
+            && *dst_rect == Rect::new(10, 11, 5, 6)
+    ));
+    assert!(matches!(
+        &list.commands[2],
+        Command::MaskBlend {
+            mask_rect,
+            dst_rect,
+            color,
+            blend: Blend::SrcOver,
+            ..
+        } if *mask_rect == Rect::new(0, 0, 4, 4)
+            && *dst_rect == Rect::new(12, 13, 4, 4)
+            && *color == rgba(20, 30, 40, 200)
+    ));
+
+    let mut bad_src = Surface::new(1, 1, Format::Rgba8888);
+    bad_src.pixels.clear();
+    let err = list
+        .blit(
+            bad_src,
+            Rect::new(0, 0, 1, 1),
+            Rect::new(0, 0, 1, 1),
+            Filter::Nearest,
+            Blend::Replace,
+            AlphaMode::Straight,
+        )
+        .unwrap_err();
+    assert_eq!(err.status, FgfxStatus::Invalid);
+
+    let mut bad_mask = Surface::new(1, 1, Format::A8);
+    bad_mask.pixels.clear();
+    let err = list
+        .mask_blend(
+            bad_mask,
+            Rect::new(0, 0, 1, 1),
+            Rect::new(0, 0, 1, 1),
+            rgba(255, 255, 255, 255),
+            Blend::Replace,
+        )
+        .unwrap_err();
+    assert_eq!(err.status, FgfxStatus::Invalid);
+}
+
+#[test]
+fn display_list_draw_vertices_helper_validates() {
+    let mut list = DisplayList::default();
+
+    let err = list
+        .draw_vertices(
+            Primitive::Points,
+            Vec::new(),
+            Vec::new(),
+            None,
+            IDENTITY_MVP,
+            RenderState3d::default(),
+        )
+        .unwrap_err();
+    assert_eq!(err.status, FgfxStatus::Invalid);
+
+    let mut invalid_state = RenderState3d {
+        depth_min: 1.0,
+        depth_max: 0.0,
+        ..RenderState3d::default()
+    };
+    let err = list
+        .draw_vertices(
+            Primitive::Points,
+            vec![Vertex::new(0.0, 0.0, 0.5, rgba(255, 0, 0, 255))],
+            Vec::new(),
+            None,
+            IDENTITY_MVP,
+            invalid_state.clone(),
+        )
+        .unwrap_err();
+    assert_eq!(err.status, FgfxStatus::Invalid);
+
+    invalid_state.depth_min = 0.0;
+    invalid_state.depth_max = 1.0;
+    list.draw_vertices(
+        Primitive::Points,
+        vec![Vertex::new(0.0, 0.0, 0.5, rgba(255, 0, 0, 255))],
+        Vec::new(),
+        None,
+        IDENTITY_MVP,
+        invalid_state,
+    )
+    .unwrap();
+
+    assert!(matches!(
+        &list.commands[0],
+        Command::DrawVertices {
+            primitive: Primitive::Points,
+            vertices,
+            indices,
+            texture: None,
+            mvp,
+            state,
+        } if vertices.len() == 1
+            && indices.is_empty()
+            && *mvp == IDENTITY_MVP
+            && *state == RenderState3d::default()
+    ));
+}
+
 fn planner_contract_limits() -> FramePlanLimits {
     FramePlanLimits {
         dirty_capacity: 4,
