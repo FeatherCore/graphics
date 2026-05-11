@@ -31,6 +31,15 @@
       "rgba8888_sha256": "4c025a1dcbf1345fec001a8f1459d193b41fd36255fa318cbae885f1506fa742"
     },
     {
+      "name": "2d-blit-bilinear-alpha-clip",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-blit-bilinear-alpha-clip.ppm",
+      "ppm_sha256": "49828950fb8ed199bfffb2c05f2c33e8ae97044253aad1fa3adc13bb28be80ef",
+      "rgba8888_sha256": "83018ac67d6c86eea7456d74b8490ae16eef6b199a509035cfd3106746e5ed78"
+    },
+    {
       "name": "2d-clip-transform-state",
       "profile": "fgfx-2d",
       "width": 32,
@@ -56,6 +65,15 @@
       "ppm": "2d-format-alpha-edges.ppm",
       "ppm_sha256": "fa5b7fd6975e27b69ef3b60852d30f8ef154be2e79c1d344a675025201cc56db",
       "rgba8888_sha256": "d2366b50f6a698dbdb4cbe2b57e80d53e5fda949793f0a21d0011fe680456899"
+    },
+    {
+      "name": "2d-gradient-state-edges",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 32,
+      "ppm": "2d-gradient-state-edges.ppm",
+      "ppm_sha256": "a7beabe96e6e388fadc3a906a23088e54ab2d6f973e0d0293ae682ba2bd1b616",
+      "rgba8888_sha256": "e5e58d5cc7a090c92cd7c77f4965500bff8196788d1516dba8d0f15613d8c375"
     },
     {
       "name": "2d-layer-basic-opacity",
@@ -139,6 +157,15 @@
       "rgba8888_sha256": "d567e288ae8a33443b33a89001cca883699a9c9f3906d6053a1e2572b7279f2e"
     },
     {
+      "name": "2d-path-even-odd-edges",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 32,
+      "ppm": "2d-path-even-odd-edges.ppm",
+      "ppm_sha256": "9b3cc573aff1e95256b3def16a435fd4558e70fc1f8bb4f10c38dd7e8443b8fc",
+      "rgba8888_sha256": "522a0e3ba45785c92c26b6d321d17858672c06308d0581609e6e0cac1d6e64f2"
+    },
+    {
       "name": "2d-path-state-oracle",
       "profile": "fgfx-2d",
       "width": 32,
@@ -209,6 +236,15 @@
       "ppm": "2d-stroke-caps-joins-dash.ppm",
       "ppm_sha256": "c749b17a0e3c9b6c34368a80cc42ca556f74082d41f5846d4102e9c7083c32b6",
       "rgba8888_sha256": "13468dae7edddc5114c6181b65a955d573305840599d3609d262eeece90a526c"
+    },
+    {
+      "name": "2d-stroke-dash-phase-edges",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 32,
+      "ppm": "2d-stroke-dash-phase-edges.ppm",
+      "ppm_sha256": "72fc5d0aea8bad4dc5000944f7286d1be732ab996ed97bfc14711717501821f7",
+      "rgba8888_sha256": "3a18a6cf0c95ffb9a00a3a7ed44ea1802409351b6f2786e18ca4fe750f40b3b6"
     },
     {
       "name": "2d-stroke-line-blit",

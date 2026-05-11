@@ -1,0 +1,70 @@
+{
+  "name": "2d-gradient-state-edges",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [10, 10, 20, 255]
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [4, 4, 18, 18]
+    },
+    {
+      "op": "set_opacity",
+      "opacity": 128
+    },
+    {
+      "op": "set_transform",
+      "transform": [65536, 0, 131072, 0, 65536, 0]
+    },
+    {
+      "op": "gradient_rect",
+      "rect": [2, 4, 12, 8],
+      "from": [240, 20, 20, 255],
+      "to": [20, 20, 240, 255],
+      "axis": "vertical",
+      "blend": "src_over"
+    },
+    {
+      "op": "reset_transform"
+    },
+    {
+      "op": "gradient_rect",
+      "rect": [4, 16, 14, 6],
+      "from": [0, 60, 0, 255],
+      "to": [80, 180, 40, 255],
+      "axis": "horizontal",
+      "blend": "add"
+    },
+    {
+      "op": "pop_state"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [3, 4],
+      "rgba": [10, 10, 20, 255]
+    },
+    {
+      "pixel_not": [4, 4],
+      "rgba": [10, 10, 20, 255]
+    },
+    {
+      "pixel_not": [10, 18],
+      "rgba": [10, 10, 20, 255]
+    },
+    {
+      "pixel": [23, 18],
+      "rgba": [10, 10, 20, 255]
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "name": "2d-path-even-odd-edges",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [8, 12, 16, 255]
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [4, 4, 20, 20]
+    },
+    {
+      "op": "fill_path",
+      "points": [[6, 6], [22, 22], [6, 22], [22, 6]],
+      "color": [40, 220, 90, 255],
+      "blend": "replace",
+      "fill_rule": "even_odd"
+    },
+    {
+      "op": "fill_path",
+      "points": [[2, 2], [2, 2], [3, 3]],
+      "color": [240, 40, 40, 255],
+      "blend": "replace",
+      "fill_rule": "even_odd"
+    },
+    {
+      "op": "pop_state"
+    }
+  ],
+  "checks": [
+    {
+      "pixel_not": [8, 8],
+      "rgba": [8, 12, 16, 255]
+    },
+    {
+      "pixel": [14, 14],
+      "rgba": [8, 12, 16, 255]
+    },
+    {
+      "pixel": [3, 3],
+      "rgba": [8, 12, 16, 255]
+    },
+    {
+      "pixel": [25, 10],
+      "rgba": [8, 12, 16, 255]
+    }
+  ]
+}
