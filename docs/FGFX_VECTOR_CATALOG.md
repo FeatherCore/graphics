@@ -26,8 +26,19 @@ Derived conformance tier counts:
 - `fgfx-2d-core`: 59 - 2D display-list scenes using the software oracle path.
 - `fgfx-2d-advanced`: 59 - 2D scenes covering state, layers, paths, masks, resources, shapes, or affine work.
 - `fgfx-3d-core`: 68 - 3D scenes covering fixed-function primitive rasterization.
-- `fgfx-3d-resource-material`: 42 - 3D scenes covering meshes, vertex arrays, textures, materials, or resource-backed draws.
+- `fgfx-3d-resource-material`: 43 - 3D scenes covering meshes, vertex arrays, textures, materials, or resource-backed draws.
 - `fgfx-frame-graph-feedback`: 14 - Ordered multi-pass or render-target feedback scenes.
+
+Capability group counts:
+
+- `fgfx-2d-state`: 32 - 2D state stack, clip, transform, and opacity replay.
+- `fgfx-2d-raster`: 59 - 2D clear, fill, stroke, path, shape, gradient, mask, and blit raster operations.
+- `fgfx-2d-resources`: 29 - 2D surface, mask, texture-like, and render-target resource usage.
+- `fgfx-2d-layers`: 23 - 2D offscreen layer begin/end and composite behavior.
+- `fgfx-3d-primitives`: 68 - Fixed-function 3D point, line, triangle, strip, mesh, or vertex-array draws.
+- `fgfx-3d-depth-stencil`: 68 - 3D depth, stencil, color-mask, cull, viewport, and clipping behavior.
+- `fgfx-3d-resources-materials`: 43 - 3D mesh, vertex-array, texture, material, lighting, and normal data.
+- `fgfx-frame-graph-feedback`: 14 - Ordered multi-pass render-target feedback and texture/material feedback.
 
 | Scene | Profile | Tiers | Vector | Target | Coverage | Ops/Data | Checks | Golden |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -137,7 +148,7 @@ Derived conformance tier counts:
 | `3d-primitive-edge-cases` | `fgfx-3d` | fgfx-3d-core | [tests/vectors/3d/primitive_edge_cases.json](../tests/vectors/3d/primitive_edge_cases.json) | 16x16 RGBA8888 | Covers 3D primitive edge cases. | ops: clear, push_state, clip_rect, draw_vertices, pop_state | pixel: 5 | [3d-primitive-edge-cases.ppm](../tests/golden/3d-primitive-edge-cases.ppm) |
 | `3d-primitive-raster` | `fgfx-3d` | fgfx-3d-core | [tests/vectors/3d/primitive_raster.json](../tests/vectors/3d/primitive_raster.json) | 16x16 RGBA8888 | Covers 3D primitive raster. | ops: clear, push_state, clip_rect, draw_vertices, pop_state | pixel: 3 | [3d-primitive-raster.ppm](../tests/golden/3d-primitive-raster.ppm) |
 | `3d-render-target-material-texture` | `fgfx-3d` | fgfx-3d-core, fgfx-3d-resource-material, fgfx-frame-graph-feedback | [tests/vectors/3d/render_target_material_texture.json](../tests/vectors/3d/render_target_material_texture.json) | 32x32 RGBA8888 | Covers 3D render target material texture with ordered multi-pass feedback, render-target resources, mesh resources. | ops: clear, draw_mesh_material; render targets: 1; meshes: 1; passes: 2 | depth_less_than: 1, pixel: 1 | [3d-render-target-material-texture.ppm](../tests/golden/3d-render-target-material-texture.ppm) |
-| `3d-render-target-texture-depth-feedback` | `fgfx-3d` | fgfx-3d-core, fgfx-frame-graph-feedback | [tests/vectors/3d/render_target_texture_depth_feedback.json](../tests/vectors/3d/render_target_texture_depth_feedback.json) | 32x32 RGBA8888 | Covers 3D render target texture depth feedback with ordered multi-pass feedback, render-target resources. | ops: clear, draw_vertices; render targets: 1; passes: 2 | depth_less_than: 1, pixel: 2 | [3d-render-target-texture-depth-feedback.ppm](../tests/golden/3d-render-target-texture-depth-feedback.ppm) |
+| `3d-render-target-texture-depth-feedback` | `fgfx-3d` | fgfx-3d-core, fgfx-3d-resource-material, fgfx-frame-graph-feedback | [tests/vectors/3d/render_target_texture_depth_feedback.json](../tests/vectors/3d/render_target_texture_depth_feedback.json) | 32x32 RGBA8888 | Covers 3D render target texture depth feedback with ordered multi-pass feedback, render-target resources. | ops: clear, draw_vertices; render targets: 1; passes: 2 | depth_less_than: 1, pixel: 2 | [3d-render-target-texture-depth-feedback.ppm](../tests/golden/3d-render-target-texture-depth-feedback.ppm) |
 | `3d-render-target-vertex-array-material-feedback` | `fgfx-3d` | fgfx-3d-core, fgfx-3d-resource-material, fgfx-frame-graph-feedback | [tests/vectors/3d/render_target_vertex_array_material_feedback.json](../tests/vectors/3d/render_target_vertex_array_material_feedback.json) | 32x32 RGBA8888 | Covers 3D render target vertex array material feedback with ordered multi-pass feedback, render-target resources, vertex-array inputs. | ops: clear, draw_vertex_array_material, clip_rect, begin_layer, end_layer; render targets: 1; vertex arrays: 2; passes: 2 | pixel: 2, pixel_not: 1 | [3d-render-target-vertex-array-material-feedback.ppm](../tests/golden/3d-render-target-vertex-array-material-feedback.ppm) |
 | `3d-stencil-color-mask` | `fgfx-3d` | fgfx-3d-core | [tests/vectors/3d/stencil_color_mask.json](../tests/vectors/3d/stencil_color_mask.json) | 32x32 RGBA8888 | Covers 3D stencil color mask. | ops: clear, draw_vertices | depth_less_than: 1, pixel: 1, stencil_equals: 1 | [3d-stencil-color-mask.ppm](../tests/golden/3d-stencil-color-mask.ppm) |
 | `3d-stencil-ops-matrix` | `fgfx-3d` | fgfx-3d-core | [tests/vectors/3d/stencil_ops_matrix.json](../tests/vectors/3d/stencil_ops_matrix.json) | 32x32 RGBA8888 | Covers 3D stencil ops matrix. | ops: clear, draw_vertices | pixel: 1, stencil_equals: 1 | [3d-stencil-ops-matrix.ppm](../tests/golden/3d-stencil-ops-matrix.ppm) |

@@ -21,6 +21,12 @@ scene commands, resources, and pass structure:
 - `fgfx-frame-graph-feedback`: ordered multi-pass or render-target feedback
   scenes.
 
+Conformance Profile Matrix v1 adds derived capability groups on top of those
+tiers: 2D state, 2D raster, 2D resources, 2D layers, 3D primitives, 3D
+depth/stencil, 3D resources/materials, and frame-graph feedback. The generated
+matrix lives in `docs/FGFX_CONFORMANCE_MATRIX.md` and is still host-side corpus
+coverage only; it is not a backend-native support promise.
+
 The checker enforces that every committed vector uses one of the allowed
 top-level profiles, maps to at least one derived tier, exists in the committed
 golden manifest, and that every derived tier has coverage. The optional summary
@@ -33,8 +39,9 @@ python3 tools/fgfx_profile_check.py \
   --repo-root . \
   --input tests/vectors \
   --manifest tests/golden/manifest.json \
-  --summary-json build/profile-check/summary.json
+  --summary-json build/profile-check/summary.json \
+  --matrix-md docs/FGFX_CONFORMANCE_MATRIX.md
 ```
 
-The generated vector catalog includes the same derived tier information for
-per-scene review.
+The generated vector catalog includes the same derived tier and capability
+summary information for per-scene review.

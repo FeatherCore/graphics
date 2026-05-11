@@ -1847,6 +1847,12 @@ tiers for 2D core, 2D advanced, 3D core, 3D resource/material, and frame-graph
 feedback. The derived tiers are documented in
 `docs/FGFX_CONFORMANCE_PROFILES.md` and in the generated vector catalog. They
 are coverage/audit groupings, not a new runtime ABI or Rust API.
+
+Conformance Profile Matrix v1 extends the same host-side tooling with
+capability group counts and a generated `docs/FGFX_CONFORMANCE_MATRIX.md`.
+The matrix groups coverage by 2D state, raster, resources, layers, 3D
+primitives, depth/stencil, resources/materials, and frame-graph feedback. It
+guides future vector work and does not describe native hardware support.
 ```
 
 ## Roadmap Snapshot
@@ -1879,6 +1885,7 @@ current correctness baseline:
   software oracle vector coverage v7 covered by shared 2D/3D vectors
   generated vector catalog covers every committed shared vector scene
   host-side conformance profiles cover all committed shared vector scenes
+  host-side conformance matrix covers tier/capability group counts
   fallback diagnostics ergonomics covered by C/Rust trace and stats tests
   diagnostic artifact dumps covered by C/Rust normalized check-all --diag
   diagnostic compare summaries and mismatch diffs covered by a host-tool CTest
@@ -1941,6 +1948,8 @@ Near-term execution order:
 6. Conformance profile evolution
    - v1 complete: host-side profile checks group the existing 127 scenes into
      2D, 3D, resource/material, and frame-graph feedback coverage tiers
+   - matrix v1 complete: capability groups expose current corpus thickness for
+     future software-oracle vector planning
    - keep profile checks outside the runtime ABI until a versioned profile API
      is explicitly planned
    - use derived tiers to guide future vector coverage without touching frozen
@@ -1991,8 +2000,8 @@ Medium-term plan:
 
 ```text
 conformance profiles:
-  define named FGFX profile levels for 2D-only, advanced 2D, fixed-function 3D,
-  frame graph, and material/resource support
+  v1 host-side tiers and matrix are in place for 2D-only, advanced 2D,
+  fixed-function 3D, frame graph, and material/resource support
 
 backend compatibility matrix:
   document which operations each backend can encode natively, must decompose,

@@ -19,7 +19,8 @@ Planned tools:
 for committed vectors. It keeps top-level vector profiles restricted to
 `fgfx-2d` and `fgfx-3d`, derives non-exclusive coverage tiers from existing
 commands/resources/passes, checks those tiers against the golden manifest, and
-can write a generated summary JSON under `build/` for review.
+can write a generated summary JSON under `build/` for review. It also derives
+capability groups and can generate/check `docs/FGFX_CONFORMANCE_MATRIX.md`.
 
 Example:
 
@@ -28,7 +29,16 @@ python3 tools/fgfx_profile_check.py \
   --repo-root . \
   --input tests/vectors \
   --manifest tests/golden/manifest.json \
-  --summary-json build/profile-check/summary.json
+  --summary-json build/profile-check/summary.json \
+  --matrix-md docs/FGFX_CONFORMANCE_MATRIX.md
+
+python3 tools/fgfx_profile_check.py \
+  --repo-root . \
+  --input tests/vectors \
+  --manifest tests/golden/manifest.json \
+  --summary-json build/profile-check/summary.json \
+  --matrix-md docs/FGFX_CONFORMANCE_MATRIX.md \
+  --check
 ```
 
 `fgfx_vector_catalog.py` generates `docs/FGFX_VECTOR_CATALOG.md` from

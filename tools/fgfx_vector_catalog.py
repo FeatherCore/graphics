@@ -11,8 +11,11 @@ from collections import Counter
 from pathlib import Path
 
 from fgfx_profile_check import (
+    CAPABILITY_GROUP_DESCRIPTIONS,
+    CAPABILITY_GROUP_ORDER,
     PROFILE_TIER_DESCRIPTIONS,
     TIER_ORDER,
+    derive_capability_groups,
     derive_tiers,
 )
 
@@ -195,8 +198,10 @@ def render_catalog(
     manifest = load_manifest(manifest_path)
     profile_counts = Counter(profile_label(vector) for _, vector in vectors)
     tier_counts = Counter()
+    capability_counts = Counter()
     for _, vector in vectors:
         tier_counts.update(derive_tiers(vector))
+        capability_counts.update(derive_capability_groups(vector))
     missing_golden = [
         str(vector.get("name", "unnamed"))
         for _, vector in vectors
@@ -235,6 +240,15 @@ def render_catalog(
     for tier in TIER_ORDER:
         lines.append(
             f"- `{tier}`: {tier_counts[tier]} - {PROFILE_TIER_DESCRIPTIONS[tier]}"
+        )
+    lines.extend([
+        "",
+        "Capability group counts:",
+        "",
+    ])
+    for group in CAPABILITY_GROUP_ORDER:
+        lines.append(
+            f"- `{group}`: {capability_counts[group]} - {CAPABILITY_GROUP_DESCRIPTIONS[group]}"
         )
     if missing_golden:
         lines.extend([

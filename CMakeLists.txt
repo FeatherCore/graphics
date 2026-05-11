@@ -147,6 +147,8 @@ add_test(NAME fgfx_profile_check
           --input tests/vectors
           --manifest tests/golden/manifest.json
           --summary-json "${CMAKE_BINARY_DIR}/profile-check/summary.json"
+          --matrix-md docs/FGFX_CONFORMANCE_MATRIX.md
+          --check
 )
 
 add_test(NAME fgfx_vector_catalog

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections import Counter
 from pathlib import Path
@@ -27,6 +28,117 @@ PROFILE_TIER_DESCRIPTIONS = {
     "fgfx-3d-core": "3D scenes covering fixed-function primitive rasterization.",
     "fgfx-3d-resource-material": "3D scenes covering meshes, vertex arrays, textures, materials, or resource-backed draws.",
     "fgfx-frame-graph-feedback": "Ordered multi-pass or render-target feedback scenes.",
+}
+
+CAPABILITY_GROUP_ORDER = (
+    "fgfx-2d-state",
+    "fgfx-2d-raster",
+    "fgfx-2d-resources",
+    "fgfx-2d-layers",
+    "fgfx-3d-primitives",
+    "fgfx-3d-depth-stencil",
+    "fgfx-3d-resources-materials",
+    "fgfx-frame-graph-feedback",
+)
+
+CAPABILITY_GROUP_DESCRIPTIONS = {
+    "fgfx-2d-state": "2D state stack, clip, transform, and opacity replay.",
+    "fgfx-2d-raster": "2D clear, fill, stroke, path, shape, gradient, mask, and blit raster operations.",
+    "fgfx-2d-resources": "2D surface, mask, texture-like, and render-target resource usage.",
+    "fgfx-2d-layers": "2D offscreen layer begin/end and composite behavior.",
+    "fgfx-3d-primitives": "Fixed-function 3D point, line, triangle, strip, mesh, or vertex-array draws.",
+    "fgfx-3d-depth-stencil": "3D depth, stencil, color-mask, cull, viewport, and clipping behavior.",
+    "fgfx-3d-resources-materials": "3D mesh, vertex-array, texture, material, lighting, and normal data.",
+    "fgfx-frame-graph-feedback": "Ordered multi-pass render-target feedback and texture/material feedback.",
+}
+
+TIER_CORE_CAPABILITY_GROUPS = {
+    "fgfx-2d-core": ("fgfx-2d-raster",),
+    "fgfx-2d-advanced": (
+        "fgfx-2d-state",
+        "fgfx-2d-resources",
+        "fgfx-2d-layers",
+        "fgfx-frame-graph-feedback",
+    ),
+    "fgfx-3d-core": ("fgfx-3d-primitives",),
+    "fgfx-3d-resource-material": ("fgfx-3d-resources-materials",),
+    "fgfx-frame-graph-feedback": ("fgfx-frame-graph-feedback",),
+}
+
+STATE_2D_OPS = {
+    "push_state",
+    "pop_state",
+    "clip_rect",
+    "set_transform",
+    "concat_transform",
+    "reset_transform",
+    "set_opacity",
+}
+
+RASTER_2D_OPS = {
+    "clear",
+    "fill_rect",
+    "stroke_rect",
+    "stroke_rect_styled",
+    "line",
+    "line_styled",
+    "gradient_rect",
+    "mask_blend",
+    "blit",
+    "blit_affine",
+    "fill_path",
+    "stroke_path",
+    "stroke_path_styled",
+    "fill_rounded_rect",
+    "stroke_rounded_rect",
+    "fill_rounded_rect_radii",
+    "stroke_rounded_rect_radii",
+    "fill_ellipse",
+    "stroke_ellipse",
+    "stroke_ellipse_styled",
+}
+
+LAYER_2D_OPS = {
+    "begin_layer",
+    "end_layer",
+}
+
+PRIMITIVE_3D_OPS = {
+    "draw_vertices",
+    "draw_mesh",
+    "draw_mesh_material",
+    "draw_vertex_array",
+    "draw_vertex_array_material",
+}
+
+DEPTH_STENCIL_3D_KEYS = {
+    "depth_func",
+    "depth_write",
+    "depth_range",
+    "stencil",
+    "stencil_func",
+    "stencil_ref",
+    "stencil_mask",
+    "stencil_op",
+    "color_mask",
+    "cull",
+    "viewport",
+    "depth_clip_mode",
+    "scissor",
+}
+
+RESOURCE_MATERIAL_3D_KEYS = {
+    "mesh",
+    "material",
+    "vertex_array",
+    "texture",
+    "textures",
+    "materials",
+    "meshes",
+    "vertex_arrays",
+    "lights",
+    "ambient_light",
+    "normal_matrix",
 }
 
 ADVANCED_2D_OPS = {
@@ -125,6 +237,7 @@ def derive_tiers(vector: dict[str, Any]) -> list[str]:
             or vector.get("textures")
             or vector.get("materials")
             or vector.get("vertex_arrays")
+            or command_has_any_key(commands, RESOURCE_MATERIAL_3D_KEYS)
         ):
             tiers.append("fgfx-3d-resource-material")
 
@@ -132,6 +245,48 @@ def derive_tiers(vector: dict[str, Any]) -> list[str]:
         tiers.append("fgfx-frame-graph-feedback")
 
     return [tier for tier in TIER_ORDER if tier in tiers]
+
+
+def command_has_any_key(commands: list[dict[str, Any]], keys: set[str]) -> bool:
+    return any(any(key in command for key in keys) for command in commands)
+
+
+def derive_capability_groups(vector: dict[str, Any]) -> list[str]:
+    profile = str(vector.get("profile", ""))
+    commands = vector_commands(vector)
+    ops = {str(command.get("op", "unknown")) for command in commands}
+    groups: list[str] = []
+
+    if profile == "fgfx-2d":
+        if ops & STATE_2D_OPS:
+            groups.append("fgfx-2d-state")
+        if ops & RASTER_2D_OPS:
+            groups.append("fgfx-2d-raster")
+        if vector.get("resources") or vector.get("render_targets"):
+            groups.append("fgfx-2d-resources")
+        if ops & LAYER_2D_OPS:
+            groups.append("fgfx-2d-layers")
+
+    if profile == "fgfx-3d":
+        if ops & PRIMITIVE_3D_OPS:
+            groups.append("fgfx-3d-primitives")
+        if command_has_any_key(commands, DEPTH_STENCIL_3D_KEYS):
+            groups.append("fgfx-3d-depth-stencil")
+        if (
+            ops & RESOURCE_MATERIAL_3D_OPS
+            or vector.get("resources")
+            or vector.get("meshes")
+            or vector.get("textures")
+            or vector.get("materials")
+            or vector.get("vertex_arrays")
+            or command_has_any_key(commands, RESOURCE_MATERIAL_3D_KEYS)
+        ):
+            groups.append("fgfx-3d-resources-materials")
+
+    if vector.get("passes") or vector.get("render_targets") or has_render_target_reference(vector):
+        groups.append("fgfx-frame-graph-feedback")
+
+    return [group for group in CAPABILITY_GROUP_ORDER if group in groups]
 
 
 def repo_relative(path: Path, repo_root: Path) -> str:
@@ -145,32 +300,78 @@ def build_summary(
 ) -> dict[str, Any]:
     profile_counts: Counter[str] = Counter()
     tier_counts: Counter[str] = Counter()
+    capability_counts: Counter[str] = Counter()
+    tier_capability_counts: dict[str, Counter[str]] = {
+        tier: Counter() for tier in TIER_ORDER
+    }
+    capability_scene_names: dict[str, list[str]] = {
+        group: [] for group in CAPABILITY_GROUP_ORDER
+    }
     scenes: list[dict[str, Any]] = []
 
     for path, vector in vectors:
         name = str(vector.get("name", path.stem))
         profile = str(vector.get("profile", "unknown"))
         tiers = derive_tiers(vector)
+        capabilities = derive_capability_groups(vector)
         profile_counts[profile] += 1
         tier_counts.update(tiers)
+        capability_counts.update(capabilities)
+        for tier in tiers:
+            tier_capability_counts[tier].update(capabilities)
+        for capability in capabilities:
+            capability_scene_names[capability].append(name)
         scenes.append(
             {
                 "name": name,
                 "profile": profile,
                 "tiers": tiers,
+                "capability_groups": capabilities,
                 "vector": repo_relative(path, repo_root),
             }
         )
 
+    empty_capability_groups = [
+        group for group in CAPABILITY_GROUP_ORDER if capability_counts[group] == 0
+    ]
+    missing_core_groups: dict[str, list[str]] = {}
+    for tier, core_groups in TIER_CORE_CAPABILITY_GROUPS.items():
+        missing = [
+            group
+            for group in core_groups
+            if tier_capability_counts[tier][group] == 0
+        ]
+        if missing:
+            missing_core_groups[tier] = missing
+
     return {
         "version": 1,
-        "format": "FGFX host-side conformance profile summary",
+        "format": "FGFX host-side conformance profile matrix",
         "scene_count": len(scenes),
         "profile_counts": dict(sorted(profile_counts.items())),
         "tier_counts": {tier: tier_counts[tier] for tier in TIER_ORDER},
+        "capability_group_counts": {
+            group: capability_counts[group] for group in CAPABILITY_GROUP_ORDER
+        },
+        "tier_capability_counts": {
+            tier: {
+                group: tier_capability_counts[tier][group]
+                for group in CAPABILITY_GROUP_ORDER
+            }
+            for tier in TIER_ORDER
+        },
+        "capability_group_scenes": capability_scene_names,
+        "diagnostics": {
+            "empty_capability_groups": empty_capability_groups,
+            "missing_core_capability_groups": missing_core_groups,
+        },
         "tiers": [
             {"name": tier, "description": PROFILE_TIER_DESCRIPTIONS[tier]}
             for tier in TIER_ORDER
+        ],
+        "capability_groups": [
+            {"name": group, "description": CAPABILITY_GROUP_DESCRIPTIONS[group]}
+            for group in CAPABILITY_GROUP_ORDER
         ],
         "scenes": scenes,
     }
@@ -183,11 +384,16 @@ def validate(
     errors: list[str] = []
     names: set[str] = set()
     tier_counts: Counter[str] = Counter()
+    capability_counts: Counter[str] = Counter()
+    tier_capability_counts: dict[str, Counter[str]] = {
+        tier: Counter() for tier in TIER_ORDER
+    }
 
     for path, vector in vectors:
         name = str(vector.get("name", path.stem))
         profile = str(vector.get("profile", "unknown"))
         tiers = derive_tiers(vector)
+        capabilities = derive_capability_groups(vector)
 
         if name in names:
             errors.append(f"duplicate scene name: {name}")
@@ -201,6 +407,11 @@ def validate(
         if not tiers:
             errors.append(f"{path}: scene does not map to any conformance tier")
         tier_counts.update(tiers)
+        if not capabilities:
+            errors.append(f"{path}: scene does not map to any capability group")
+        capability_counts.update(capabilities)
+        for tier in tiers:
+            tier_capability_counts[tier].update(capabilities)
 
         manifest_scene = manifest.get(name)
         if manifest_scene is None:
@@ -214,6 +425,16 @@ def validate(
     for tier in TIER_ORDER:
         if tier_counts[tier] == 0:
             errors.append(f"conformance tier has no coverage: {tier}")
+        core_groups = TIER_CORE_CAPABILITY_GROUPS[tier]
+        for group in core_groups:
+            if tier_capability_counts[tier][group] == 0:
+                errors.append(
+                    f"conformance tier {tier} has no core capability coverage: {group}"
+                )
+
+    for group in CAPABILITY_GROUP_ORDER:
+        if capability_counts[group] == 0:
+            errors.append(f"capability group has no coverage: {group}")
 
     manifest_names = set(manifest)
     extra_manifest = sorted(manifest_names - names)
@@ -223,12 +444,141 @@ def validate(
     return errors
 
 
+def md_cell(value: str) -> str:
+    return value.replace("|", "\\|").replace("\n", " ")
+
+
+def markdown_path(repo_path: Path, output_repo_path: Path | None) -> Path:
+    if output_repo_path is None:
+        return repo_path
+    return Path(os.path.relpath(repo_path, start=output_repo_path.parent))
+
+
+def render_matrix_markdown(
+    summary: dict[str, Any],
+    output_repo_path: Path | None = None,
+) -> str:
+    catalog_path = markdown_path(Path("docs/FGFX_VECTOR_CATALOG.md"), output_repo_path)
+    profile_path = markdown_path(Path("docs/FGFX_CONFORMANCE_PROFILES.md"), output_repo_path)
+    lines: list[str] = [
+        "# FGFX Conformance Matrix",
+        "",
+        "This matrix is generated from `tests/vectors/**/*.json` and",
+        "`tests/golden/manifest.json`. It describes host-side corpus coverage",
+        "only; it is not a C ABI, Rust API, hardware backend compatibility",
+        "promise, or native acceleration claim.",
+        "",
+        "Regenerate after changing vectors or profile rules:",
+        "",
+        "```sh",
+        "python3 tools/fgfx_profile_check.py \\",
+        "  --repo-root . \\",
+        "  --input tests/vectors \\",
+        "  --manifest tests/golden/manifest.json \\",
+        "  --summary-json build/profile-check/summary.json \\",
+        "  --matrix-md docs/FGFX_CONFORMANCE_MATRIX.md",
+        "```",
+        "",
+        f"Total scenes: {summary['scene_count']}",
+        "",
+        f"See also [{profile_path.as_posix()}]({profile_path.as_posix()}) and",
+        f"[{catalog_path.as_posix()}]({catalog_path.as_posix()}).",
+        "",
+        "## Top-Level Profiles",
+        "",
+        "| Profile | Scenes |",
+        "| --- | ---: |",
+    ]
+    for profile, count in summary["profile_counts"].items():
+        lines.append(f"| `{md_cell(profile)}` | {count} |")
+
+    lines.extend([
+        "",
+        "## Derived Tiers",
+        "",
+        "| Tier | Scenes | Description |",
+        "| --- | ---: | --- |",
+    ])
+    tier_descriptions = {
+        item["name"]: item["description"] for item in summary["tiers"]
+    }
+    for tier in TIER_ORDER:
+        lines.append(
+            f"| `{tier}` | {summary['tier_counts'][tier]} | "
+            f"{md_cell(tier_descriptions[tier])} |"
+        )
+
+    lines.extend([
+        "",
+        "## Capability Groups",
+        "",
+        "| Capability Group | Scenes | Description |",
+        "| --- | ---: | --- |",
+    ])
+    capability_descriptions = {
+        item["name"]: item["description"] for item in summary["capability_groups"]
+    }
+    for group in CAPABILITY_GROUP_ORDER:
+        lines.append(
+            f"| `{group}` | {summary['capability_group_counts'][group]} | "
+            f"{md_cell(capability_descriptions[group])} |"
+        )
+
+    lines.extend([
+        "",
+        "## Tier Capability Matrix",
+        "",
+        "| Tier | " + " | ".join(f"`{group}`" for group in CAPABILITY_GROUP_ORDER) + " |",
+        "| --- | " + " | ".join("---:" for _ in CAPABILITY_GROUP_ORDER) + " |",
+    ])
+    for tier in TIER_ORDER:
+        counts = summary["tier_capability_counts"][tier]
+        lines.append(
+            f"| `{tier}` | "
+            + " | ".join(str(counts[group]) for group in CAPABILITY_GROUP_ORDER)
+            + " |"
+        )
+
+    diagnostics = summary["diagnostics"]
+    lines.extend([
+        "",
+        "## Diagnostics",
+        "",
+    ])
+    empty_groups = diagnostics["empty_capability_groups"]
+    missing_groups = diagnostics["missing_core_capability_groups"]
+    if not empty_groups and not missing_groups:
+        lines.append("All defined capability groups and tier core groups have coverage.")
+    else:
+        if empty_groups:
+            lines.append(
+                "Empty capability groups: "
+                + ", ".join(f"`{group}`" for group in empty_groups)
+                + "."
+            )
+        if missing_groups:
+            lines.append("Missing tier core capability groups:")
+            for tier, groups in missing_groups.items():
+                lines.append(
+                    f"- `{tier}`: " + ", ".join(f"`{group}`" for group in groups)
+                )
+
+    lines.append("")
+    return "\n".join(lines)
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-root", type=Path, default=Path("."))
     parser.add_argument("--input", type=Path, default=Path("tests/vectors"))
     parser.add_argument("--manifest", type=Path, default=Path("tests/golden/manifest.json"))
     parser.add_argument("--summary-json", type=Path, default=None)
+    parser.add_argument("--matrix-md", type=Path, default=None)
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="fail if --matrix-md does not already match generated content",
+    )
     return parser.parse_args()
 
 
@@ -244,6 +594,11 @@ def main() -> int:
             if args.summary_json.is_absolute()
             else repo_root / args.summary_json
         )
+    matrix_path = None
+    output_repo_path = None
+    if args.matrix_md is not None:
+        matrix_path = args.matrix_md if args.matrix_md.is_absolute() else repo_root / args.matrix_md
+        output_repo_path = Path(repo_relative(matrix_path, repo_root))
 
     vectors = load_vectors(vectors_root)
     manifest = load_manifest(manifest_path)
@@ -254,11 +609,28 @@ def main() -> int:
         summary_path.parent.mkdir(parents=True, exist_ok=True)
         summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
+    if matrix_path is not None:
+        matrix = render_matrix_markdown(summary, output_repo_path)
+        if args.check:
+            try:
+                old = matrix_path.read_text(encoding="utf-8")
+            except FileNotFoundError:
+                print(f"{matrix_path} does not exist", file=sys.stderr)
+                return 1
+            if old != matrix:
+                print(f"{matrix_path} is out of date", file=sys.stderr)
+                return 1
+        else:
+            matrix_path.parent.mkdir(parents=True, exist_ok=True)
+            matrix_path.write_text(matrix, encoding="utf-8")
+
     print(f"FGFX conformance profile check: {summary['scene_count']} scenes")
     for profile, count in summary["profile_counts"].items():
         print(f"  {profile}: {count}")
     for tier, count in summary["tier_counts"].items():
         print(f"  {tier}: {count}")
+    for group, count in summary["capability_group_counts"].items():
+        print(f"  {group}: {count}")
 
     if errors:
         for error in errors:

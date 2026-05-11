@@ -105,7 +105,11 @@ SDK dependency, register emulator, or chip-specific caps in the current track.
 Conformance Profiles v1 turns the 127-scene corpus into a host-side profile
 contract: every vector now uses `fgfx-2d` or `fgfx-3d`, and tooling derives
 coverage tiers for 2D core/advanced, 3D core/resource-material, and
-frame-graph feedback scenes without changing runtime APIs.
+frame-graph feedback scenes without changing runtime APIs. Conformance Profile
+Matrix v1 extends that host-side contract with capability group counts for 2D
+state/raster/resources/layers, 3D primitives/depth-stencil/resources-materials,
+and frame-graph feedback, so future vector work can target thin coverage areas
+without making backend-native support claims.
 The latest verified gate is C 17/17, Rust workspace 249 tests, `check-all`
 127 scenes, and `check-all --diag` 127 normalized diagnostic artifacts.
 
@@ -118,7 +122,9 @@ checks, and golden PPM; the `fgfx_vector_catalog` CTest keeps it synchronized
 with the JSON vectors and golden manifest. The
 [FGFX conformance profile notes](docs/FGFX_CONFORMANCE_PROFILES.md) define the
 host-side profile grouping, and the `fgfx_profile_check` CTest rejects stale or
-invalid profile metadata. The `fgfx_vector_codegen_audit` CTest also
+invalid profile metadata. The generated
+[FGFX conformance matrix](docs/FGFX_CONFORMANCE_MATRIX.md) summarizes the same
+corpus by capability group. The `fgfx_vector_codegen_audit` CTest also
 regenerates scene artifacts into `build/` and rejects generated Rust code that
 directly pushes raw `Command` values instead of public DisplayList helpers.
 Vector Coverage + Golden Baselines v1 extends that shared schema with local
