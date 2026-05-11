@@ -10,8 +10,30 @@ Planned tools:
 - optional SDL vector viewers for PC-side visual inspection
 - PPM/P6 dump path for no-window scene inspection
 - host-side OBJ-to-vector conversion for small fixed-function mesh samples
+- vector catalog generation/checking for per-scene documentation
 - image/hash comparison helper
 - golden update helper for software reference output
+
+`fgfx_vector_catalog.py` generates `docs/FGFX_VECTOR_CATALOG.md` from
+`tests/vectors/**/*.json` and `tests/golden/manifest.json`. It gives every
+committed scene a stable row with its vector path, target, covered operations
+and data resources, check categories, and golden PPM. Use `--check` in CI or
+CTest-style workflows to reject stale catalog output.
+
+Example:
+
+```sh
+python3 tools/fgfx_vector_catalog.py \
+  --input tests/vectors \
+  --manifest tests/golden/manifest.json \
+  --output docs/FGFX_VECTOR_CATALOG.md
+
+python3 tools/fgfx_vector_catalog.py \
+  --input tests/vectors \
+  --manifest tests/golden/manifest.json \
+  --output docs/FGFX_VECTOR_CATALOG.md \
+  --check
+```
 
 `fgfx_obj_to_vector.py` is a host-side asset adapter, not a runtime FGFX
 loader. It converts small Wavefront OBJ polygon meshes into existing FGFX 3D

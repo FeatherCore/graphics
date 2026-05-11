@@ -77,13 +77,17 @@ audited without changing the committed PPM/hash baseline. Software Oracle
 Vector Coverage v5 adds six more small edge vectors for empty/negative clip
 bounds, nested layer alpha precision, transformed path/stroke miter behavior,
 vertex-array material defaults, mesh transform/cull/depth behavior, and 3D
-multipass material/layer feedback. The latest verified gate is C 13/13, Rust
+multipass material/layer feedback. The latest verified gate is C 14/14, Rust
 workspace 235 tests, `check-all` 115 scenes, and `check-all --diag` 115
 normalized diagnostic artifacts.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
-vectors; generated files stay under `build/` or Cargo `OUT_DIR`.
+vectors; generated files stay under `build/` or Cargo `OUT_DIR`. The generated
+[FGFX vector catalog](docs/FGFX_VECTOR_CATALOG.md) lists every committed scene,
+its vector file, covered operation/data categories, checks, and golden PPM; the
+`fgfx_vector_catalog` CTest keeps it synchronized with the JSON vectors and
+golden manifest.
 Vector Coverage + Golden Baselines v1 extends that shared schema with local
 RGBA/RGB565/A8 resources plus stroke rect, line, stroke path, blit, indexed
 draws, textured draws, triangle strips, culling, and deeper depth/stencil edge

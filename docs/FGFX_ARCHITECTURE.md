@@ -921,6 +921,12 @@ The Clang/C smoke target includes the generated `.inc` file.  The Rust
 `fgfx-backends` crate runs the same codegen from `build.rs` for the soft
 backend and includes the generated test module at compile time.
 
+`docs/FGFX_VECTOR_CATALOG.md` is generated from the same vector tree plus the
+committed golden manifest. It provides a per-scene audit table with the scene
+name, vector path, target, covered operation/data categories, check kinds, and
+golden PPM. The `fgfx_vector_catalog` CTest runs the generator in `--check`
+mode so the catalog cannot silently drift from the vector corpus.
+
 Current vectors cover:
 
 ```text
@@ -1815,10 +1821,11 @@ current correctness baseline:
   OBJ source fixture covered by a host-tool converter/codegen CTest
   software oracle vector coverage v4 covered by shared 2D/3D vectors
   software oracle vector coverage v5 covered by shared 2D/3D vectors
+  generated vector catalog covers every committed shared vector scene
   fallback diagnostics ergonomics covered by C/Rust trace and stats tests
   diagnostic artifact dumps covered by C/Rust normalized check-all --diag
   115 committed golden scenes
-  C 13/13, Rust workspace 235 tests, check-all 115 scenes
+  C 14/14, Rust workspace 235 tests, check-all 115 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and

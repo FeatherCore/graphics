@@ -140,6 +140,16 @@ add_test(NAME fgfx_obj_vector_adapter
           --work-dir "${CMAKE_BINARY_DIR}/obj-vector-adapter-test"
 )
 
+add_test(NAME fgfx_vector_catalog
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/fgfx_vector_catalog.py"
+          --repo-root "${CMAKE_CURRENT_SOURCE_DIR}"
+          --input tests/vectors
+          --manifest tests/golden/manifest.json
+          --output docs/FGFX_VECTOR_CATALOG.md
+          --check
+)
+
 add_executable(fgfx_vector_dump clang/tools/vector_dump.c)
 target_link_libraries(fgfx_vector_dump PRIVATE fgfx)
 target_include_directories(fgfx_vector_dump PRIVATE "${FGFX_GENERATED_DIR}")
