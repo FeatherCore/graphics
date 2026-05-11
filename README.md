@@ -73,9 +73,13 @@ kind, layer fallback, fallback-surface cache hints, and stable cache keys; tests
 also assert cache, downgrade, unsupported, and layer workspace stats.
 Diagnostic Artifact Ergonomics v1 adds opt-in C/Rust JSON dumps beside the
 golden check artifacts, so trace, plan, cost, barrier, and fallback data can be
-audited without changing the committed PPM/hash baseline. The latest verified
-gate is C 13/13, Rust workspace 229 tests, `check-all` 109 scenes, and
-`check-all --diag` 109 normalized diagnostic artifacts.
+audited without changing the committed PPM/hash baseline. Software Oracle
+Vector Coverage v5 adds six more small edge vectors for empty/negative clip
+bounds, nested layer alpha precision, transformed path/stroke miter behavior,
+vertex-array material defaults, mesh transform/cull/depth behavior, and 3D
+multipass material/layer feedback. The latest verified gate is C 13/13, Rust
+workspace 235 tests, `check-all` 115 scenes, and `check-all --diag` 115
+normalized diagnostic artifacts.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
@@ -457,11 +461,16 @@ Software Oracle Vector Coverage v4 adds six targeted vectors for transform
 reset, line/stroke clipping, mask/gradient state stacks, mixed vertex-array
 material attributes, alpha/depth blending, and 3D layer material edges, raising
 the committed corpus to 109 scenes.
+Software Oracle Vector Coverage v5 adds six targeted vectors for
+empty/negative clip bounds, nested layer alpha precision, path/stroke miter
+edges under transform, vertex-array material defaults, mesh transform/cull/
+depth behavior, and 3D multipass material layer feedback, raising the committed
+corpus to 115 scenes.
 Fallback Diagnostics Ergonomics v1 does not add scenes; it fixes the trace flag
 contract for planner overflow, pass fallback classification, layer fallback,
 fallback-surface cache hints, stable cache keys, and synthetic composite fields
-while keeping the software oracle corpus unchanged.
-Diagnostic Artifact Ergonomics v1 also keeps the corpus unchanged; it adds
+without changing pixel output.
+Diagnostic Artifact Ergonomics v1 also does not add scenes; it adds
 `--diag-json` and `--diag-dir` to the C/Rust vector dump tools plus
 `fgfx_golden.py check-all --diag` for generated diagnostics comparison.
 Ordered Frame Graph / Multi-Pass API v1 does not add scenes; it productizes the

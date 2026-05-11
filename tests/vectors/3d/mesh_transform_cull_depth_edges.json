@@ -1,0 +1,90 @@
+{
+  "name": "3d-mesh-transform-cull-depth-edges",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "meshes": {
+    "front": {
+      "primitive": "triangles",
+      "index_type": "u16",
+      "indices": [0, 1, 2, 2, 2, 2],
+      "vertices": [
+        [-0.70, -0.66, 0.28, 1.0, 0.0, 0.0, [80, 190, 240, 255]],
+        [0.70, -0.66, 0.28, 1.0, 1.0, 0.0, [80, 190, 240, 255]],
+        [0.00, 0.72, 0.28, 1.0, 0.5, 1.0, [80, 190, 240, 255]]
+      ]
+    },
+    "back": {
+      "primitive": "triangles",
+      "index_type": "u16",
+      "indices": [0, 1, 2],
+      "vertices": [
+        [-0.60, -0.56, 0.55, 1.0, 0.0, 0.0, [240, 80, 70, 255]],
+        [0.60, -0.56, 0.55, 1.0, 1.0, 0.0, [240, 80, 70, 255]],
+        [0.00, 0.58, 0.55, 1.0, 0.5, 1.0, [240, 80, 70, 255]]
+      ]
+    },
+    "culled": {
+      "primitive": "triangles",
+      "index_type": "u16",
+      "indices": [0, 1, 2],
+      "vertices": [
+        [-0.84, 0.84, 0.18, 1.0, 0.0, 0.0, [240, 240, 64, 255]],
+        [-0.20, 0.84, 0.18, 1.0, 1.0, 0.0, [240, 240, 64, 255]],
+        [-0.52, 0.24, 0.18, 1.0, 0.5, 1.0, [240, 240, 64, 255]]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_mesh",
+      "mesh": "back",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace"
+    },
+    {
+      "op": "draw_mesh",
+      "mesh": "front",
+      "model": [0.92, 0.0, 0.0, 0.0, 0.0, 0.92, 0.0, 0.0, 0.0, 0.0, 1.0, -0.02, 0.0, 0.0, 0.0, 1.0],
+      "view_projection": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace"
+    },
+    {
+      "op": "draw_mesh",
+      "mesh": "culled",
+      "mvp": "identity",
+      "cull": "back",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "add"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [16, 16],
+      "rgba": [80, 190, 240, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 0.8]
+    },
+    {
+      "pixel": [7, 7],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

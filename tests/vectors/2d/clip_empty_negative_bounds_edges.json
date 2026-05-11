@@ -1,0 +1,124 @@
+{
+  "name": "2d-clip-empty-negative-bounds-edges",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "edge_mask": {
+      "format": "A8",
+      "width": 4,
+      "height": 4,
+      "values": [
+        255, 160, 64, 0,
+        192, 255, 128, 32,
+        96, 192, 255, 128,
+        0, 64, 160, 255
+      ]
+    },
+    "edge_src": {
+      "format": "RGBA8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [255, 64, 64, 255],
+        [64, 255, 64, 192],
+        [64, 64, 255, 160],
+        [255, 255, 64, 128]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [7, 9, 13, 255]
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [-6, -4, 20, 16]
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [24, 20, 4, 4]
+    },
+    {
+      "op": "fill_rect",
+      "rect": [24, 20, 6, 4],
+      "color": [240, 30, 30, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "pop_state"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [-3, 2, 10, 8],
+      "color": [200, 40, 80, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "gradient_rect",
+      "rect": [8, -2, 12, 10],
+      "from": [20, 80, 240, 255],
+      "to": [240, 220, 60, 255],
+      "axis": "horizontal",
+      "blend": "src_over"
+    },
+    {
+      "op": "set_opacity",
+      "opacity": 176
+    },
+    {
+      "op": "mask_blend",
+      "mask": "edge_mask",
+      "mask_rect": [0, 0, 4, 4],
+      "dst_rect": [10, 8, 8, 8],
+      "color": [40, 220, 160, 255],
+      "blend": "add"
+    },
+    {
+      "op": "blit",
+      "src": "edge_src",
+      "src_rect": [0, 0, 2, 2],
+      "dst_rect": [12, 6, 8, 8],
+      "filter": "nearest",
+      "blend": "src_over",
+      "alpha_mode": "straight"
+    },
+    {
+      "op": "pop_state"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [28, 20, 3, 3],
+      "color": [48, 224, 96, 255],
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [25, 21],
+      "rgba": [7, 9, 13, 255]
+    },
+    {
+      "pixel_not": [2, 5],
+      "rgba": [7, 9, 13, 255]
+    },
+    {
+      "pixel": [16, 6],
+      "rgba": [7, 9, 13, 255]
+    },
+    {
+      "pixel": [28, 20],
+      "rgba": [48, 224, 96, 255]
+    }
+  ]
+}

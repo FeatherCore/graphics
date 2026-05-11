@@ -1,0 +1,93 @@
+{
+  "name": "2d-path-stroke-miter-transform-edges",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [5, 6, 9, 255]
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [3, 2, 25, 19]
+    },
+    {
+      "op": "set_opacity",
+      "opacity": 208
+    },
+    {
+      "op": "concat_transform",
+      "transform": [65536, 0, 131072, 0, 65536, -65536]
+    },
+    {
+      "op": "fill_path",
+      "points": [[2, 18], [8, 4], [15, 14], [22, 4], [27, 18], [15, 11], [2, 18]],
+      "color": [80, 180, 240, 220],
+      "blend": "src_over"
+    },
+    {
+      "op": "stroke_path_styled",
+      "points": [[4, 17], [10, 6], [16, 16], [22, 6], [26, 17], [26, 17]],
+      "closed": false,
+      "stroke_style": {
+        "thickness": 3,
+        "cap": "square",
+        "join": "miter",
+        "miter_limit": 2,
+        "dash": [4, 2, 1, 2],
+        "dash_phase": 3
+      },
+      "color": [255, 210, 32, 255],
+      "blend": "add"
+    },
+    {
+      "op": "stroke_path_styled",
+      "points": [[5, 5], [5, 5], [7, 7], [7, 7], [9, 5]],
+      "closed": true,
+      "stroke_style": {
+        "thickness": 2,
+        "cap": "round",
+        "join": "bevel",
+        "miter_limit": 1,
+        "dash": [2, 1],
+        "dash_phase": 5
+      },
+      "color": [255, 64, 96, 255],
+      "blend": "src_over"
+    },
+    {
+      "op": "pop_state"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [28, 21, 2, 2],
+      "color": [40, 220, 80, 255],
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [1, 1],
+      "rgba": [5, 6, 9, 255]
+    },
+    {
+      "pixel_not": [16, 12],
+      "rgba": [5, 6, 9, 255]
+    },
+    {
+      "pixel": [28, 21],
+      "rgba": [40, 220, 80, 255]
+    },
+    {
+      "pixel": [30, 21],
+      "rgba": [5, 6, 9, 255]
+    }
+  ]
+}

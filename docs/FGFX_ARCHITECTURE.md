@@ -1230,7 +1230,11 @@ correctness:
   103 scenes; OBJ Vector Adapter Fixture v1 covers source OBJ conversion;
   Software Oracle Vector Coverage v4 adds transform reset, line/stroke,
   mask/gradient stack, vertex-array material, alpha/depth blend, and 3D layer
-  material edge vectors; check-all validates 109 scenes; Fallback Diagnostics
+  material edge vectors; check-all validates 109 scenes; Software Oracle Vector
+  Coverage v5 adds empty/negative clip, nested layer alpha precision,
+  path/stroke miter transform, vertex-array material defaults, mesh transform/
+  cull/depth, and 3D multipass material layer feedback vectors; check-all
+  validates 115 scenes; Fallback Diagnostics
   Ergonomics v1 names trace flag semantics for plan overflow, pass fallback
   class, layer fallback, fallback-surface cache hints, and stable cache keys
   NemaGFX-like Affine Blit v2 vector and golden baseline
@@ -1762,7 +1766,14 @@ interactions, mixed vertex-array material attributes, alpha/depth material
 blending, and material point/line/triangle draws inside a 3D layer. The
 committed golden corpus now contains 109 scenes.
 
-Fallback Diagnostics Ergonomics v1 keeps that corpus unchanged and tightens the
+Software Oracle Vector Coverage v5 continues the same small-vector strategy
+with three more 2D and three more 3D edge scenes: empty and negative clip
+bounds, nested layer alpha/blend precision, path/stroke miter behavior under
+transform, vertex-array material defaults, mesh transform/cull/depth edges, and
+3D multipass material/layer feedback. The committed golden corpus now contains
+115 scenes.
+
+Fallback Diagnostics Ergonomics v1 does not add golden scenes and tightens the
 diagnostic artifact contract. Trace plan summaries now use named overflow flag
 bits, pass-begin events classify native, software, unsupported, ordered direct
 software, independent prerender, and layer fallback outcomes, and fallback
@@ -1770,9 +1781,9 @@ surface events expose cache hint plus stable cache-key bits. C/Rust tests also
 assert synthetic composite fields and executor stats for cache hit/miss/store
 failure, downgrade, unsupported, and layer workspace paths.
 
-Diagnostic Artifact Ergonomics v1 keeps the 109-scene corpus unchanged and
-adds generated C/Rust diagnostics JSON beside the golden check output. The C
-and Rust vector dump tools now accept `--diag-json` for a selected scene and
+Diagnostic Artifact Ergonomics v1 also does not add golden scenes; it adds
+generated C/Rust diagnostics JSON beside the golden check output. The C and
+Rust vector dump tools now accept `--diag-json` for a selected scene and
 `--diag-dir` for bulk dumps. `fgfx_golden.py check-all --diag` writes
 `build/golden-check/diagnostics.compare.json` after normalized comparison, so
 trace event order, plan stats, costs, barrier fields, and fallback data can be
@@ -1803,10 +1814,11 @@ current correctness baseline:
   OBJ adapter sample covered by a shared 3D vector
   OBJ source fixture covered by a host-tool converter/codegen CTest
   software oracle vector coverage v4 covered by shared 2D/3D vectors
+  software oracle vector coverage v5 covered by shared 2D/3D vectors
   fallback diagnostics ergonomics covered by C/Rust trace and stats tests
   diagnostic artifact dumps covered by C/Rust normalized check-all --diag
-  109 committed golden scenes
-  C 13/13, Rust workspace 229 tests, check-all 109 scenes
+  115 committed golden scenes
+  C 13/13, Rust workspace 235 tests, check-all 115 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and

@@ -1,0 +1,126 @@
+{
+  "name": "2d-nested-layer-alpha-blend-precision",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "rgb_tile": {
+      "format": "RGB565",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [255, 0, 0, 255],
+        [0, 255, 0, 255],
+        [0, 0, 255, 255],
+        [255, 255, 255, 255]
+      ]
+    },
+    "argb_tile": {
+      "format": "ARGB8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [240, 80, 40, 128],
+        [40, 240, 80, 192],
+        [80, 40, 240, 224],
+        [240, 240, 80, 96]
+      ]
+    },
+    "alpha_mask": {
+      "format": "A8",
+      "width": 4,
+      "height": 4,
+      "values": [
+        0, 64, 128, 255,
+        48, 128, 224, 160,
+        96, 192, 255, 128,
+        255, 160, 96, 0
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [9, 11, 15, 255]
+    },
+    {
+      "op": "fill_rect",
+      "rect": [2, 2, 28, 18],
+      "color": [24, 32, 44, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [3, 2, 25, 18],
+      "opacity": 208,
+      "blend": "src_over"
+    },
+    {
+      "op": "blit",
+      "src": "rgb_tile",
+      "src_rect": [0, 0, 2, 2],
+      "dst_rect": [4, 4, 10, 10],
+      "filter": "bilinear",
+      "blend": "replace",
+      "alpha_mode": "straight"
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [8, 5, 16, 12],
+      "opacity": 144,
+      "blend": "add"
+    },
+    {
+      "op": "blit",
+      "src": "argb_tile",
+      "src_rect": [0, 0, 2, 2],
+      "dst_rect": [9, 6, 10, 8],
+      "filter": "nearest",
+      "blend": "src_over",
+      "alpha_mode": "straight"
+    },
+    {
+      "op": "mask_blend",
+      "mask": "alpha_mask",
+      "mask_rect": [0, 0, 4, 4],
+      "dst_rect": [16, 8, 8, 8],
+      "color": [40, 160, 255, 220],
+      "blend": "src_over"
+    },
+    {
+      "op": "end_layer"
+    },
+    {
+      "op": "gradient_rect",
+      "rect": [12, 12, 12, 5],
+      "from": [255, 64, 64, 255],
+      "to": [64, 255, 180, 255],
+      "axis": "vertical",
+      "blend": "add"
+    },
+    {
+      "op": "end_layer"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [1, 1],
+      "rgba": [9, 11, 15, 255]
+    },
+    {
+      "pixel_not": [8, 8],
+      "rgba": [24, 32, 44, 255]
+    },
+    {
+      "pixel_not": [18, 10],
+      "rgba": [24, 32, 44, 255]
+    },
+    {
+      "pixel": [29, 20],
+      "rgba": [9, 11, 15, 255]
+    }
+  ]
+}
