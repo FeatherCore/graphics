@@ -102,18 +102,25 @@ further Blitter2D and Nema-like implementation, hardening, and capability
 expansion until a concrete chip/IP target is selected; the existing encoders
 remain historical protocol-validation scaffolds only, with no real submit,
 SDK dependency, register emulator, or chip-specific caps in the current track.
-The latest verified gate is C 16/16, Rust workspace 249 tests, `check-all`
+Conformance Profiles v1 turns the 127-scene corpus into a host-side profile
+contract: every vector now uses `fgfx-2d` or `fgfx-3d`, and tooling derives
+coverage tiers for 2D core/advanced, 3D core/resource-material, and
+frame-graph feedback scenes without changing runtime APIs.
+The latest verified gate is C 17/17, Rust workspace 249 tests, `check-all`
 127 scenes, and `check-all --diag` 127 normalized diagnostic artifacts.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
 vectors; generated files stay under `build/` or Cargo `OUT_DIR`. The generated
 [FGFX vector catalog](docs/FGFX_VECTOR_CATALOG.md) lists every committed scene,
-its vector file, covered operation/data categories, checks, and golden PPM; the
-`fgfx_vector_catalog` CTest keeps it synchronized with the JSON vectors and
-golden manifest. The `fgfx_vector_codegen_audit` CTest also regenerates scene
-artifacts into `build/` and rejects generated Rust code that directly pushes
-raw `Command` values instead of public DisplayList helpers.
+its vector file, derived conformance tiers, covered operation/data categories,
+checks, and golden PPM; the `fgfx_vector_catalog` CTest keeps it synchronized
+with the JSON vectors and golden manifest. The
+[FGFX conformance profile notes](docs/FGFX_CONFORMANCE_PROFILES.md) define the
+host-side profile grouping, and the `fgfx_profile_check` CTest rejects stale or
+invalid profile metadata. The `fgfx_vector_codegen_audit` CTest also
+regenerates scene artifacts into `build/` and rejects generated Rust code that
+directly pushes raw `Command` values instead of public DisplayList helpers.
 Vector Coverage + Golden Baselines v1 extends that shared schema with local
 RGBA/RGB565/A8 resources plus stroke rect, line, stroke path, blit, indexed
 draws, textured draws, triangle strips, culling, and deeper depth/stencil edge

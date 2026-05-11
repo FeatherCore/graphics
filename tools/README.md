@@ -11,14 +11,31 @@ Planned tools:
 - PPM/P6 dump path for no-window scene inspection
 - host-side OBJ-to-vector conversion for small fixed-function mesh samples
 - vector catalog generation/checking for per-scene documentation
+- conformance profile checking for vector profile metadata and derived tiers
 - image/hash comparison helper
 - golden update helper for software reference output
 
+`fgfx_profile_check.py` validates the host-side conformance profile contract
+for committed vectors. It keeps top-level vector profiles restricted to
+`fgfx-2d` and `fgfx-3d`, derives non-exclusive coverage tiers from existing
+commands/resources/passes, checks those tiers against the golden manifest, and
+can write a generated summary JSON under `build/` for review.
+
+Example:
+
+```sh
+python3 tools/fgfx_profile_check.py \
+  --repo-root . \
+  --input tests/vectors \
+  --manifest tests/golden/manifest.json \
+  --summary-json build/profile-check/summary.json
+```
+
 `fgfx_vector_catalog.py` generates `docs/FGFX_VECTOR_CATALOG.md` from
 `tests/vectors/**/*.json` and `tests/golden/manifest.json`. It gives every
-committed scene a stable row with its vector path, target, covered operations
-and data resources, check categories, and golden PPM. Use `--check` in CI or
-CTest-style workflows to reject stale catalog output.
+committed scene a stable row with its vector path, target, derived conformance
+tiers, covered operations and data resources, check categories, and golden PPM.
+Use `--check` in CI or CTest-style workflows to reject stale catalog output.
 
 Example:
 

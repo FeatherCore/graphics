@@ -10,6 +10,12 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from fgfx_profile_check import (
+    PROFILE_TIER_DESCRIPTIONS,
+    TIER_ORDER,
+    derive_tiers,
+)
+
 
 TOKEN_WORDS = {
     "2d": "2D",
@@ -73,6 +79,11 @@ def scene_phrase(name: str) -> str:
 
 def profile_label(vector: dict) -> str:
     return str(vector.get("profile", "unknown"))
+
+
+def tier_label(vector: dict) -> str:
+    tiers = derive_tiers(vector)
+    return ", ".join(tiers) if tiers else "-"
 
 
 def target_label(vector: dict, manifest_scene: dict | None) -> str:
@@ -183,6 +194,9 @@ def render_catalog(
     vectors = load_vectors(vectors_root)
     manifest = load_manifest(manifest_path)
     profile_counts = Counter(profile_label(vector) for _, vector in vectors)
+    tier_counts = Counter()
+    for _, vector in vectors:
+        tier_counts.update(derive_tiers(vector))
     missing_golden = [
         str(vector.get("name", "unnamed"))
         for _, vector in vectors
@@ -213,6 +227,15 @@ def render_catalog(
     ]
     for profile, count in sorted(profile_counts.items()):
         lines.append(f"- `{profile}`: {count}")
+    lines.extend([
+        "",
+        "Derived conformance tier counts:",
+        "",
+    ])
+    for tier in TIER_ORDER:
+        lines.append(
+            f"- `{tier}`: {tier_counts[tier]} - {PROFILE_TIER_DESCRIPTIONS[tier]}"
+        )
     if missing_golden:
         lines.extend([
             "",
@@ -223,8 +246,8 @@ def render_catalog(
             lines.append(f"- `{name}`")
     lines.extend([
         "",
-        "| Scene | Profile | Vector | Target | Coverage | Ops/Data | Checks | Golden |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Scene | Profile | Tiers | Vector | Target | Coverage | Ops/Data | Checks | Golden |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ])
 
     def sort_key(item: tuple[Path, dict]) -> tuple[str, str, str]:
@@ -242,6 +265,7 @@ def render_catalog(
         row = [
             f"`{md_cell(name)}`",
             f"`{md_cell(profile_label(vector))}`",
+            md_cell(tier_label(vector)),
             md_link(rel_path.as_posix(), markdown_path(rel_path, output_repo_path)),
             md_cell(target_label(vector, manifest_scene)),
             md_cell(coverage_label(vector)),

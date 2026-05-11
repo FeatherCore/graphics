@@ -140,6 +140,15 @@ add_test(NAME fgfx_obj_vector_adapter
           --work-dir "${CMAKE_BINARY_DIR}/obj-vector-adapter-test"
 )
 
+add_test(NAME fgfx_profile_check
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/fgfx_profile_check.py"
+          --repo-root "${CMAKE_CURRENT_SOURCE_DIR}"
+          --input tests/vectors
+          --manifest tests/golden/manifest.json
+          --summary-json "${CMAKE_BINARY_DIR}/profile-check/summary.json"
+)
+
 add_test(NAME fgfx_vector_catalog
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/tools/fgfx_vector_catalog.py"

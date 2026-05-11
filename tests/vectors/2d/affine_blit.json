@@ -1,6 +1,6 @@
 {
   "name": "2d-affine-blit",
-  "profile": "2d",
+  "profile": "fgfx-2d",
   "target": {
     "width": 32,
     "height": 24

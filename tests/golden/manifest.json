@@ -23,7 +23,7 @@
     },
     {
       "name": "2d-affine-blit",
-      "profile": "2d",
+      "profile": "fgfx-2d",
       "width": 32,
       "height": 24,
       "ppm": "2d-affine-blit.ppm",
@@ -32,7 +32,7 @@
     },
     {
       "name": "2d-affine-blit-rotate",
-      "profile": "2d",
+      "profile": "fgfx-2d",
       "width": 32,
       "height": 16,
       "ppm": "2d-affine-blit-rotate.ppm",

@@ -1,0 +1,40 @@
+# FGFX Conformance Profiles
+
+This document describes the host-side conformance grouping used by the shared
+vector corpus. It is an audit and coverage contract for `tests/vectors`, not a
+runtime C ABI or Rust API.
+
+The top-level vector `profile` field is intentionally coarse:
+
+- `fgfx-2d`: 2D display-list and software-oracle scenes.
+- `fgfx-3d`: fixed-function 3D software-oracle scenes.
+
+`tools/fgfx_profile_check.py` derives non-exclusive tiers from the existing
+scene commands, resources, and pass structure:
+
+- `fgfx-2d-core`: all 2D display-list scenes.
+- `fgfx-2d-advanced`: 2D scenes covering state, layers, paths, masks,
+  resources, shapes, affine blits, or render-target feedback.
+- `fgfx-3d-core`: all 3D fixed-function primitive scenes.
+- `fgfx-3d-resource-material`: 3D scenes using meshes, vertex arrays,
+  textures, materials, or resource-backed draws.
+- `fgfx-frame-graph-feedback`: ordered multi-pass or render-target feedback
+  scenes.
+
+The checker enforces that every committed vector uses one of the allowed
+top-level profiles, maps to at least one derived tier, exists in the committed
+golden manifest, and that every derived tier has coverage. The optional summary
+JSON is generated under `build/` for review and is not committed.
+
+Run the profile check directly:
+
+```sh
+python3 tools/fgfx_profile_check.py \
+  --repo-root . \
+  --input tests/vectors \
+  --manifest tests/golden/manifest.json \
+  --summary-json build/profile-check/summary.json
+```
+
+The generated vector catalog includes the same derived tier information for
+per-scene review.

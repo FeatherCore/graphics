@@ -1839,6 +1839,14 @@ keys, synthetic composites, no-composite downgrade, unsafe state, shape, 3D,
 and fallback-surface/composite capacity overflow. Blitter2D and Nema-like
 encoders remain frozen validation scaffolds; this work only strengthens the
 backend-neutral planner and fallback semantics.
+
+Conformance Profiles v1 keeps profiles host-side and backend-neutral. The
+shared vector corpus now uses only `fgfx-2d` and `fgfx-3d` as top-level vector
+profiles, while `tools/fgfx_profile_check.py` derives non-exclusive coverage
+tiers for 2D core, 2D advanced, 3D core, 3D resource/material, and frame-graph
+feedback. The derived tiers are documented in
+`docs/FGFX_CONFORMANCE_PROFILES.md` and in the generated vector catalog. They
+are coverage/audit groupings, not a new runtime ABI or Rust API.
 ```
 
 ## Roadmap Snapshot
@@ -1870,12 +1878,13 @@ current correctness baseline:
   software oracle vector coverage v6 covered by shared 2D/3D vectors
   software oracle vector coverage v7 covered by shared 2D/3D vectors
   generated vector catalog covers every committed shared vector scene
+  host-side conformance profiles cover all committed shared vector scenes
   fallback diagnostics ergonomics covered by C/Rust trace and stats tests
   diagnostic artifact dumps covered by C/Rust normalized check-all --diag
   diagnostic compare summaries and mismatch diffs covered by a host-tool CTest
   backend-neutral planner/fallback contract covered by C/Rust table tests
   127 committed golden scenes
-  C 16/16, Rust workspace 249 tests, check-all 127 scenes
+  C 17/17, Rust workspace 249 tests, check-all 127 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and
@@ -1928,6 +1937,14 @@ Near-term execution order:
    - add targeted vectors for uncovered public state and command combinations
    - keep strict PPM/RGBA hash comparison
    - require check-all artifacts for every correctness-changing stage
+
+6. Conformance profile evolution
+   - v1 complete: host-side profile checks group the existing 127 scenes into
+     2D, 3D, resource/material, and frame-graph feedback coverage tiers
+   - keep profile checks outside the runtime ABI until a versioned profile API
+     is explicitly planned
+   - use derived tiers to guide future vector coverage without touching frozen
+     chip-shaped encoders
 ```
 
 Paused future chip-adaptation track:
