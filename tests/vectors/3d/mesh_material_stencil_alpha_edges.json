@@ -1,0 +1,165 @@
+{
+  "name": "3d-mesh-material-stencil-alpha-edges",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true,
+    "stencil": true
+  },
+  "materials": {
+    "mask": {
+      "mode": "solid_color",
+      "base_color": [255, 255, 255, 255],
+      "shading": "unlit"
+    },
+    "alpha": {
+      "mode": "solid_color",
+      "base_color": [240, 80, 160, 160],
+      "shading": "lambert"
+    }
+  },
+  "meshes": {
+    "tri": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.82, -0.78, 0.20, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.82, -0.78, 0.20, 1.0, 1.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.00, 0.82, 0.20, 1.0, 0.5, 1.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    },
+    "tri_fail": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.82, -0.78, 0.35, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.82, -0.78, 0.35, 1.0, 1.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.00, 0.82, 0.35, 1.0, 0.5, 1.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    },
+    "tri_pass": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.82, -0.78, 0.10, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.82, -0.78, 0.10, 1.0, 1.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.00, 0.82, 0.10, 1.0, 0.5, 1.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [12, 18, 30, 255],
+      "depth": 1.0,
+      "stencil": 0
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "tri",
+      "material": "mask",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "replace",
+      "color_write_mask": "none",
+      "stencil": {
+        "enabled": true,
+        "func": "always",
+        "reference": 5,
+        "read_mask": 255,
+        "write_mask": 255,
+        "fail_op": "keep",
+        "depth_fail_op": "keep",
+        "pass_op": "replace"
+      }
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "tri",
+      "material": "mask",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace",
+      "color_write_mask": "none",
+      "stencil": {
+        "enabled": true,
+        "func": "equal",
+        "reference": 5,
+        "read_mask": 255,
+        "write_mask": 255,
+        "fail_op": "keep",
+        "depth_fail_op": "keep",
+        "pass_op": "keep"
+      }
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "tri_fail",
+      "material": "alpha",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": false,
+      "blend": "src_over",
+      "color_write_mask": ["r", "b"],
+      "stencil": {
+        "enabled": true,
+        "func": "equal",
+        "reference": 5,
+        "read_mask": 255,
+        "write_mask": 255,
+        "fail_op": "keep",
+        "depth_fail_op": "incr",
+        "pass_op": "keep"
+      }
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "tri_pass",
+      "material": "alpha",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "src_over",
+      "color_write_mask": ["r", "b"],
+      "ambient_light": [32, 32, 32, 255],
+      "lights": [
+        {
+          "type": "directional",
+          "direction": [0.0, 0.0, 1.0],
+          "color": [255, 255, 255, 255]
+        }
+      ],
+      "stencil": {
+        "enabled": true,
+        "func": "equal",
+        "reference": 6,
+        "read_mask": 255,
+        "write_mask": 255,
+        "fail_op": "keep",
+        "depth_fail_op": "keep",
+        "pass_op": "incr"
+      }
+    }
+  ],
+  "checks": [
+    {
+      "pixel_not": [16, 16],
+      "rgba": [12, 18, 30, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 0.7]
+    },
+    {
+      "stencil_equals": [16, 16, 7]
+    },
+    {
+      "pixel": [1, 1],
+      "rgba": [12, 18, 30, 255]
+    }
+  ]
+}

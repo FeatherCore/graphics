@@ -1,0 +1,149 @@
+{
+  "name": "3d-vertex-array-material-texture-stream-edges",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "resources": {
+    "checker": {
+      "format": "RGBA8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [240, 80, 80, 255],
+        [80, 240, 120, 255],
+        [80, 120, 240, 255],
+        [240, 220, 80, 255]
+      ]
+    }
+  },
+  "textures": {
+    "checker_tex": {
+      "surface": "checker"
+    }
+  },
+  "materials": {
+    "textured_lit": {
+      "mode": "textured_vertex_color",
+      "base_color": [210, 210, 255, 255],
+      "texture": "checker_tex",
+      "texture_filter": "bilinear",
+      "shading": "lambert"
+    },
+    "default_lit": {
+      "mode": "solid_color",
+      "base_color": [80, 200, 160, 255],
+      "shading": "lambert"
+    }
+  },
+  "vertex_arrays": {
+    "textured_streams": {
+      "primitive": "triangles",
+      "vertex_count": 3,
+      "streams": [
+        {
+          "stride": 32,
+          "f32": [
+            -0.76, -0.66, 0.24, 0.0, 0.0, 0.0, 0.0, 1.0,
+             0.76, -0.66, 0.24, 1.0, 0.0, 0.0, 0.0, 1.0,
+             0.02,  0.74, 0.24, 0.5, 1.0, 0.0, 0.0, 1.0
+          ]
+        },
+        {
+          "stride": 8,
+          "bytes": [
+            11, 13, 255, 220, 220, 255, 17, 19,
+            11, 13, 220, 255, 220, 255, 17, 19,
+            11, 13, 220, 220, 255, 255, 17, 19
+          ]
+        }
+      ],
+      "attributes": [
+        {"attribute": "position", "format": "float3", "stream": 0, "offset": 0},
+        {"attribute": "texcoord0", "format": "float2", "stream": 0, "offset": 12},
+        {"attribute": "normal", "format": "float3", "stream": 0, "offset": 20},
+        {"attribute": "color0", "format": "u8x4_unorm", "stream": 1, "offset": 2}
+      ]
+    },
+    "position_defaults": {
+      "primitive": "triangles",
+      "vertex_count": 3,
+      "streams": [
+        {
+          "stride": 16,
+          "f32": [
+            77.0, -0.94, 0.06, 0.18,
+            77.0, -0.22, 0.08, 0.18,
+            77.0, -0.58, 0.76, 0.18
+          ]
+        }
+      ],
+      "attributes": [
+        {"attribute": "position", "format": "float3", "stream": 0, "offset": 4}
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_vertex_array_material",
+      "vertex_array": "textured_streams",
+      "material": "textured_lit",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace",
+      "ambient_light": [24, 24, 24, 255],
+      "lights": [
+        {
+          "type": "directional",
+          "direction": [0.0, 0.0, 1.0],
+          "color": [255, 255, 255, 255]
+        }
+      ]
+    },
+    {
+      "op": "draw_vertex_array_material",
+      "vertex_array": "position_defaults",
+      "material": "default_lit",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "add",
+      "ambient_light": [32, 32, 32, 255],
+      "lights": [
+        {
+          "type": "directional",
+          "direction": [0.0, 0.0, 1.0],
+          "color": [255, 255, 255, 255]
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel_not": [16, 16],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "pixel_not": [7, 20],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 1.0]
+    },
+    {
+      "pixel": [2, 2],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

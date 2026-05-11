@@ -4,6 +4,15 @@
   "strict": true,
   "scenes": [
     {
+      "name": "2d-a8-glyph-mask-layer-state-edges",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-a8-glyph-mask-layer-state-edges.ppm",
+      "ppm_sha256": "ab544bc1e6bcf9895abbffb31851d2b375f8c34eaad3b427af1793e82d168f02",
+      "rgba8888_sha256": "b9fc05cc21f93cb31ea7ae8a43f6de1fb0c4b7219d72db0c5ce97b77a2e8a5e7"
+    },
+    {
       "name": "2d-affine-blit",
       "profile": "2d",
       "width": 32,
@@ -220,6 +229,15 @@
       "rgba8888_sha256": "c135e4b15b095a790ff74fcc662630f1f8596f4bd35650c46d397db76c05a3b7"
     },
     {
+      "name": "2d-line-stroke-rect-transform-reset-edges",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-line-stroke-rect-transform-reset-edges.ppm",
+      "ppm_sha256": "52dd875f072d3462361103d6a7af55feca82537abdd1e1a1a5444ab16b8ac8bd",
+      "rgba8888_sha256": "497ef11650a0cabefdd6062648c4edc4f245df94d9763abc9e2be4315f5a9501"
+    },
+    {
       "name": "2d-mask-blit-clip-edges",
       "profile": "fgfx-2d",
       "width": 32,
@@ -371,6 +389,15 @@
       "ppm": "2d-shape-fallback-state-restore-edges.ppm",
       "ppm_sha256": "90fe58a02a2e6d375fae1883c7554ed91077b79da66da509dcdfa3a26a46b455",
       "rgba8888_sha256": "f5f1d6c286caddd56c1938059d96f380698e9e82136ea6ac0622f0e00ec259fc"
+    },
+    {
+      "name": "2d-shape-render-target-feedback-edges",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-shape-render-target-feedback-edges.ppm",
+      "ppm_sha256": "d283497ebe878aeb7cc32c83518056732d3ce060429393c8a2c4cb48f4cdfbcd",
+      "rgba8888_sha256": "e6e99c58388d273e519911c86fd1008da7e6f73219dafc56af11756019478ef5"
     },
     {
       "name": "2d-shape-transform-layer",
@@ -733,6 +760,15 @@
       "rgba8888_sha256": "390df83f1b7b99116993aae4395bbec0336f57f7cf3a6ba5005428b92123ec8f"
     },
     {
+      "name": "3d-mesh-material-stencil-alpha-edges",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-mesh-material-stencil-alpha-edges.ppm",
+      "ppm_sha256": "b427ed15c1ed8a055a5e77ccb6935d720cad880428d50bb1213680f3b384655e",
+      "rgba8888_sha256": "514a22003ca12a5bcbc67eb9af69ed55dc5c4b9f6f6d124cfc7439b26d0d0a38"
+    },
+    {
       "name": "3d-mesh-strip-depth-clip-policy",
       "profile": "fgfx-3d",
       "width": 32,
@@ -877,6 +913,15 @@
       "rgba8888_sha256": "be915391d4c86e1fb1de4dedbd2a71a738c6e4172c6b9094a3cc509413e7e62a"
     },
     {
+      "name": "3d-render-target-vertex-array-material-feedback",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-render-target-vertex-array-material-feedback.ppm",
+      "ppm_sha256": "cef4f8271ccce136bb48e6104c7d3bf433751a06806e050fc77b1bd1a1de4c8a",
+      "rgba8888_sha256": "e00aa9b7a5d0d5ecdd4103d926a7c315ec34b311e20c06ab5d1c4c7309669c17"
+    },
+    {
       "name": "3d-stencil-color-mask",
       "profile": "fgfx-3d",
       "width": 32,
@@ -983,6 +1028,15 @@
       "ppm": "3d-vertex-array-material-mixed-attribute-edges.ppm",
       "ppm_sha256": "c851dea1bfb6075b584dceff54d248ae534c9e8effaa4cf9464f36f067fcc524",
       "rgba8888_sha256": "8e9c670c1687ee43885893e05fbff652ba66ccffeab0a95345421652de477c29"
+    },
+    {
+      "name": "3d-vertex-array-material-texture-stream-edges",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-vertex-array-material-texture-stream-edges.ppm",
+      "ppm_sha256": "bcb4ea29ee7193c6fcd5f1061697b9a84bdee8e9e755022a50fde95803bf230d",
+      "rgba8888_sha256": "bba4a64f224a2b49531113bbae79398d3e388b0c4e0be8cb7bad3445b9921494"
     },
     {
       "name": "3d-vertex-layout-interleaved",

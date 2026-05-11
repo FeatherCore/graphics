@@ -1111,6 +1111,31 @@ def emit_c_multipass_command(lines: list[str], command: dict, idx: str,
         r = command["rect"]
         lines.append(f"{prefix}fgfx_dl_fill_rect(&{list_var}, (fgfx_rect_t){{{r[0]}, {r[1]}, {r[2]}, {r[3]}}},")
         lines.append(f"                             {color_c(command['color']).replace('rgba', color_fn)}, {blend_c(command.get('blend'))}){suffix}")
+    elif op == "fill_rounded_rect":
+        r = command["rect"]
+        radius = int(command.get("radius", 0))
+        lines.append(f"{prefix}fgfx_dl_fill_rounded_rect(&{list_var}, (fgfx_rect_t){{{r[0]}, {r[1]}, {r[2]}, {r[3]}}},")
+        lines.append(f"                                         {radius}, {color_c(command['color']).replace('rgba', color_fn)},")
+        lines.append(f"                                         {blend_c(command.get('blend'))}){suffix}")
+    elif op == "stroke_rounded_rect":
+        r = command["rect"]
+        radius = int(command.get("radius", 0))
+        thickness = int(command.get("thickness", 1))
+        lines.append(f"{prefix}fgfx_dl_stroke_rounded_rect(&{list_var}, (fgfx_rect_t){{{r[0]}, {r[1]}, {r[2]}, {r[3]}}},")
+        lines.append(f"                                           {radius}, {thickness},")
+        lines.append(f"                                           {color_c(command['color']).replace('rgba', color_fn)},")
+        lines.append(f"                                           {blend_c(command.get('blend'))}){suffix}")
+    elif op == "fill_ellipse":
+        r = command["rect"]
+        lines.append(f"{prefix}fgfx_dl_fill_ellipse(&{list_var}, (fgfx_rect_t){{{r[0]}, {r[1]}, {r[2]}, {r[3]}}},")
+        lines.append(f"                                   {color_c(command['color']).replace('rgba', color_fn)},")
+        lines.append(f"                                   {blend_c(command.get('blend'))}){suffix}")
+    elif op == "stroke_ellipse":
+        r = command["rect"]
+        thickness = int(command.get("thickness", 1))
+        lines.append(f"{prefix}fgfx_dl_stroke_ellipse(&{list_var}, (fgfx_rect_t){{{r[0]}, {r[1]}, {r[2]}, {r[3]}}},")
+        lines.append(f"                                     {thickness}, {color_c(command['color']).replace('rgba', color_fn)},")
+        lines.append(f"                                     {blend_c(command.get('blend'))}){suffix}")
     elif op == "begin_layer":
         r = command["bounds"]
         lines.append(f"{prefix}fgfx_dl_begin_layer(&{list_var}, (fgfx_rect_t){{{r[0]}, {r[1]}, {r[2]}, {r[3]}}},")
@@ -1239,6 +1264,26 @@ def emit_rs_multipass_command(lines: list[str], command: dict, idx: str,
         r = command["rect"]
         lines.append(f"    list.fill_rect(Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
         lines.append(f"        {color_rs(command['color'])}, {blend_rs(command.get('blend'))});")
+    elif op == "fill_rounded_rect":
+        r = command["rect"]
+        radius = int(command.get("radius", 0))
+        lines.append(f"    list.fill_rounded_rect(Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
+        lines.append(f"        {radius}, {color_rs(command['color'])}, {blend_rs(command.get('blend'))});")
+    elif op == "stroke_rounded_rect":
+        r = command["rect"]
+        radius = int(command.get("radius", 0))
+        thickness = int(command.get("thickness", 1))
+        lines.append(f"    list.stroke_rounded_rect(Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
+        lines.append(f"        {radius}, {thickness}, {color_rs(command['color'])}, {blend_rs(command.get('blend'))});")
+    elif op == "fill_ellipse":
+        r = command["rect"]
+        lines.append(f"    list.fill_ellipse(Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
+        lines.append(f"        {color_rs(command['color'])}, {blend_rs(command.get('blend'))});")
+    elif op == "stroke_ellipse":
+        r = command["rect"]
+        thickness = int(command.get("thickness", 1))
+        lines.append(f"    list.stroke_ellipse(Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
+        lines.append(f"        {thickness}, {color_rs(command['color'])}, {blend_rs(command.get('blend'))});")
     elif op == "begin_layer":
         r = command["bounds"]
         lines.append(f"    list.begin_layer(Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")

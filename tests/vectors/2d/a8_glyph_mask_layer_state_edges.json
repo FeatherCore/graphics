@@ -1,0 +1,104 @@
+{
+  "name": "2d-a8-glyph-mask-layer-state-edges",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "glyph_mask": {
+      "format": "A8",
+      "width": 5,
+      "height": 5,
+      "values": [
+        0, 48, 160, 48, 0,
+        64, 220, 255, 220, 64,
+        160, 255, 255, 255, 160,
+        64, 220, 255, 220, 64,
+        0, 48, 160, 48, 0
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [10, 12, 18, 255]
+    },
+    {
+      "op": "fill_rect",
+      "rect": [4, 3, 23, 18],
+      "color": [24, 30, 46, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [5, 3, 22, 18],
+      "opacity": 210,
+      "blend": "src_over"
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [6, 4, 18, 16]
+    },
+    {
+      "op": "set_transform",
+      "transform": [65536, 0, 196608, 0, 65536, 131072]
+    },
+    {
+      "op": "set_opacity",
+      "opacity": 180
+    },
+    {
+      "op": "mask_blend",
+      "mask": "glyph_mask",
+      "mask_rect": [0, 0, 5, 5],
+      "dst_rect": [2, 2, 10, 10],
+      "color": [250, 236, 90, 255],
+      "blend": "src_over"
+    },
+    {
+      "op": "pop_state"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [14, 8, 5, 5],
+      "color": [40, 100, 250, 180],
+      "blend": "add"
+    },
+    {
+      "op": "end_layer"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [1, 20, 3, 3],
+      "color": [220, 70, 180, 255],
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [0, 0],
+      "rgba": [10, 12, 18, 255]
+    },
+    {
+      "pixel_not": [10, 8],
+      "rgba": [24, 30, 46, 255]
+    },
+    {
+      "pixel_not": [16, 10],
+      "rgba": [24, 30, 46, 255]
+    },
+    {
+      "pixel": [1, 20],
+      "rgba": [220, 70, 180, 255]
+    },
+    {
+      "pixel": [31, 23],
+      "rgba": [10, 12, 18, 255]
+    }
+  ]
+}
