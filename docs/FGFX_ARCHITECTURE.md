@@ -1628,6 +1628,14 @@ submit hardware work, reorder passes, or change pixels. Trace can emit
 `ResourceTransition` plus graph-level barrier events, and this graph-planning
 stage leaves the golden corpus unchanged.
 
+Planner/Frame-Graph Diagnostics Tightening v1 locks the diagnostic shape of
+those existing fields. Trace plan summaries now carry dirty/tile/barrier/pass
+plus fallback-surface and synthetic-composite overflow bits. C/Rust tests assert
+concrete resource access, hazard, transition, and graph-barrier event fields,
+aggregate graph stats, and typed `Unsupported`/`Overflow` outcomes. This is
+still diagnostic contract work only; public APIs, vector schema, pass ordering,
+and golden pixels remain unchanged.
+
 Protocol Conformance / API Cleanup v1 aligns Rust public errors with the C
 status contract. Clang/C keeps the existing `fgfx_status_t` ABI and numeric
 values, while Rust exposes `FgfxStatus`, `FgfxError`, and `FgfxResult<T>`.
@@ -1657,6 +1665,8 @@ current correctness baseline:
   C 12/12, Rust workspace 184 tests, check-all 74 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
+  planner/frame-graph diagnostics tightened with field-level C/Rust trace and
+  stats assertions
   large prototype files and C core responsibilities split into maintainable modules
 
 current hardware boundary:
@@ -1670,25 +1680,26 @@ current hardware boundary:
 Near-term execution order:
 
 ```text
-1. Golden/vector coverage expansion
-   - add targeted vectors for uncovered public state and command combinations
-   - keep strict PPM/RGBA hash comparison
-   - require check-all artifacts for every correctness-changing stage
-
-2. Planner/frame-graph diagnostics tightening
-   - ensure new commands participate in dirty/tile/pass/cost/outcome planning
-   - keep graph hazard and graph barrier plans declarative and auditable
-   - preserve ordered graph semantics until a scheduler is explicitly added
-
-3. Backend contract hardening
+1. Backend contract hardening
    - use Trace, Blitter2D, and Nema-like encoders as protocol validation tools
    - keep unsupported work as explicit software fallback, not silent success
    - defer real hardware and register-emulator work until the contract is stable
 
-4. Public API and FFI follow-up audit
+2. Public API and FFI follow-up audit
    - keep C ABI unchanged unless a versioned break is explicitly planned
    - keep Rust typed status categories aligned with C status values
    - keep generated vectors using public APIs rather than private shortcuts
+
+3. Diagnostic artifact ergonomics
+   - make trace/plan/cost/hazard/barrier outputs easier to inspect beside
+     golden pixel artifacts
+   - keep graph hazard and graph barrier plans declarative and auditable
+   - preserve ordered graph semantics until a scheduler is explicitly added
+
+4. Golden/vector coverage expansion for remaining edge cases
+   - add targeted vectors for uncovered public state and command combinations
+   - keep strict PPM/RGBA hash comparison
+   - require check-all artifacts for every correctness-changing stage
 ```
 
 Active plan branches:

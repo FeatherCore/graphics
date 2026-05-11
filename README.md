@@ -36,8 +36,11 @@ gate. The soft backend and C core sources have been split out of their large
 prototype files into maintainable modules. Rust public APIs now return typed
 `FgfxResult<T>` errors carrying an `FgfxStatus` that matches the C
 `fgfx_status_t` contract; detailed messages remain diagnostic text, not the
-cross-language contract. The latest verified gate is C 12/12, Rust workspace
-184 tests, and `check-all` 74 scenes.
+cross-language contract. Planner/frame-graph diagnostics now have field-level
+C/Rust contract coverage for plan summary flags, graph hazard/resource events,
+resource transitions, graph barriers, and typed overflow/unsupported outcomes.
+The latest verified gate is C 12/12, Rust workspace 184 tests, and `check-all`
+74 scenes.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
@@ -155,6 +158,10 @@ prepare/commit rules on resource state copies to explain cross-pass
 `OwnershipTransfer` needs for target writes and later source reads. This is
 diagnostic planning only: it does not execute cache maintenance or fences,
 does not reorder passes, and does not change golden pixels.
+Planner/Frame-Graph Diagnostics Tightening v1 fixes the diagnostic contract
+around existing fields: Trace plan summaries now report all planner overflow
+flags, graph traces assert concrete access/hazard/transition/barrier indices,
+and C/Rust tests lock the aggregate graph stats and typed error categories.
 
 ## Build
 
