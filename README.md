@@ -29,6 +29,13 @@ emulators can model real register blocks, command queues, IRQ/fence behavior,
 and memory ordering for specific IPs while comparing their output against
 the soft correctness backend.
 
+Current local baseline: the protocol stack baseline has been committed locally
+on `main`, with six local commits ahead of `origin/main` and no push performed.
+The Clang/C and Rust software oracles are functionally aligned by the shared
+vector and golden gate. The soft backend sources have been split out of their
+large prototype files into maintainable C and Rust modules. The latest verified
+gate is C 11/11, Rust workspace 178 tests, and `check-all` 70 scenes.
+
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
 vectors; generated files stay under `build/` or Cargo `OUT_DIR`.

@@ -812,6 +812,11 @@ clang/
   include/fgfx/             public Clang/C ABI
   src/core/                 display list, context, planner, resources, encoder walker
   src/backends/soft/        Clang/C software correctness backend
+    fgfx_soft.c             backend entry, caps, estimates, render dispatch
+    fgfx_soft/common.c      shared pixel, state, layer, and clip helpers
+    fgfx_soft/ops2d.c       2D raster, path, stroke, blit, and mask helpers
+    fgfx_soft/ops3d.c       3D clip, raster, depth/stencil, and material helpers
+    fgfx_soft_internal.h    private soft-backend implementation contract
   src/backends/blitter2d/   generic DMA2D-like 2D blitter encoder
   src/backends/nema/        NemaGFX-like command-list encoder
   src/diagnostics/trace/    trace event recorder for planner/encoder diagnostics
@@ -819,6 +824,13 @@ clang/
 rust/
   crates/fgfx-core/         Rust core model, planner, resources, encoder contract
   crates/fgfx-backends/     Rust soft, DMA2D-like blitter, Nema-like encoders
+    soft/mod.rs             facade and public re-exports
+    soft/common.rs          shared pixel, state, layer, and clip helpers
+    soft/ops2d.rs           2D raster, path, stroke, blit, and mask helpers
+    soft/ops3d.rs           3D clip, raster, depth/stencil, and material helpers
+    soft/render.rs          backend impl, dispatch, planned-render execution
+    soft/fallback.rs        planned fallback cache and executor stats
+    soft/frame_graph.rs     ordered frame-graph execution and diagnostics
   crates/fgfx-diagnostics/  Rust Trace diagnostics backend
   crates/fgfx-ffi/          reserved Rust/Clang ABI bridge
   tools/                    Rust host tools
@@ -1598,10 +1610,15 @@ The immediate baseline is:
 
 ```text
 current correctness baseline:
+  local protocol stack baseline committed on main
+  local main is ahead of origin/main by six commits; no push has been performed
   Clang/C and Rust software oracles
+  C/Rust implementation behavior aligned by shared vectors and golden gate
   70 committed golden scenes
+  C 11/11, Rust workspace 178 tests, check-all 70 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
+  large prototype files split into maintainable C and Rust modules
 
 current hardware boundary:
   Trace diagnostics exists
@@ -1614,32 +1631,31 @@ current hardware boundary:
 Near-term execution order:
 
 ```text
-1. Protocol conformance and API cleanup
+1. C core module split and internal header cleanup
+   - split the remaining large Clang/C core files by protocol responsibility
+   - keep internal symbols explicit through private headers
+   - preserve public ABI, CMake targets, vectors, and golden output
+
+2. Protocol conformance and API cleanup
    - keep C and Rust public models aligned
    - audit validation/error contracts for every public operation
    - keep FFI/export boundaries explicit
    - keep generated vectors using public APIs rather than private shortcuts
 
-2. Golden/vector coverage expansion
+3. Golden/vector coverage expansion
    - add targeted vectors for uncovered public state and command combinations
    - keep strict PPM/RGBA hash comparison
    - require check-all artifacts for every correctness-changing stage
 
-3. Planner/frame-graph tightening
+4. Planner/frame-graph diagnostics tightening
    - ensure new commands participate in dirty/tile/pass/cost/outcome planning
    - keep graph hazard and graph barrier plans declarative and auditable
    - preserve ordered graph semantics until a scheduler is explicitly added
 
-4. Software oracle completeness
-   - keep the software backend feature-complete for the FGFX-defined profiles
-   - treat it as the reference for fallback, golden output, and emulator checks
-   - avoid hardware-specific shortcuts in oracle code paths
-
 5. Backend contract hardening
    - use Trace, Blitter2D, and Nema-like encoders as protocol validation tools
    - keep unsupported work as explicit software fallback, not silent success
-   - add hardware-shaped command models only after the protocol semantics are
-     proven by the software oracle and vectors
+   - defer real hardware and register-emulator work until the contract is stable
 ```
 
 Active plan branches:
