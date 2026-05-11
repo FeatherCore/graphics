@@ -1,0 +1,144 @@
+use super::display_plan::*;
+use super::geometry::*;
+use super::resources::*;
+use super::types::*;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Caps {
+    pub profile_2d: bool,
+    pub profile_3d: bool,
+    pub clip: bool,
+    pub clear: bool,
+    pub fill_rect: bool,
+    pub stroke_rect: bool,
+    pub stroke_style: bool,
+    pub dash_stroke: bool,
+    pub rounded_rect: bool,
+    pub corner_radii: bool,
+    pub ellipse: bool,
+    pub line: bool,
+    pub blit: bool,
+    pub blit_scale: bool,
+    pub blit_affine: bool,
+    pub filter_nearest: bool,
+    pub filter_bilinear: bool,
+    pub mask: bool,
+    pub path: bool,
+    pub gradient: bool,
+    pub transform_2d: bool,
+    pub opacity: bool,
+    pub layer: bool,
+    pub depth_stencil: bool,
+    pub viewport_3d: bool,
+    pub sampler_state_3d: bool,
+    pub mvp_matrix: bool,
+    pub depth_clip_mode_3d: bool,
+    pub mesh_resource: bool,
+    pub index_u16: bool,
+    pub index_u32: bool,
+    pub texture_resource: bool,
+    pub material_resource: bool,
+    pub render_target: bool,
+    pub texture_feedback: bool,
+    pub material_solid_color: bool,
+    pub material_textured: bool,
+    pub vertex_normals: bool,
+    pub material_lighting: bool,
+    pub directional_light: bool,
+    pub point_light: bool,
+    pub max_lights: u32,
+    pub transform_3d: bool,
+    pub normal_matrix_3d: bool,
+    pub camera_3d: bool,
+    pub vertex_layout: bool,
+    pub vertex_streams: bool,
+    pub vertex_format_float: bool,
+    pub vertex_format_unorm8: bool,
+    pub max_vertex_streams: u32,
+    pub max_vertex_attributes: u32,
+    pub command_list: bool,
+}
+
+impl Caps {
+    pub const fn soft_reference() -> Self {
+        Self {
+            profile_2d: true,
+            profile_3d: true,
+            clip: true,
+            clear: true,
+            fill_rect: true,
+            stroke_rect: true,
+            stroke_style: true,
+            dash_stroke: true,
+            rounded_rect: true,
+            corner_radii: true,
+            ellipse: true,
+            line: true,
+            blit: true,
+            blit_scale: true,
+            blit_affine: true,
+            filter_nearest: true,
+            filter_bilinear: true,
+            mask: true,
+            path: true,
+            gradient: true,
+            transform_2d: true,
+            opacity: true,
+            layer: true,
+            depth_stencil: true,
+            viewport_3d: true,
+            sampler_state_3d: true,
+            mvp_matrix: true,
+            depth_clip_mode_3d: true,
+            mesh_resource: true,
+            index_u16: true,
+            index_u32: true,
+            texture_resource: true,
+            material_resource: true,
+            render_target: true,
+            texture_feedback: true,
+            material_solid_color: true,
+            material_textured: true,
+            vertex_normals: true,
+            material_lighting: true,
+            directional_light: true,
+            point_light: true,
+            max_lights: LIGHT_MAX as u32,
+            transform_3d: true,
+            normal_matrix_3d: true,
+            camera_3d: true,
+            vertex_layout: true,
+            vertex_streams: true,
+            vertex_format_float: true,
+            vertex_format_unorm8: true,
+            max_vertex_streams: VERTEX_STREAM_MAX as u32,
+            max_vertex_attributes: VERTEX_ATTRIBUTE_MAX as u32,
+            command_list: true,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Diagnostics {
+    pub op_count: u32,
+    pub soft_ops: u32,
+    pub unsupported_ops: u32,
+    pub pixels_touched: u64,
+}
+
+pub trait Backend {
+    fn name(&self) -> &'static str;
+    fn caps(&self) -> Caps;
+    fn estimate(&self, list: &DisplayList, target: &Surface, plan: &FramePlan) -> CostEstimate {
+        CostEstimate::conservative(list, target, plan)
+    }
+    fn render(&self, list: &DisplayList, target: &mut Surface)
+        -> Result<Diagnostics, &'static str>;
+}
+
+pub const IDENTITY_MVP: [f32; 16] = [
+    1.0, 0.0, 0.0, 0.0, //
+    0.0, 1.0, 0.0, 0.0, //
+    0.0, 0.0, 1.0, 0.0, //
+    0.0, 0.0, 0.0, 1.0,
+];
