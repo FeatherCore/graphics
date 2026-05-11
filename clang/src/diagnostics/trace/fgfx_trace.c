@@ -270,7 +270,9 @@ static fgfx_encode_result_t trace_plan_summary(fgfx_plan_encoder_t *encoder,
   event.flags = (plan->stats.dirty_overflow ? 1u : 0u) |
                 (plan->stats.tile_overflow ? 2u : 0u) |
                 (plan->stats.barrier_overflow ? 4u : 0u) |
-                (plan->stats.pass_overflow ? 8u : 0u);
+                (plan->stats.pass_overflow ? 8u : 0u) |
+                (plan->stats.fallback_surface_overflow ? 16u : 0u) |
+                (plan->stats.synthetic_composite_overflow ? 32u : 0u);
   trace_push(adapter == NULL ? NULL : adapter->buffer, &event);
   return FGFX_ENCODE_CONTINUE;
 }

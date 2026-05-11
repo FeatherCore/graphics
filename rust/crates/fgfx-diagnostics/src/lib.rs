@@ -14,6 +14,14 @@ mod tests {
         Color::rgba(r, g, b, a)
     }
 
+    fn first_event(trace: &TraceLog, kind: TraceEventKind) -> &TraceEvent {
+        trace
+            .events
+            .iter()
+            .find(|event| event.kind == kind)
+            .unwrap()
+    }
+
     #[test]
     fn trace_backend_records_plan_events() {
         let mut list = DisplayList::default();
@@ -82,6 +90,11 @@ mod tests {
             .events
             .iter()
             .any(|event| event.kind == TraceEventKind::SyntheticComposite));
+        let summary = first_event(&trace, TraceEventKind::PlanSummary);
+        assert_eq!(summary.count, plan.passes.len() as u32);
+        assert_eq!(summary.backend_kind, plan.backend_kind);
+        assert_eq!(summary.cost, plan.cost);
+        assert_eq!(summary.flags, 0);
     }
 
     #[test]
@@ -107,14 +120,24 @@ mod tests {
             stats: FramePlanStats {
                 pass_count: 1,
                 unsupported_ops: 1,
+                dirty_overflow: true,
+                tile_overflow: true,
+                barrier_overflow: true,
+                pass_overflow: true,
+                fallback_surface_overflow: true,
+                synthetic_composite_overflow: true,
                 ..FramePlanStats::default()
             },
             fallback_surfaces: Vec::new(),
             synthetic_composites: Vec::new(),
             caps: Caps::default(),
             backend_kind: PlannedBackend::Native,
-            planned_surface_state: SurfaceState::empty(),
-            cost: CostEstimate::default(),
+            planned_surface_state: SurfaceState::GPU_WRITE,
+            cost: CostEstimate {
+                gpu_cycles: 7,
+                submit_count: 1,
+                ..CostEstimate::default()
+            },
             outcomes: PlanOutcomeCounts::default(),
         };
 
@@ -133,18 +156,37 @@ mod tests {
             .events
             .iter()
             .any(|event| event.kind == TraceEventKind::UnsupportedOp));
+        let summary = first_event(&trace, TraceEventKind::PlanSummary);
+        assert_eq!(summary.flags, 0x3f);
+        assert_eq!(summary.backend_kind, PlannedBackend::Native);
+        assert_eq!(summary.cost.gpu_cycles, 7);
     }
 
     #[test]
     fn trace_backend_records_frame_graph_plan_once() {
-        let mut target = Surface::new(16, 16, Format::Rgba8888);
-        let mut list = DisplayList::default();
-        list.fill_rect(Rect::new(0, 0, 8, 8), rgba(20, 30, 40, 255), Blend::Replace);
-        let pass = FrameGraphPass::new(&mut target, list);
-        let graph = FrameGraph::new(vec![pass]);
+        let mut offscreen = Surface::new(16, 16, Format::Rgba8888).with_resource(9, 1);
+        let mut final_target = Surface::new(16, 16, Format::Rgba8888);
+        let feedback = offscreen.clone();
+        let mut offscreen_list = DisplayList::default();
+        offscreen_list.fill_rect(Rect::new(0, 0, 8, 8), rgba(20, 30, 40, 255), Blend::Replace);
+        let mut final_list = DisplayList::default();
+        final_list.commands.push(Command::Blit {
+            src: feedback,
+            src_rect: Rect::new(0, 0, 8, 8),
+            dst_rect: Rect::new(0, 0, 8, 8),
+            filter: Filter::Nearest,
+            blend: Blend::Replace,
+            alpha_mode: AlphaMode::Straight,
+        });
+        let graph = FrameGraph::new(vec![
+            FrameGraphPass::new(&mut offscreen, offscreen_list),
+            FrameGraphPass::new(&mut final_target, final_list),
+        ]);
         let backend = TraceBackend::new(Caps {
             profile_2d: true,
             fill_rect: true,
+            blit: true,
+            filter_nearest: true,
             command_list: true,
             ..Caps::default()
         });
@@ -153,9 +195,9 @@ mod tests {
             .unwrap();
         graph_plan.hazards.hazards.push(FrameGraphHazard {
             kind: FrameGraphHazardKind::StaleGeneration,
-            pass_index: 0,
+            pass_index: 1,
             op_index: 0,
-            command_kind: 1,
+            command_kind: command_kind_id(&graph.passes[1].list.commands[0]),
             target_pass_index: 0,
             resource_id: 9,
             expected_generation: 2,
@@ -171,8 +213,9 @@ mod tests {
             trace.events.first().unwrap().kind,
             TraceEventKind::FrameBegin
         );
-        assert_eq!(trace.events.first().unwrap().count, 1);
+        assert_eq!(trace.events.first().unwrap().count, 2);
         assert_eq!(trace.events.last().unwrap().kind, TraceEventKind::FrameEnd);
+        assert_eq!(trace.events.last().unwrap().count, 2);
         assert_eq!(
             trace
                 .events
@@ -209,5 +252,68 @@ mod tests {
             .events
             .iter()
             .any(|event| event.kind == TraceEventKind::ResourceTransition));
+        let summaries = trace
+            .events
+            .iter()
+            .filter(|event| event.kind == TraceEventKind::PlanSummary)
+            .count();
+        assert_eq!(summaries, 2);
+
+        let source_access = trace
+            .events
+            .iter()
+            .find(|event| {
+                event.kind == TraceEventKind::ResourceAccess
+                    && event.pass_index == 1
+                    && event.op_index == 0
+            })
+            .unwrap();
+        assert_eq!(source_access.command_kind, 9);
+        assert_eq!(source_access.count, 0);
+        assert_eq!(source_access.flags, 1);
+
+        let hazard = trace
+            .events
+            .iter()
+            .find(|event| event.kind == TraceEventKind::ResourceHazard)
+            .unwrap();
+        assert_eq!(hazard.pass_index, 1);
+        assert_eq!(hazard.op_index, 0);
+        assert_eq!(hazard.command_kind, 9);
+        assert_eq!(hazard.count, 0);
+        assert_eq!(hazard.flags, 2);
+
+        let transition = trace
+            .events
+            .iter()
+            .find(|event| {
+                event.kind == TraceEventKind::ResourceTransition
+                    && event.pass_index == 1
+                    && event.command_kind > 0
+            })
+            .unwrap();
+        assert_eq!(transition.op_index, 2);
+        assert_eq!(transition.count, 0);
+        assert_eq!(transition.flags, SurfaceState::GPU_READ.0 << 8);
+
+        let graph_barrier = trace
+            .events
+            .iter()
+            .find(|event| {
+                event.kind == TraceEventKind::Barrier
+                    && event.pass_index == 1
+                    && event.op_index == transition.op_index
+            })
+            .unwrap();
+        assert_eq!(graph_barrier.count, 0);
+        assert_eq!(graph_barrier.command_kind, transition.command_kind - 1);
+        assert_eq!(graph_barrier.barrier, Some(BarrierOp::OwnershipTransfer));
+
+        let mut trace = TraceLog::new(1);
+        let err = backend
+            .encode_frame_graph_plan(&graph, &graph_plan, &mut trace)
+            .unwrap_err();
+        assert_eq!(err.status, FgfxStatus::Overflow);
+        assert!(trace.overflow);
     }
 }

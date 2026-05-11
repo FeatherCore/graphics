@@ -721,6 +721,10 @@ static void test_planned_render_runs_prepare_and_aggregates_plan(void)
   assert(graph_plan.stats.resource_read_count == 1u);
   assert(graph_plan.stats.resource_write_count == 2u);
   assert(graph_plan.stats.hazard_count == 0u);
+  assert(graph_plan.stats.same_pass_feedback_count == 0u);
+  assert(graph_plan.stats.future_feedback_count == 0u);
+  assert(graph_plan.stats.stale_feedback_count == 0u);
+  assert(graph_plan.stats.anonymous_feedback_count == 0u);
   assert(graph_plan.stats.generation_sync_count == 1u);
   assert(hazards.plan.access_count >= 3u);
   assert(hazards.plan.hazard_count == 0u);
@@ -879,6 +883,35 @@ static void test_graph_barrier_flushes_cpu_write_for_native_read(void)
          graph_barriers.plan.barriers.count);
   assert(graph_plan.stats.resource_transition_count ==
          graph_barriers.plan.transition_count);
+  assert(graph_plan.stats.resource_read_count == 1u);
+  assert(graph_plan.stats.resource_write_count == 2u);
+  assert(graph_plan.stats.feedback_read_count == 1u);
+  assert(graph_plan.stats.anonymous_feedback_count == 1u);
+  assert(!graph_plan.stats.hazard_overflow);
+  assert(!graph_plan.stats.graph_barrier_overflow);
+  {
+    const fgfx_frame_graph_resource_transition_t *transition = NULL;
+    size_t i;
+
+    for (i = 0; i < graph_barriers.plan.transition_count; i++)
+      {
+        if (graph_barriers.plan.transitions[i].target_pass_index == 0u &&
+            graph_barriers.plan.transitions[i].barrier_count > 0u)
+          {
+            transition = &graph_barriers.plan.transitions[i];
+            break;
+          }
+      }
+
+    assert(transition != NULL);
+    assert(transition->pass_index == 1u);
+    assert(transition->desired_access == FGFX_SURFACE_GPU_READ);
+    assert(transition->barrier_first == 0u);
+    assert(transition->barrier_count == 2u);
+    assert(graph_barriers.plan.barriers.ops[0] == FGFX_BARRIER_FLUSH_CPU);
+    assert(graph_barriers.plan.barriers.ops[1] ==
+           FGFX_BARRIER_OWNERSHIP_TRANSFER);
+  }
 
   fgfx_display_list_deinit(&list0);
   fgfx_display_list_deinit(&list1);
@@ -943,6 +976,14 @@ static void test_graph_barrier_waits_for_gpu_write_before_software_read(void)
                              FGFX_BARRIER_INVALIDATE_CPU));
   assert(barrier_plan_has_op(&graph_barriers.plan.barriers,
                              FGFX_BARRIER_OWNERSHIP_TRANSFER));
+  assert(graph_plan.stats.graph_barrier_count ==
+         graph_barriers.plan.barriers.count);
+  assert(graph_plan.stats.resource_transition_count ==
+         graph_barriers.plan.transition_count);
+  assert(graph_plan.stats.resource_read_count == 1u);
+  assert(graph_plan.stats.resource_write_count == 2u);
+  assert(graph_plan.stats.feedback_read_count == 1u);
+  assert(graph_plan.stats.anonymous_feedback_count == 1u);
 
   fgfx_display_list_deinit(&list0);
   fgfx_display_list_deinit(&list1);
@@ -1005,11 +1046,15 @@ static void test_graph_barrier_capacity_failure(void)
   fgfx_frame_graph_plan_set_barrier_plan(&graph_plan, &graph_barriers);
   fgfx_blitter2d_backend_init(&backend, NULL, frame_graph_blitter_caps());
 
-  assert(fgfx_frame_graph_plan_build_prepared(
+  {
+    fgfx_status_t ret = fgfx_frame_graph_plan_build_prepared(
            &graph_plan, &graph, fgfx_blitter2d_backend_as_backend(&backend),
-           NULL) == FGFX_ERR_OVERFLOW);
+           NULL);
+    assert(ret == FGFX_ERR_OVERFLOW);
+  }
   assert(graph_barriers.transition_overflow || graph_barriers.barriers.overflow);
   assert(graph_plan.stats.graph_barrier_overflow);
+  assert(graph_plan.stats.validation_failure_count == 1u);
 
   fgfx_display_list_deinit(&list0);
   fgfx_display_list_deinit(&list1);

@@ -487,6 +487,10 @@ mod tests {
         assert_eq!(plan.stats.resource_read_count, 1);
         assert_eq!(plan.stats.resource_write_count, 2);
         assert_eq!(plan.stats.hazard_count, 0);
+        assert_eq!(plan.stats.same_pass_feedback_count, 0);
+        assert_eq!(plan.stats.future_feedback_count, 0);
+        assert_eq!(plan.stats.stale_feedback_count, 0);
+        assert_eq!(plan.stats.anonymous_feedback_count, 0);
         assert!(plan
             .hazards
             .accesses
@@ -495,6 +499,24 @@ mod tests {
                 && access.target_pass_index == Some(0)));
         assert_eq!(plan.stats.generation_sync_count, 1);
         assert_eq!(plan.passes.len(), 2);
+        assert_eq!(
+            plan.stats.graph_barrier_count,
+            plan.graph_barriers.barriers.ops.len() as u32
+        );
+        assert_eq!(
+            plan.stats.resource_transition_count,
+            plan.graph_barriers.transitions.len() as u32
+        );
+        assert_eq!(
+            graph.stats.graph_barrier_count,
+            plan.stats.graph_barrier_count
+        );
+        assert_eq!(
+            graph.stats.resource_transition_count,
+            plan.stats.resource_transition_count
+        );
+        assert!(!plan.stats.hazard_overflow);
+        assert!(!plan.stats.graph_barrier_overflow);
         assert!(plan.stats.cost.cpu_cycles > 0);
         assert!(
             plan.stats.outcomes.software_op + plan.stats.outcomes.software_fallback
@@ -523,14 +545,15 @@ mod tests {
 
         let pass = FrameGraphPass::new(&mut target, list);
         let mut graph = FrameGraph::new(vec![pass]);
-        assert!(SoftBackend
+        let err = SoftBackend
             .render_frame_graph_planned(
                 &mut graph,
                 &SoftBackend,
                 TilePolicy::default(),
                 FramePlanLimits::default(),
             )
-            .is_err());
+            .unwrap_err();
+        assert_eq!(err.status, FgfxStatus::Unsupported);
         assert_eq!(graph.stats.validation_failure_count, 1);
     }
 
@@ -557,7 +580,8 @@ mod tests {
             FrameGraphPass::new(&mut final_target, pass1_list),
         ]);
 
-        assert!(graph.analyze_hazards_prepared().is_err());
+        let err = graph.analyze_hazards_prepared().unwrap_err();
+        assert_eq!(err.status, FgfxStatus::Unsupported);
     }
 
     #[test]
@@ -583,7 +607,8 @@ mod tests {
             FrameGraphPass::new(&mut future_target, pass1_list),
         ]);
 
-        assert!(graph.analyze_hazards_prepared().is_err());
+        let err = graph.analyze_hazards_prepared().unwrap_err();
+        assert_eq!(err.status, FgfxStatus::Unsupported);
     }
 
     #[test]
@@ -679,6 +704,23 @@ mod tests {
             plan.stats.resource_transition_count,
             plan.graph_barriers.transitions.len() as u32
         );
+        let feedback_transition = plan
+            .graph_barriers
+            .transitions
+            .iter()
+            .find(|transition| {
+                transition.target_pass_index == Some(0) && transition.barrier_count > 0
+            })
+            .unwrap();
+        assert_eq!(feedback_transition.pass_index, 1);
+        assert_eq!(feedback_transition.desired_access, SurfaceState::GPU_READ);
+        assert_eq!(feedback_transition.barrier_first, 0);
+        assert_eq!(feedback_transition.barrier_count, 2);
+        assert_eq!(plan.graph_barriers.barriers.ops[0], BarrierOp::FlushCpu);
+        assert_eq!(
+            plan.graph_barriers.barriers.ops[1],
+            BarrierOp::OwnershipTransfer
+        );
     }
 
     #[test]
@@ -760,8 +802,9 @@ mod tests {
                 FramePlanLimits::default(),
             )
             .unwrap();
-        assert!(graph
+        let err = graph
             .build_barriers_prepared_limited(&graph_plan.passes, 1, 1)
-            .is_err());
+            .unwrap_err();
+        assert_eq!(err.status, FgfxStatus::Overflow);
     }
 }

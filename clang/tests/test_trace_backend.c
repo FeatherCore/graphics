@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <string.h>
 
+#include "../src/core/fgfx_internal.h"
 #include <fgfx/fgfx.h>
 
 static fgfx_surface_t target_surface(uint8_t *pixels)
@@ -116,6 +117,23 @@ static size_t count_event(const fgfx_trace_buffer_t *trace,
   return count;
 }
 
+static const fgfx_trace_event_t *find_event(
+                          const fgfx_trace_buffer_t *trace,
+                          fgfx_trace_event_kind_t kind)
+{
+  size_t i;
+
+  for (i = 0; i < trace->count; i++)
+    {
+      if (trace->events[i].kind == kind)
+        {
+          return &trace->events[i];
+        }
+    }
+
+  return NULL;
+}
+
 static void test_trace_backend_records_plan(void)
 {
   uint8_t pixels[32u * 32u * 4u];
@@ -162,6 +180,15 @@ static void test_trace_backend_records_plan(void)
   assert(has_event(&trace, FGFX_TRACE_FALLBACK_SURFACE));
   assert(has_event(&trace, FGFX_TRACE_SYNTHETIC_COMPOSITE));
   assert(trace.events[trace.count - 1].kind == FGFX_TRACE_FRAME_END);
+  {
+    const fgfx_trace_event_t *summary =
+      find_event(&trace, FGFX_TRACE_PLAN_SUMMARY);
+    assert(summary != NULL);
+    assert(summary->count == plan.passes->count);
+    assert(summary->backend_kind == (uint32_t)plan.backend_kind);
+    assert(memcmp(&summary->cost, &plan.cost, sizeof(summary->cost)) == 0);
+    assert(summary->flags == 0u);
+  }
 
   fgfx_display_list_deinit(&list);
 }
@@ -201,6 +228,17 @@ static void test_trace_unsupported_and_overflow(void)
   };
   passes.count = 1;
   plan.stats.pass_count = 1;
+  plan.stats.unsupported_ops = 1;
+  plan.stats.dirty_overflow = true;
+  plan.stats.tile_overflow = true;
+  plan.stats.barrier_overflow = true;
+  plan.stats.pass_overflow = true;
+  plan.stats.fallback_surface_overflow = true;
+  plan.stats.synthetic_composite_overflow = true;
+  plan.backend_kind = FGFX_PLAN_BACKEND_NATIVE;
+  plan.planned_surface_state = FGFX_SURFACE_GPU_WRITE;
+  plan.cost.gpu_cycles = 7u;
+  plan.cost.submit_count = 1u;
 
   fgfx_trace_buffer_init(&trace, events, sizeof(events) / sizeof(events[0]));
   fgfx_trace_backend_init(&trace_backend, &trace, trace_caps());
@@ -218,6 +256,14 @@ static void test_trace_unsupported_and_overflow(void)
   assert(fgfx_trace_encode_plan(&trace_backend, &list, &target, &plan) ==
          FGFX_OK);
   assert(has_event(&trace, FGFX_TRACE_UNSUPPORTED_OP));
+  {
+    const fgfx_trace_event_t *summary =
+      find_event(&trace, FGFX_TRACE_PLAN_SUMMARY);
+    assert(summary != NULL);
+    assert(summary->flags == 0x3fu);
+    assert(summary->backend_kind == FGFX_PLAN_BACKEND_NATIVE);
+    assert(summary->cost.gpu_cycles == 7u);
+  }
 
   fgfx_display_list_deinit(&list);
 }
@@ -285,11 +331,22 @@ static void test_trace_backend_records_frame_graph_plan(void)
   assert(graph_plan.count == 1);
   assert(graph_plan.stats.planned_pass_count == 1);
   assert(hazard_plan.access_count == 1u);
+  access_storage[1] = (fgfx_frame_graph_resource_access_t){
+    FGFX_FRAME_GRAPH_ACCESS_SOURCE_READ,
+    0,
+    0,
+    FGFX_CMD_BLIT,
+    0,
+    9,
+    1,
+    false
+  };
+  hazard_plan.access_count = 2u;
   hazard_plan.hazards[0] = (fgfx_frame_graph_hazard_t){
     FGFX_FRAME_GRAPH_HAZARD_STALE_GENERATION,
     0,
     0,
-    1,
+    FGFX_CMD_BLIT,
     0,
     9,
     2,
@@ -297,6 +354,21 @@ static void test_trace_backend_records_frame_graph_plan(void)
     false
   };
   hazard_plan.hazard_count = 1u;
+  transition_storage[0] = (fgfx_frame_graph_resource_transition_t){
+    0,
+    1,
+    0,
+    9,
+    1,
+    FGFX_SURFACE_GPU_READ,
+    0,
+    0,
+    1,
+    false
+  };
+  graph_barrier_plan.transition_count = 1u;
+  graph_barrier_plan.barriers.ops[0] = FGFX_BARRIER_OWNERSHIP_TRANSFER;
+  graph_barrier_plan.barriers.count = 1u;
 
   fgfx_trace_buffer_clear(&trace);
   assert(fgfx_trace_encode_frame_graph_plan(&trace_backend, &graph,
@@ -313,6 +385,62 @@ static void test_trace_backend_records_frame_graph_plan(void)
   assert(has_event(&trace, FGFX_TRACE_RESOURCE_ACCESS));
   assert(has_event(&trace, FGFX_TRACE_RESOURCE_HAZARD));
   assert(has_event(&trace, FGFX_TRACE_RESOURCE_TRANSITION));
+  {
+    const fgfx_trace_event_t *source_access = NULL;
+    const fgfx_trace_event_t *hazard = NULL;
+    const fgfx_trace_event_t *transition = NULL;
+    const fgfx_trace_event_t *graph_barrier = NULL;
+    size_t i;
+
+    for (i = 0; i < trace.count; i++)
+      {
+        const fgfx_trace_event_t *event = &trace.events[i];
+
+        if (event->kind == FGFX_TRACE_RESOURCE_ACCESS &&
+            event->pass_index == 0u && event->op_index == 0u)
+          {
+            source_access = event;
+          }
+        else if (event->kind == FGFX_TRACE_RESOURCE_HAZARD)
+          {
+            hazard = event;
+          }
+        else if (event->kind == FGFX_TRACE_RESOURCE_TRANSITION &&
+                 event->op_index == 1u)
+          {
+            transition = event;
+          }
+        else if (event->kind == FGFX_TRACE_BARRIER &&
+                 event->pass_index == 0u &&
+                 event->op_index == 1u &&
+                 event->barrier == FGFX_BARRIER_OWNERSHIP_TRANSFER)
+          {
+            graph_barrier = event;
+          }
+      }
+
+    assert(source_access != NULL);
+    assert(source_access->command_kind == FGFX_CMD_BLIT);
+    assert(source_access->count == 0u);
+    assert(source_access->flags == FGFX_FRAME_GRAPH_ACCESS_SOURCE_READ);
+
+    assert(hazard != NULL);
+    assert(hazard->command_kind == FGFX_CMD_BLIT);
+    assert(hazard->count == 0u);
+    assert(hazard->flags == FGFX_FRAME_GRAPH_HAZARD_STALE_GENERATION);
+
+    assert(transition != NULL);
+    assert(transition->pass_index == 0u);
+    assert(transition->count == 0u);
+    assert(transition->command_kind == 1u);
+    assert(transition->flags == (FGFX_SURFACE_GPU_READ << 8));
+
+    assert(graph_barrier != NULL);
+    assert(graph_barrier->pass_index == 0u);
+    assert(graph_barrier->count == 0u);
+    assert(graph_barrier->command_kind == 0u);
+    assert(graph_barrier->barrier == FGFX_BARRIER_OWNERSHIP_TRANSFER);
+  }
 
   fgfx_trace_buffer_init(&trace, tiny_events,
                          sizeof(tiny_events) / sizeof(tiny_events[0]));

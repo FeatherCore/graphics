@@ -162,7 +162,9 @@ impl PlanEncoder for TracePlanEncoder<'_> {
         event.flags = u32::from(plan.stats.dirty_overflow)
             | (u32::from(plan.stats.tile_overflow) << 1)
             | (u32::from(plan.stats.barrier_overflow) << 2)
-            | (u32::from(plan.stats.pass_overflow) << 3);
+            | (u32::from(plan.stats.pass_overflow) << 3)
+            | (u32::from(plan.stats.fallback_surface_overflow) << 4)
+            | (u32::from(plan.stats.synthetic_composite_overflow) << 5);
         self.trace.push(event);
         PlanEncodeResult::Continue
     }
