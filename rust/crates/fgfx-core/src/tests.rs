@@ -323,6 +323,381 @@ fn planner_contract_limits() -> FramePlanLimits {
     }
 }
 
+#[derive(Clone, Copy)]
+enum ContractBackend {
+    Limited,
+    NoComposite,
+}
+
+struct FallbackContractContext {
+    mask: Surface,
+    src: Surface,
+    points: Vec<Point>,
+}
+
+impl FallbackContractContext {
+    fn new() -> Self {
+        Self {
+            mask: Surface::new(4, 4, Format::A8).with_resource(55, 2),
+            src: Surface::new(4, 4, Format::Rgba8888).with_resource(66, 3),
+            points: vec![
+                Point { x: 8, y: 8 },
+                Point { x: 18, y: 8 },
+                Point { x: 14, y: 18 },
+            ],
+        }
+    }
+}
+
+struct FallbackContractCase {
+    name: &'static str,
+    backend: ContractBackend,
+    limits: FramePlanLimits,
+    build: fn(&mut DisplayList, &FallbackContractContext),
+    fallback: FallbackKind,
+    surface_count: usize,
+    composite_count: usize,
+    cache_hint: Option<FallbackCacheHint>,
+    cache_key_stable: bool,
+    dependent_resource_id: u64,
+    overflow: bool,
+}
+
+fn build_contract_gradient(list: &mut DisplayList, _ctx: &FallbackContractContext) {
+    list.gradient_rect(
+        Rect::new(8, 8, 10, 6),
+        rgba(10, 20, 30, 255),
+        rgba(200, 180, 90, 255),
+        true,
+        Blend::SrcOver,
+    );
+}
+
+fn build_contract_mask(list: &mut DisplayList, ctx: &FallbackContractContext) {
+    list.mask_blend(
+        ctx.mask.clone(),
+        Rect::new(0, 0, 4, 4),
+        Rect::new(12, 10, 8, 8),
+        rgba(220, 80, 40, 192),
+        Blend::SrcOver,
+    )
+    .unwrap();
+}
+
+fn build_contract_fill_path(list: &mut DisplayList, ctx: &FallbackContractContext) {
+    list.fill_path(ctx.points.clone(), rgba(20, 200, 120, 255), Blend::SrcOver);
+}
+
+fn build_contract_stroke_path(list: &mut DisplayList, ctx: &FallbackContractContext) {
+    list.stroke_path(
+        ctx.points.clone(),
+        true,
+        rgba(20, 120, 220, 255),
+        Blend::Add,
+    );
+}
+
+fn build_contract_affine(list: &mut DisplayList, ctx: &FallbackContractContext) {
+    list.blit_affine(
+        ctx.src.clone(),
+        Rect::new(0, 0, 4, 4),
+        Rect::new(10, 10, 8, 8),
+        Transform2d::identity(),
+        Filter::Nearest,
+        Blend::SrcOver,
+        AlphaMode::Straight,
+    );
+}
+
+fn build_contract_stateful_path(list: &mut DisplayList, ctx: &FallbackContractContext) {
+    list.push_state().unwrap();
+    list.clip_rect(Rect::new(8, 8, 8, 8));
+    list.fill_path(ctx.points.clone(), rgba(200, 60, 30, 255), Blend::SrcOver);
+    list.pop_state().unwrap();
+}
+
+fn build_contract_replace_affine(list: &mut DisplayList, ctx: &FallbackContractContext) {
+    list.blit_affine(
+        ctx.src.clone(),
+        Rect::new(0, 0, 4, 4),
+        Rect::new(10, 10, 8, 8),
+        Transform2d::identity(),
+        Filter::Nearest,
+        Blend::Replace,
+        AlphaMode::Straight,
+    );
+}
+
+fn build_contract_shape(list: &mut DisplayList, _ctx: &FallbackContractContext) {
+    list.fill_rounded_rect(
+        Rect::new(6, 6, 12, 10),
+        4,
+        rgba(255, 120, 40, 255),
+        Blend::SrcOver,
+    );
+}
+
+fn build_contract_3d(list: &mut DisplayList, _ctx: &FallbackContractContext) {
+    list.draw_vertices(
+        Primitive::Triangles,
+        vec![
+            Vertex::new(-0.8, -0.8, 0.2, rgba(255, 0, 0, 255)),
+            Vertex::new(0.8, -0.8, 0.2, rgba(0, 255, 0, 255)),
+            Vertex::new(0.0, 0.8, 0.2, rgba(0, 0, 255, 255)),
+        ],
+        Vec::new(),
+        None,
+        IDENTITY_MVP,
+        RenderState3d::default(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn backend_neutral_fallback_contract_cases() {
+    let target = Surface::new(64, 64, Format::Rgba8888);
+    let ctx = FallbackContractContext::new();
+    let full_limits = FramePlanLimits {
+        dirty_capacity: 4,
+        tile_capacity: 8,
+        barrier_capacity: 8,
+        pass_capacity: 4,
+        fallback_surface_capacity: 2,
+        composite_capacity: 2,
+    };
+    let no_surface_limits = FramePlanLimits {
+        fallback_surface_capacity: 0,
+        composite_capacity: 0,
+        ..full_limits
+    };
+    let cases = [
+        FallbackContractCase {
+            name: "gradient independent",
+            backend: ContractBackend::Limited,
+            limits: full_limits,
+            build: build_contract_gradient,
+            fallback: FallbackKind::IndependentPrerender,
+            surface_count: 1,
+            composite_count: 1,
+            cache_hint: Some(FallbackCacheHint::StaticCommand),
+            cache_key_stable: true,
+            dependent_resource_id: 0,
+            overflow: false,
+        },
+        FallbackContractCase {
+            name: "mask independent resource dependent",
+            backend: ContractBackend::Limited,
+            limits: full_limits,
+            build: build_contract_mask,
+            fallback: FallbackKind::IndependentPrerender,
+            surface_count: 1,
+            composite_count: 1,
+            cache_hint: Some(FallbackCacheHint::ExternalResourceDependent),
+            cache_key_stable: true,
+            dependent_resource_id: 55,
+            overflow: false,
+        },
+        FallbackContractCase {
+            name: "fill path independent",
+            backend: ContractBackend::Limited,
+            limits: full_limits,
+            build: build_contract_fill_path,
+            fallback: FallbackKind::IndependentPrerender,
+            surface_count: 1,
+            composite_count: 1,
+            cache_hint: Some(FallbackCacheHint::StaticCommand),
+            cache_key_stable: true,
+            dependent_resource_id: 0,
+            overflow: false,
+        },
+        FallbackContractCase {
+            name: "stroke path independent",
+            backend: ContractBackend::Limited,
+            limits: full_limits,
+            build: build_contract_stroke_path,
+            fallback: FallbackKind::IndependentPrerender,
+            surface_count: 1,
+            composite_count: 1,
+            cache_hint: Some(FallbackCacheHint::StaticCommand),
+            cache_key_stable: true,
+            dependent_resource_id: 0,
+            overflow: false,
+        },
+        FallbackContractCase {
+            name: "affine independent resource dependent",
+            backend: ContractBackend::Limited,
+            limits: full_limits,
+            build: build_contract_affine,
+            fallback: FallbackKind::IndependentPrerender,
+            surface_count: 1,
+            composite_count: 1,
+            cache_hint: Some(FallbackCacheHint::ExternalResourceDependent),
+            cache_key_stable: true,
+            dependent_resource_id: 66,
+            overflow: false,
+        },
+        FallbackContractCase {
+            name: "stateful path ordered",
+            backend: ContractBackend::Limited,
+            limits: full_limits,
+            build: build_contract_stateful_path,
+            fallback: FallbackKind::OrderedDirectSoftware,
+            surface_count: 0,
+            composite_count: 0,
+            cache_hint: None,
+            cache_key_stable: false,
+            dependent_resource_id: 0,
+            overflow: false,
+        },
+        FallbackContractCase {
+            name: "replace affine ordered",
+            backend: ContractBackend::Limited,
+            limits: full_limits,
+            build: build_contract_replace_affine,
+            fallback: FallbackKind::OrderedDirectSoftware,
+            surface_count: 0,
+            composite_count: 0,
+            cache_hint: None,
+            cache_key_stable: false,
+            dependent_resource_id: 0,
+            overflow: false,
+        },
+        FallbackContractCase {
+            name: "shape ordered",
+            backend: ContractBackend::Limited,
+            limits: full_limits,
+            build: build_contract_shape,
+            fallback: FallbackKind::OrderedDirectSoftware,
+            surface_count: 0,
+            composite_count: 0,
+            cache_hint: None,
+            cache_key_stable: false,
+            dependent_resource_id: 0,
+            overflow: false,
+        },
+        FallbackContractCase {
+            name: "3d ordered",
+            backend: ContractBackend::Limited,
+            limits: full_limits,
+            build: build_contract_3d,
+            fallback: FallbackKind::OrderedDirectSoftware,
+            surface_count: 0,
+            composite_count: 0,
+            cache_hint: None,
+            cache_key_stable: false,
+            dependent_resource_id: 0,
+            overflow: false,
+        },
+        FallbackContractCase {
+            name: "no composite ordered",
+            backend: ContractBackend::NoComposite,
+            limits: full_limits,
+            build: build_contract_gradient,
+            fallback: FallbackKind::OrderedDirectSoftware,
+            surface_count: 0,
+            composite_count: 0,
+            cache_hint: None,
+            cache_key_stable: false,
+            dependent_resource_id: 0,
+            overflow: false,
+        },
+        FallbackContractCase {
+            name: "capacity overflow ordered",
+            backend: ContractBackend::Limited,
+            limits: no_surface_limits,
+            build: build_contract_gradient,
+            fallback: FallbackKind::OrderedDirectSoftware,
+            surface_count: 0,
+            composite_count: 0,
+            cache_hint: None,
+            cache_key_stable: false,
+            dependent_resource_id: 0,
+            overflow: true,
+        },
+    ];
+
+    for case in cases {
+        let mut list = DisplayList::default();
+        (case.build)(&mut list, &ctx);
+        let backend: &dyn Backend = match case.backend {
+            ContractBackend::Limited => &LimitedBackend,
+            ContractBackend::NoComposite => &NoCompositeBackend,
+        };
+        let plan = list.plan_for_backend(&target, backend, TilePolicy::default(), case.limits);
+
+        assert_eq!(plan.outcomes.software_fallback, 1, "{} outcome", case.name);
+        assert_eq!(plan.outcomes.unsupported, 0, "{} unsupported", case.name);
+        assert_eq!(
+            plan.stats.unsupported_ops, 0,
+            "{} unsupported ops",
+            case.name
+        );
+        assert_eq!(plan.passes.len(), 1, "{} pass count", case.name);
+        assert_eq!(
+            plan.passes[0].outcome,
+            PlanOutcome::SoftwareFallback,
+            "{} pass outcome",
+            case.name
+        );
+        assert_eq!(
+            plan.passes[0].fallback, case.fallback,
+            "{} fallback",
+            case.name
+        );
+        assert_eq!(
+            plan.fallback_surfaces.len(),
+            case.surface_count,
+            "{} surface count",
+            case.name
+        );
+        assert_eq!(
+            plan.synthetic_composites.len(),
+            case.composite_count,
+            "{} composite count",
+            case.name
+        );
+        assert_eq!(
+            plan.stats.fallback_surface_overflow, case.overflow,
+            "{} surface overflow",
+            case.name
+        );
+        assert_eq!(
+            plan.stats.synthetic_composite_overflow, case.overflow,
+            "{} composite overflow",
+            case.name
+        );
+
+        if let Some(cache_hint) = case.cache_hint {
+            let surface = &plan.fallback_surfaces[0];
+            assert_eq!(surface.cache_hint, cache_hint, "{} cache hint", case.name);
+            assert_eq!(
+                surface.cache_key_stable, case.cache_key_stable,
+                "{} stable cache key",
+                case.name
+            );
+            assert_ne!(surface.cache_key, 0, "{} cache key", case.name);
+            assert_eq!(
+                surface.dependent_resource_id, case.dependent_resource_id,
+                "{} dependent resource",
+                case.name
+            );
+            assert_eq!(plan.synthetic_composites[0].source_surface_id, surface.id);
+            assert_eq!(plan.synthetic_composites[0].target_bounds, surface.bounds);
+        } else {
+            assert_eq!(
+                plan.stats.fallback_independent, 0,
+                "{} independent stats",
+                case.name
+            );
+            assert_eq!(
+                plan.stats.fallback_ordered_direct, 1,
+                "{} ordered stats",
+                case.name
+            );
+        }
+    }
+}
+
 #[test]
 fn rect_helpers_normalize_clip_and_union() {
     assert_eq!(Rect::new(10, 12, -4, -6).normalize(), Rect::new(6, 6, 4, 6));

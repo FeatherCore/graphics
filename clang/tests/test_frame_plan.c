@@ -176,6 +176,157 @@ static const fgfx_backend_t replace_only_backend =
   NULL
 };
 
+typedef struct
+{
+  fgfx_surface_t mask;
+  fgfx_surface_t src;
+  uint8_t mask_pixels[16];
+  uint8_t src_pixels[4 * 4 * 4];
+  fgfx_point_t points[3];
+  fgfx_vertex_t vertices[3];
+} fgfx_fallback_contract_context_t;
+
+typedef void (*fgfx_fallback_contract_builder_t)(
+                                      fgfx_display_list_t *list,
+                                      fgfx_fallback_contract_context_t *ctx);
+
+typedef struct
+{
+  const char *name;
+  const fgfx_backend_t *backend;
+  size_t fallback_surface_capacity;
+  size_t composite_capacity;
+  fgfx_fallback_contract_builder_t build;
+  fgfx_fallback_kind_t fallback;
+  size_t surface_count;
+  size_t composite_count;
+  fgfx_fallback_cache_hint_t cache_hint;
+  bool cache_key_stable;
+  uint64_t dependent_resource_id;
+  bool overflow;
+} fgfx_fallback_contract_case_t;
+
+static void init_fallback_contract_context(
+                                      fgfx_fallback_contract_context_t *ctx)
+{
+  memset(ctx, 0, sizeof(*ctx));
+  memset(ctx->mask_pixels, 0x80, sizeof(ctx->mask_pixels));
+  memset(ctx->src_pixels, 0x7f, sizeof(ctx->src_pixels));
+
+  ctx->mask.width = 4;
+  ctx->mask.height = 4;
+  ctx->mask.stride = 4;
+  ctx->mask.format = FGFX_FORMAT_A8;
+  ctx->mask.pixels = ctx->mask_pixels;
+  fgfx_surface_set_resource(&ctx->mask, 55, 2);
+
+  ctx->src.width = 4;
+  ctx->src.height = 4;
+  ctx->src.stride = 4 * 4;
+  ctx->src.format = FGFX_FORMAT_RGBA8888;
+  ctx->src.pixels = ctx->src_pixels;
+  fgfx_surface_set_resource(&ctx->src, 66, 3);
+
+  ctx->points[0] = (fgfx_point_t){8, 8};
+  ctx->points[1] = (fgfx_point_t){18, 8};
+  ctx->points[2] = (fgfx_point_t){14, 18};
+
+  ctx->vertices[0] = (fgfx_vertex_t){-0.8f, -0.8f, 0.2f, 1.0f,
+                                     0.0f, 0.0f, {255, 0, 0, 255}};
+  ctx->vertices[1] = (fgfx_vertex_t){0.8f, -0.8f, 0.2f, 1.0f,
+                                     1.0f, 0.0f, {0, 255, 0, 255}};
+  ctx->vertices[2] = (fgfx_vertex_t){0.0f, 0.8f, 0.2f, 1.0f,
+                                     0.5f, 1.0f, {0, 0, 255, 255}};
+}
+
+static void build_contract_gradient(fgfx_display_list_t *list,
+                                    fgfx_fallback_contract_context_t *ctx)
+{
+  (void)ctx;
+  assert(fgfx_dl_gradient_rect(list, (fgfx_rect_t){8, 8, 10, 6},
+                               rgba(10, 20, 30, 255),
+                               rgba(200, 180, 90, 255),
+                               true, FGFX_BLEND_SRC_OVER) == FGFX_OK);
+}
+
+static void build_contract_mask(fgfx_display_list_t *list,
+                                fgfx_fallback_contract_context_t *ctx)
+{
+  assert(fgfx_dl_mask_blend(list, &ctx->mask, (fgfx_rect_t){0, 0, 4, 4},
+                            (fgfx_rect_t){12, 10, 8, 8},
+                            rgba(220, 80, 40, 192),
+                            FGFX_BLEND_SRC_OVER) == FGFX_OK);
+}
+
+static void build_contract_fill_path(fgfx_display_list_t *list,
+                                     fgfx_fallback_contract_context_t *ctx)
+{
+  assert(fgfx_dl_fill_path(list, ctx->points, 3,
+                           rgba(20, 200, 120, 255),
+                           FGFX_BLEND_SRC_OVER) == FGFX_OK);
+}
+
+static void build_contract_stroke_path(fgfx_display_list_t *list,
+                                       fgfx_fallback_contract_context_t *ctx)
+{
+  assert(fgfx_dl_stroke_path(list, ctx->points, 3, true,
+                             rgba(20, 120, 220, 255),
+                             FGFX_BLEND_ADD) == FGFX_OK);
+}
+
+static void build_contract_affine(fgfx_display_list_t *list,
+                                  fgfx_fallback_contract_context_t *ctx)
+{
+  assert(fgfx_dl_blit_affine(list, &ctx->src, (fgfx_rect_t){0, 0, 4, 4},
+                             (fgfx_rect_t){10, 10, 8, 8},
+                             fgfx_transform2d_identity(),
+                             FGFX_FILTER_NEAREST,
+                             FGFX_BLEND_SRC_OVER,
+                             FGFX_ALPHA_STRAIGHT) == FGFX_OK);
+}
+
+static void build_contract_stateful_path(
+                                      fgfx_display_list_t *list,
+                                      fgfx_fallback_contract_context_t *ctx)
+{
+  assert(fgfx_dl_push_state(list) == FGFX_OK);
+  assert(fgfx_dl_clip_rect(list, (fgfx_rect_t){8, 8, 8, 8}) == FGFX_OK);
+  assert(fgfx_dl_fill_path(list, ctx->points, 3,
+                           rgba(200, 60, 30, 255),
+                           FGFX_BLEND_SRC_OVER) == FGFX_OK);
+  assert(fgfx_dl_pop_state(list) == FGFX_OK);
+}
+
+static void build_contract_replace_affine(
+                                      fgfx_display_list_t *list,
+                                      fgfx_fallback_contract_context_t *ctx)
+{
+  assert(fgfx_dl_blit_affine(list, &ctx->src, (fgfx_rect_t){0, 0, 4, 4},
+                             (fgfx_rect_t){10, 10, 8, 8},
+                             fgfx_transform2d_identity(),
+                             FGFX_FILTER_NEAREST,
+                             FGFX_BLEND_REPLACE,
+                             FGFX_ALPHA_STRAIGHT) == FGFX_OK);
+}
+
+static void build_contract_shape(fgfx_display_list_t *list,
+                                 fgfx_fallback_contract_context_t *ctx)
+{
+  (void)ctx;
+  assert(fgfx_dl_fill_rounded_rect(list, (fgfx_rect_t){6, 6, 12, 10},
+                                   4, rgba(255, 120, 40, 255),
+                                   FGFX_BLEND_SRC_OVER) == FGFX_OK);
+}
+
+static void build_contract_3d(fgfx_display_list_t *list,
+                              fgfx_fallback_contract_context_t *ctx)
+{
+  assert(fgfx_dl_draw_vertices(list, FGFX_PRIMITIVE_TRIANGLES,
+                               ctx->vertices, 3, NULL, 0, NULL, NULL,
+                               FGFX_CULL_NONE, FGFX_DEPTH_ALWAYS, false,
+                               FGFX_BLEND_REPLACE) == FGFX_OK);
+}
+
 static void test_frame_plan_collects_dirty_tiles_barriers(void)
 {
   fgfx_display_list_t list;
@@ -465,6 +616,247 @@ static void test_frame_plan_blend_falls_back_ordered(void)
   assert(composites.count == 0);
 
   fgfx_display_list_deinit(&list);
+}
+
+static void test_backend_neutral_fallback_contract_cases(void)
+{
+  const fgfx_fallback_contract_case_t cases[] =
+  {
+    {
+      "gradient independent",
+      &limited_backend,
+      2,
+      2,
+      build_contract_gradient,
+      FGFX_FALLBACK_INDEPENDENT_PRERENDER,
+      1,
+      1,
+      FGFX_FALLBACK_CACHE_STATIC_COMMAND,
+      true,
+      0,
+      false
+    },
+    {
+      "mask independent resource dependent",
+      &limited_backend,
+      2,
+      2,
+      build_contract_mask,
+      FGFX_FALLBACK_INDEPENDENT_PRERENDER,
+      1,
+      1,
+      FGFX_FALLBACK_CACHE_EXTERNAL_RESOURCE_DEPENDENT,
+      true,
+      55,
+      false
+    },
+    {
+      "fill path independent",
+      &limited_backend,
+      2,
+      2,
+      build_contract_fill_path,
+      FGFX_FALLBACK_INDEPENDENT_PRERENDER,
+      1,
+      1,
+      FGFX_FALLBACK_CACHE_STATIC_COMMAND,
+      true,
+      0,
+      false
+    },
+    {
+      "stroke path independent",
+      &limited_backend,
+      2,
+      2,
+      build_contract_stroke_path,
+      FGFX_FALLBACK_INDEPENDENT_PRERENDER,
+      1,
+      1,
+      FGFX_FALLBACK_CACHE_STATIC_COMMAND,
+      true,
+      0,
+      false
+    },
+    {
+      "affine independent resource dependent",
+      &limited_backend,
+      2,
+      2,
+      build_contract_affine,
+      FGFX_FALLBACK_INDEPENDENT_PRERENDER,
+      1,
+      1,
+      FGFX_FALLBACK_CACHE_EXTERNAL_RESOURCE_DEPENDENT,
+      true,
+      66,
+      false
+    },
+    {
+      "stateful path ordered",
+      &limited_backend,
+      2,
+      2,
+      build_contract_stateful_path,
+      FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE,
+      0,
+      0,
+      FGFX_FALLBACK_CACHE_NONE,
+      false,
+      0,
+      false
+    },
+    {
+      "replace affine ordered",
+      &limited_backend,
+      2,
+      2,
+      build_contract_replace_affine,
+      FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE,
+      0,
+      0,
+      FGFX_FALLBACK_CACHE_NONE,
+      false,
+      0,
+      false
+    },
+    {
+      "shape ordered",
+      &limited_backend,
+      2,
+      2,
+      build_contract_shape,
+      FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE,
+      0,
+      0,
+      FGFX_FALLBACK_CACHE_NONE,
+      false,
+      0,
+      false
+    },
+    {
+      "3d ordered",
+      &limited_backend,
+      2,
+      2,
+      build_contract_3d,
+      FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE,
+      0,
+      0,
+      FGFX_FALLBACK_CACHE_NONE,
+      false,
+      0,
+      false
+    },
+    {
+      "no composite ordered",
+      &no_composite_backend,
+      2,
+      2,
+      build_contract_gradient,
+      FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE,
+      0,
+      0,
+      FGFX_FALLBACK_CACHE_NONE,
+      false,
+      0,
+      false
+    },
+    {
+      "capacity overflow ordered",
+      &limited_backend,
+      0,
+      0,
+      build_contract_gradient,
+      FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE,
+      0,
+      0,
+      FGFX_FALLBACK_CACHE_NONE,
+      false,
+      0,
+      true
+    }
+  };
+  size_t i;
+
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+    {
+      const fgfx_fallback_contract_case_t *test_case = &cases[i];
+      fgfx_fallback_contract_context_t ctx;
+      fgfx_display_list_t list;
+      fgfx_surface_t target = target_surface(64, 64, 0);
+      fgfx_rect_t dirty_storage[4];
+      fgfx_rect_t tile_storage[8];
+      fgfx_barrier_op_t barrier_storage[8];
+      fgfx_render_pass_t pass_storage[4];
+      fgfx_fallback_surface_t surface_storage[2];
+      fgfx_composite_t composite_storage[2];
+      fgfx_region_t dirty;
+      fgfx_region_t tiles;
+      fgfx_barrier_plan_t barriers;
+      fgfx_render_pass_plan_t passes;
+      fgfx_fallback_surface_plan_t surfaces;
+      fgfx_composite_plan_t composites;
+      fgfx_frame_plan_t plan;
+      fgfx_tile_policy_t policy = {32, 32};
+
+      init_fallback_contract_context(&ctx);
+      init_plan(&plan, &dirty, &tiles, &barriers, dirty_storage, 4,
+                tile_storage, 8, barrier_storage, 8);
+      bind_pass_plan(&plan, &passes, pass_storage, 4);
+      bind_fallback_plans(&plan, &surfaces, surface_storage,
+                          test_case->fallback_surface_capacity,
+                          &composites, composite_storage,
+                          test_case->composite_capacity);
+
+      assert(fgfx_display_list_init(&list, 8) == FGFX_OK);
+      test_case->build(&list, &ctx);
+      assert(fgfx_frame_plan_build(&plan, &list, &target,
+                                   test_case->backend,
+                                   &policy) == FGFX_OK);
+
+      assert(plan.outcomes.software_fallback == 1);
+      assert(plan.outcomes.unsupported == 0);
+      assert(plan.stats.unsupported_ops == 0);
+      assert(passes.count == 1);
+      assert(passes.passes[0].outcome ==
+             FGFX_PLAN_OUTCOME_SOFTWARE_FALLBACK);
+      assert(passes.passes[0].fallback == test_case->fallback);
+      assert(surfaces.count == test_case->surface_count);
+      assert(composites.count == test_case->composite_count);
+      assert(plan.stats.fallback_surface_overflow == test_case->overflow);
+      assert(plan.stats.synthetic_composite_overflow ==
+             test_case->overflow);
+
+      if (test_case->surface_count == 1)
+        {
+          assert(plan.stats.fallback_independent == 1);
+          assert(plan.stats.fallback_ordered_direct == 0);
+          assert(surfaces.surfaces[0].cache_hint == test_case->cache_hint);
+          assert(surfaces.surfaces[0].cache_key != 0);
+          assert(surfaces.surfaces[0].cache_key_stable ==
+                 test_case->cache_key_stable);
+          assert(surfaces.surfaces[0].dependent_resource_id ==
+                 test_case->dependent_resource_id);
+          assert(composites.composites[0].source_surface_id ==
+                 surfaces.surfaces[0].id);
+          assert(composites.composites[0].target_bounds.x ==
+                 surfaces.surfaces[0].bounds.x);
+          assert(composites.composites[0].target_bounds.y ==
+                 surfaces.surfaces[0].bounds.y);
+          assert(composites.composites[0].target_bounds.w ==
+                 surfaces.surfaces[0].bounds.w);
+          assert(composites.composites[0].target_bounds.h ==
+                 surfaces.surfaces[0].bounds.h);
+        }
+      else
+        {
+          assert(plan.stats.fallback_independent == 0);
+          assert(plan.stats.fallback_ordered_direct == 1);
+        }
+
+      fgfx_display_list_deinit(&list);
+    }
 }
 
 static void test_frame_plan_builds_ordered_render_passes(void)
@@ -903,6 +1295,7 @@ int main(void)
   test_frame_plan_target_format_falls_back_ordered();
   test_frame_plan_source_format_falls_back_ordered();
   test_frame_plan_blend_falls_back_ordered();
+  test_backend_neutral_fallback_contract_cases();
   test_frame_plan_builds_ordered_render_passes();
   test_frame_plan_pass_capacity_overflow();
   test_frame_plan_fallback_without_composite_is_ordered();

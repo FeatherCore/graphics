@@ -1831,6 +1831,14 @@ If normalized C/Rust diagnostics diverge, it writes
 `build/golden-check/diagnostics.diff.json` with deterministic field-level
 differences before failing. A host-tool CTest covers the diagnostics helper
 normalization, validation, summary, and diff behavior.
+
+Backend-Neutral Planner/Fallback Contract v1 does not add golden scenes or
+hardware work. It locks the current planner contract with C/Rust table-driven
+tests for safe bounded 2D independent fallback, cache hints, stable resource
+keys, synthetic composites, no-composite downgrade, unsafe state, shape, 3D,
+and fallback-surface/composite capacity overflow. Blitter2D and Nema-like
+encoders remain frozen validation scaffolds; this work only strengthens the
+backend-neutral planner and fallback semantics.
 ```
 
 ## Roadmap Snapshot
@@ -1865,8 +1873,9 @@ current correctness baseline:
   fallback diagnostics ergonomics covered by C/Rust trace and stats tests
   diagnostic artifact dumps covered by C/Rust normalized check-all --diag
   diagnostic compare summaries and mismatch diffs covered by a host-tool CTest
+  backend-neutral planner/fallback contract covered by C/Rust table tests
   127 committed golden scenes
-  C 16/16, Rust workspace 248 tests, check-all 127 scenes
+  C 16/16, Rust workspace 249 tests, check-all 127 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and
@@ -1908,6 +1917,8 @@ Near-term execution order:
    - preserve ordered graph semantics until a scheduler is explicitly added
 
 4. Backend-neutral planner/fallback follow-up
+   - v1 complete: C/Rust table tests lock independent fallback, ordered
+     downgrade, cache hints, stable keys, composites, and capacity overflow
    - tighten software-oracle fallback and planner behavior without touching
      chip-shaped encoders
    - keep unsupported work explicit, not silent success
