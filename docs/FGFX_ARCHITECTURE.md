@@ -1249,7 +1249,10 @@ correctness:
   cull/depth, normal-matrix alpha layer, and stencil texture feedback vectors;
   check-all validates 127 scenes; Matrix-Guided Software Oracle Coverage v1
   adds 2D layer/resource and 3D material/feedback vectors from conformance
-  matrix thin spots; check-all validates 133 scenes; Fallback Diagnostics
+  matrix thin spots; check-all validates 133 scenes; Matrix-Guided Software
+  Oracle Coverage v2 adds another focused set of 2D state/resource/layer and
+  3D resource/material/frame-graph feedback vectors from the same matrix;
+  check-all validates 139 scenes; Fallback Diagnostics
   Ergonomics v1 names trace flag semantics for plan overflow, pass fallback
   class, layer fallback, fallback-surface cache hints, and stable cache keys
   NemaGFX-like Affine Blit v2 vector and golden baseline
@@ -1815,6 +1818,11 @@ layer/resource/frame-graph feedback scenes and three 3D
 resource/material/frame-graph feedback scenes, raising the committed golden
 corpus to 133 scenes.
 
+Matrix-Guided Software Oracle Coverage v2 continues that matrix-guided path.
+It adds three more 2D state/resource/layer feedback scenes and three more 3D
+resource/material/frame-graph feedback scenes, raising the committed golden
+corpus to 139 scenes.
+
 Fallback Diagnostics Ergonomics v1 does not add golden scenes and tightens the
 diagnostic artifact contract. Trace plan summaries now use named overflow flag
 bits, pass-begin events classify native, software, unsupported, ordered direct
@@ -1867,6 +1875,11 @@ coverage groups without changing the runtime API. It adds six focused 2D/3D
 software-oracle vectors for layer/resource stack feedback, A8/RGB565
 mask/layer feedback, affine resource feedback, vertex-array texture feedback,
 mesh material normal-matrix feedback, and stencil/material texture feedback.
+Matrix-Guided Software Oracle Coverage v2 adds the next focused layer of
+matrix-guided software-oracle coverage for 2D state/layer/resource reset
+feedback, mask/gradient format feedback, path/shape affine feedback stacks,
+vertex-array material layer feedback, mesh stencil/normal feedback, and
+multipass texture alpha/depth feedback.
 ```
 
 ## Roadmap Snapshot
@@ -1898,6 +1911,7 @@ current correctness baseline:
   software oracle vector coverage v6 covered by shared 2D/3D vectors
   software oracle vector coverage v7 covered by shared 2D/3D vectors
   matrix-guided software oracle coverage v1 covered by shared 2D/3D vectors
+  matrix-guided software oracle coverage v2 covered by shared 2D/3D vectors
   generated vector catalog covers every committed shared vector scene
   host-side conformance profiles cover all committed shared vector scenes
   host-side conformance matrix covers tier/capability group counts
@@ -1905,9 +1919,9 @@ current correctness baseline:
   diagnostic artifact dumps covered by C/Rust normalized check-all --diag
   diagnostic compare summaries and mismatch diffs covered by a host-tool CTest
   backend-neutral planner/fallback contract covered by C/Rust table tests
-  133 committed golden scenes
-  C 17/17, Rust workspace 255 tests, check-all 133 scenes
-  check-all --diag 133 normalized diagnostic artifacts
+  139 committed golden scenes
+  C 17/17, Rust workspace 261 tests, check-all 139 scenes
+  check-all --diag 139 normalized diagnostic artifacts
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and
@@ -1962,12 +1976,15 @@ Near-term execution order:
    - require check-all artifacts for every correctness-changing stage
 
 6. Conformance profile evolution
-   - v1 complete: host-side profile checks group the existing 133 scenes into
+   - v1 complete: host-side profile checks group the existing 139 scenes into
      2D, 3D, resource/material, and frame-graph feedback coverage tiers
    - matrix v1 complete: capability groups expose current corpus thickness for
      future software-oracle vector planning
    - matrix-guided coverage v1 complete: thin layer/resource/material/feedback
      groups now have six additional shared oracle vectors
+   - matrix-guided coverage v2 complete: follow-up 2D state/resource/layer and
+     3D resource/material/frame-graph feedback groups now have six additional
+     shared oracle vectors
    - keep profile checks outside the runtime ABI until a versioned profile API
      is explicitly planned
    - use derived tiers to guide future vector coverage without touching frozen

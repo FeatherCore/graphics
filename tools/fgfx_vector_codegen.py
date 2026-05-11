@@ -1103,6 +1103,12 @@ def emit_c_multipass_command(lines: list[str], command: dict, idx: str,
         transform = f"state_transform_{idx}"
         lines.append(f"  fgfx_transform2d_t {transform} = {transform_c(command.get('transform'))};")
         lines.append(f"{prefix}fgfx_dl_set_transform(&{list_var}, {transform}){suffix}")
+    elif op == "concat_transform":
+        transform = f"state_transform_{idx}"
+        lines.append(f"  fgfx_transform2d_t {transform} = {transform_c(command.get('transform'))};")
+        lines.append(f"{prefix}fgfx_dl_concat_transform(&{list_var}, {transform}){suffix}")
+    elif op == "reset_transform":
+        lines.append(f"{prefix}fgfx_dl_reset_transform(&{list_var}){suffix}")
     elif op == "set_opacity":
         lines.append(f"{prefix}fgfx_dl_set_opacity(&{list_var}, {int(command['opacity'])}){suffix}")
     elif op == "clear":
@@ -1314,6 +1320,10 @@ def emit_rs_multipass_command(lines: list[str], command: dict, idx: str,
         lines.append(f"    list.clip_rect(Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }});")
     elif op == "set_transform":
         lines.append(f"    list.set_transform({transform_rs(command.get('transform'))});")
+    elif op == "concat_transform":
+        lines.append(f"    list.concat_transform({transform_rs(command.get('transform'))});")
+    elif op == "reset_transform":
+        lines.append("    list.reset_transform();")
     elif op == "set_opacity":
         lines.append(f"    list.set_opacity({int(command['opacity'])});")
     elif op == "clear":
