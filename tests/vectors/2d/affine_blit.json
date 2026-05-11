@@ -1,0 +1,95 @@
+{
+  "name": "2d-affine-blit",
+  "profile": "2d",
+  "target": {
+    "width": 32,
+    "height": 24
+  },
+  "resources": {
+    "quad": {
+      "format": "RGBA8888",
+      "width": 4,
+      "height": 4,
+      "pixels": [
+        [255, 0, 0, 255],
+        [0, 255, 0, 255],
+        [0, 0, 255, 255],
+        [255, 255, 255, 255],
+        [255, 255, 0, 255],
+        [0, 255, 255, 255],
+        [255, 0, 255, 255],
+        [128, 128, 128, 255],
+        [64, 0, 0, 255],
+        [0, 64, 0, 255],
+        [0, 0, 64, 255],
+        [64, 64, 64, 255],
+        [255, 128, 0, 255],
+        [0, 128, 255, 255],
+        [128, 0, 255, 255],
+        [255, 255, 128, 255]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "blit_affine",
+      "src": "quad",
+      "src_rect": [0, 0, 4, 4],
+      "dst_bounds": [2, 2, 4, 4],
+      "dst_to_src": [65536, 0, -131072, 0, 65536, -131072],
+      "filter": "nearest",
+      "blend": "replace",
+      "alpha_mode": "straight"
+    },
+    {
+      "op": "blit_affine",
+      "src": "quad",
+      "src_rect": [0, 0, 4, 4],
+      "dst_bounds": [10, 2, 8, 8],
+      "dst_to_src": [32768, 0, -327680, 0, 32768, -65536],
+      "filter": "bilinear",
+      "blend": "src_over",
+      "alpha_mode": "straight"
+    },
+    {
+      "op": "blit_affine",
+      "src": "quad",
+      "src_rect": [1, 0, 2, 4],
+      "dst_bounds": [0, 14, 4, 4],
+      "dst_to_src": [65536, 0, 0, 0, 65536, -917504],
+      "filter": "nearest",
+      "blend": "replace",
+      "alpha_mode": "straight"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [255, 0, 0, 255]
+    },
+    {
+      "pixel": [5, 2],
+      "rgba": [255, 255, 255, 255]
+    },
+    {
+      "pixel": [3, 3],
+      "rgba": [0, 255, 255, 255]
+    },
+    {
+      "pixel": [0, 14],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "pixel": [1, 14],
+      "rgba": [0, 255, 0, 255]
+    },
+    {
+      "pixel": [3, 14],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

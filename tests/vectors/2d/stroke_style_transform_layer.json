@@ -1,0 +1,78 @@
+{
+  "name": "2d-stroke-style-transform-layer",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [5, 5, 16, 255]
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [4, 4, 24, 24],
+      "opacity": 180,
+      "blend": "src_over"
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "set_transform",
+      "transform": {
+        "m00": 65536,
+        "m01": 0,
+        "m02": 393216,
+        "m10": 0,
+        "m11": 65536,
+        "m12": 327680
+      }
+    },
+    {
+      "op": "stroke_rect_styled",
+      "rect": [3, 3, 14, 10],
+      "stroke_style": {
+        "thickness": 3,
+        "cap": "round",
+        "join": "round",
+        "dash": [5, 2]
+      },
+      "color": [220, 70, 60, 255],
+      "blend": "src_over"
+    },
+    {
+      "op": "stroke_ellipse_styled",
+      "rect": [11, 11, 10, 8],
+      "stroke_style": {
+        "thickness": 2,
+        "cap": "round",
+        "join": "round"
+      },
+      "color": [60, 200, 90, 255],
+      "blend": "add"
+    },
+    {
+      "op": "pop_state"
+    },
+    {
+      "op": "end_layer"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [5, 5, 16, 255]
+    },
+    {
+      "pixel_not": [13, 10],
+      "rgba": [5, 5, 16, 255]
+    },
+    {
+      "pixel_not": [23, 21],
+      "rgba": [5, 5, 16, 255]
+    }
+  ]
+}

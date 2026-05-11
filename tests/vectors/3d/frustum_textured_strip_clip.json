@@ -1,0 +1,54 @@
+{
+  "name": "3d-frustum-textured-strip-clip",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 24,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "green_tex": {
+      "format": "RGBA8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [0, 255, 0, 255],
+        [0, 255, 0, 255],
+        [0, 255, 0, 255],
+        [0, 255, 0, 255]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangle_strip",
+      "vertices": [
+        [-1.6, -0.6, 0.0, 1.0, 0.0, 0.0, [255, 255, 255, 255]],
+        [0.4, -0.6, 0.0, 1.0, 1.0, 0.0, [255, 255, 255, 255]],
+        [-1.6, 0.6, 2.0, 1.0, 0.0, 1.0, [255, 255, 255, 255]],
+        [0.4, 0.6, 0.0, 1.0, 1.0, 1.0, [255, 255, 255, 255]]
+      ],
+      "texture": "green_tex",
+      "texture_filter": "nearest",
+      "wrap_u": "clamp",
+      "wrap_v": "clamp",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [8, 14],
+      "approx": [0, 255, 0, 255],
+      "tolerance": 1
+    }
+  ]
+}

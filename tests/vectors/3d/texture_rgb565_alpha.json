@@ -1,0 +1,54 @@
+{
+  "name": "3d-texture-rgb565-alpha",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 24,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "blue_tex": {
+      "format": "RGB565",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [0, 0, 255, 255],
+        [0, 0, 255, 255],
+        [0, 0, 255, 255],
+        [0, 0, 255, 255]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [255, 0, 0, 255]
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-0.8, -0.8, 0.2, 1.0, 0.0, 0.0, [255, 255, 255, 128]],
+        [0.8, -0.8, 0.2, 1.0, 1.0, 0.0, [255, 255, 255, 128]],
+        [0.0, 0.8, 0.2, 1.0, 0.5, 1.0, [255, 255, 255, 128]]
+      ],
+      "texture": "blue_tex",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "src_over"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [12, 12],
+      "approx": [127, 0, 128, 255],
+      "tolerance": 1
+    },
+    {
+      "pixel": [1, 1],
+      "rgba": [255, 0, 0, 255]
+    }
+  ]
+}

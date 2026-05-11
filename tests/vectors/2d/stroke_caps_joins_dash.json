@@ -1,0 +1,67 @@
+{
+  "name": "2d-stroke-caps-joins-dash",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [6, 8, 10, 255]
+    },
+    {
+      "op": "line_styled",
+      "from": [4, 6],
+      "to": [27, 6],
+      "stroke_style": {
+        "thickness": 4,
+        "cap": "butt",
+        "join": "miter"
+      },
+      "color": [230, 40, 40, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "line_styled",
+      "from": [5, 14],
+      "to": [25, 14],
+      "stroke_style": {
+        "thickness": 4,
+        "cap": "square",
+        "join": "miter"
+      },
+      "color": [40, 220, 70, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "stroke_path_styled",
+      "points": [[7, 24], [16, 17], [25, 24]],
+      "closed": true,
+      "stroke_style": {
+        "thickness": 3,
+        "cap": "round",
+        "join": "round",
+        "dash": [5, 3],
+        "dash_phase": 1
+      },
+      "color": [60, 90, 240, 255],
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [12, 6],
+      "rgba": [230, 40, 40, 255]
+    },
+    {
+      "pixel": [3, 14],
+      "rgba": [40, 220, 70, 255]
+    },
+    {
+      "pixel_not": [16, 17],
+      "rgba": [6, 8, 10, 255]
+    }
+  ]
+}

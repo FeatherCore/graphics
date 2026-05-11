@@ -1,0 +1,35 @@
+{
+  "name": "3d-depth-clip-mode-clamp",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 16,
+    "height": 16,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "points",
+      "vertices": [
+        [0.0, 0.0, 2.0, 1.0, 0.0, 0.0, [255, 0, 0, 255]]
+      ],
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "always",
+      "depth_write": false,
+      "depth_clip": true,
+      "depth_clip_mode": "clamp",
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [8, 8],
+      "rgba": [255, 0, 0, 255]
+    }
+  ]
+}

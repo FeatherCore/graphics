@@ -1,0 +1,60 @@
+{
+  "name": "2d-path-edges",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "fill_path",
+      "points": [[4, 4], [14, 4], [9, 14]],
+      "color": [255, 0, 0, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "fill_path",
+      "points": [[18, 4], [28, 4], [23, 14]],
+      "color": [0, 255, 0, 128],
+      "blend": "src_over"
+    },
+    {
+      "op": "stroke_path",
+      "points": [[4, 20], [14, 20], [14, 28], [4, 28]],
+      "closed": false,
+      "color": [0, 0, 255, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "stroke_path",
+      "points": [[20, 20], [28, 20], [28, 28], [20, 28]],
+      "closed": true,
+      "color": [32, 64, 128, 255],
+      "blend": "add"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [9, 6],
+      "rgba": [255, 0, 0, 255]
+    },
+    {
+      "pixel": [23, 6],
+      "approx": [0, 128, 0, 255],
+      "tolerance": 1
+    },
+    {
+      "pixel": [8, 20],
+      "rgba": [0, 0, 255, 255]
+    },
+    {
+      "pixel": [20, 24],
+      "rgba": [32, 64, 128, 255]
+    }
+  ]
+}

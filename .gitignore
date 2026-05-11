@@ -3,6 +3,9 @@ build/
 out/
 dist/
 target/
+rust/Cargo.lock
+rust/tools/fgfx-sdl-viewer/Cargo.lock
+rust/tools/fgfx-vector-dump/Cargo.lock
 
 # Editor and OS noise
 .DS_Store
@@ -10,9 +13,12 @@ Thumbs.db
 *.swp
 *.swo
 *~
+__pycache__/
+*.pyc
 
 # Logs and temporary files
 *.log
 *.tmp
 *.bak
-
+*.ppm
+!tests/golden/*.ppm

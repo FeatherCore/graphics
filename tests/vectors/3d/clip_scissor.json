@@ -1,0 +1,50 @@
+{
+  "name": "3d-clip-scissor",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [8, 8, 16, 16]
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-0.8, -0.8, 0.2, 1.0, 0.0, 0.0, [255, 0, 0, 255]],
+        [0.8, -0.8, 0.2, 1.0, 1.0, 0.0, [0, 255, 0, 255]],
+        [0.0, 0.8, 0.2, 1.0, 0.5, 1.0, [0, 0, 255, 255]]
+      ],
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace"
+    },
+    {
+      "op": "pop_state"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [4, 16],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "pixel_not": [16, 16],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

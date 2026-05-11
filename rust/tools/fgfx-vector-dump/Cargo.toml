@@ -1,0 +1,16 @@
+[package]
+name = "fgfx-vector-dump"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+repository = "https://github.com/FeatherCore/graphics"
+
+[dependencies]
+fgfx-core = { path = "../../crates/fgfx-core" }
+fgfx-backends = { path = "../../crates/fgfx-backends" }
+
+[[bin]]
+name = "fgfx-vector-dump"
+path = "src/main.rs"
+
+[workspace]

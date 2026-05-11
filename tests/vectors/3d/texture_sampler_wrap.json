@@ -1,0 +1,74 @@
+{
+  "name": "3d-texture-sampler-wrap",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 16,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "quad_tex": {
+      "format": "RGBA8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [255, 0, 0, 255],
+        [0, 255, 0, 255],
+        [0, 0, 255, 255],
+        [255, 255, 255, 255]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-0.95, -0.8, 0.0, 1.0, 2.2, 0.0, [255, 255, 255, 255]],
+        [-0.05, -0.8, 0.0, 1.0, 2.2, 0.0, [255, 255, 255, 255]],
+        [-0.5, 0.8, 0.0, 1.0, 2.2, 0.0, [255, 255, 255, 255]]
+      ],
+      "texture": "quad_tex",
+      "texture_filter": "nearest",
+      "wrap_u": "repeat",
+      "wrap_v": "clamp",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "replace"
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [0.05, -0.8, 0.0, 1.0, 2.2, 0.0, [255, 255, 255, 255]],
+        [0.95, -0.8, 0.0, 1.0, 2.2, 0.0, [255, 255, 255, 255]],
+        [0.5, 0.8, 0.0, 1.0, 2.2, 0.0, [255, 255, 255, 255]]
+      ],
+      "texture": "quad_tex",
+      "texture_filter": "nearest",
+      "wrap_u": "clamp",
+      "wrap_v": "clamp",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [8, 8],
+      "rgba": [255, 0, 0, 255]
+    },
+    {
+      "pixel": [24, 8],
+      "rgba": [0, 255, 0, 255]
+    }
+  ]
+}

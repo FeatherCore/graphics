@@ -1,0 +1,52 @@
+{
+  "name": "2d-styled-ellipse-dash",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [10, 9, 8, 255]
+    },
+    {
+      "op": "stroke_ellipse_styled",
+      "rect": [4, 4, 24, 14],
+      "stroke_style": {
+        "thickness": 4,
+        "cap": "round",
+        "join": "round",
+        "dash": [7, 4]
+      },
+      "color": [80, 220, 220, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "stroke_ellipse_styled",
+      "rect": [9, 18, 14, 10],
+      "stroke_style": {
+        "thickness": 2,
+        "cap": "butt",
+        "join": "miter"
+      },
+      "color": [240, 120, 40, 255],
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel_not": [28, 11],
+      "rgba": [10, 9, 8, 255]
+    },
+    {
+      "pixel": [16, 11],
+      "rgba": [10, 9, 8, 255]
+    },
+    {
+      "pixel_not": [23, 23],
+      "rgba": [10, 9, 8, 255]
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "name": "3d-viewport-clip-intersection",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [12, 4, 10, 20]
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-0.95, -0.95, 0.0, 1.0, 0.0, 0.0, [255, 255, 0, 255]],
+        [0.95, -0.95, 0.0, 1.0, 1.0, 0.0, [255, 255, 0, 255]],
+        [0.0, 0.95, 0.0, 1.0, 0.5, 1.0, [255, 255, 0, 255]]
+      ],
+      "viewport": [8, 8, 16, 16],
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "replace"
+    },
+    {
+      "op": "pop_state"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [14, 16],
+      "rgba": [255, 255, 0, 255]
+    },
+    {
+      "pixel": [10, 16],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "pixel": [24, 16],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

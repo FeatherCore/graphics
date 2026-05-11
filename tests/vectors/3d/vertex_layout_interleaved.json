@@ -1,0 +1,57 @@
+{
+  "name": "3d-vertex-layout-interleaved",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "vertex_arrays": {
+    "triangle": {
+      "primitive": "triangles",
+      "vertex_count": 3,
+      "streams": [
+        {
+          "stride": 48,
+          "f32": [
+            -0.75, -0.75, 0.25, 0.0, 0.0, 1.0, 0.4, 0.2, 1.0, 0.0, 0.0, 1.0,
+             0.75, -0.75, 0.25, 1.0, 0.0, 1.0, 0.4, 0.2, 1.0, 0.0, 0.0, 1.0,
+             0.0,   0.75, 0.25, 0.5, 1.0, 1.0, 0.4, 0.2, 1.0, 0.0, 0.0, 1.0
+          ]
+        }
+      ],
+      "attributes": [
+        {"attribute": "position", "format": "float3", "stream": 0, "offset": 0},
+        {"attribute": "texcoord0", "format": "float2", "stream": 0, "offset": 12},
+        {"attribute": "color0", "format": "float4", "stream": 0, "offset": 20},
+        {"attribute": "normal", "format": "float3", "stream": 0, "offset": 36}
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_vertex_array",
+      "vertex_array": "triangle",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [16, 16],
+      "rgba": [255, 102, 51, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 1.0]
+    }
+  ]
+}

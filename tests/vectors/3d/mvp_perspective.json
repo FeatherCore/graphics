@@ -1,0 +1,45 @@
+{
+  "name": "3d-mvp-perspective",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-1.0, -1.0, 0.6, 1.0, 0.0, 0.0, [0, 128, 255, 255]],
+        [1.0, -1.0, 0.6, 1.0, 1.0, 0.0, [0, 128, 255, 255]],
+        [0.0, 1.0, 0.6, 1.0, 0.5, 1.0, [0, 128, 255, 255]]
+      ],
+      "mvp": [
+        1.0, 0.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.75,
+        0.0, 0.0, 0.0, 1.0
+      ],
+      "cull": "none",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [16, 16],
+      "approx": [0, 128, 255, 255],
+      "tolerance": 1
+    },
+    {
+      "pixel": [3, 3],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

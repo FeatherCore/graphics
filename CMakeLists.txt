@@ -1,0 +1,165 @@
+cmake_minimum_required(VERSION 3.16)
+
+project(fgfx LANGUAGES C)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+option(FGFX_WITH_SDL_VIEWER "Build optional SDL host vector viewer" OFF)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+add_library(fgfx STATIC
+  clang/src/core/fgfx_display_list.c
+  clang/src/core/fgfx_context.c
+  clang/src/core/fgfx_encoder.c
+  clang/src/core/fgfx_planner.c
+  clang/src/core/fgfx_resource.c
+  clang/src/backends/soft/fgfx_soft.c
+  clang/src/backends/blitter2d/fgfx_blitter2d.c
+  clang/src/backends/nema/fgfx_nema.c
+  clang/src/diagnostics/trace/fgfx_trace.c
+)
+
+target_include_directories(fgfx PUBLIC clang/include)
+
+if(NOT MSVC)
+  target_compile_options(fgfx PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+target_link_libraries(fgfx PUBLIC m)
+
+enable_testing()
+
+file(GLOB_RECURSE FGFX_VECTOR_FILES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/vectors/*.json"
+)
+
+set(FGFX_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated")
+set(FGFX_VECTOR_TEST_INC "${FGFX_GENERATED_DIR}/fgfx_vector_tests.inc")
+set(FGFX_VECTOR_SCENE_INC "${FGFX_GENERATED_DIR}/fgfx_vector_scenes.inc")
+
+add_custom_command(
+  OUTPUT "${FGFX_VECTOR_TEST_INC}"
+  COMMAND "${CMAKE_COMMAND}" -E make_directory "${FGFX_GENERATED_DIR}"
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/fgfx_vector_codegen.py"
+          --lang clang
+          --input "${CMAKE_CURRENT_SOURCE_DIR}/tests/vectors"
+          --output "${FGFX_VECTOR_TEST_INC}"
+  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tools/fgfx_vector_codegen.py"
+          ${FGFX_VECTOR_FILES}
+  VERBATIM
+)
+
+add_custom_target(fgfx_vector_codegen DEPENDS "${FGFX_VECTOR_TEST_INC}")
+
+add_custom_command(
+  OUTPUT "${FGFX_VECTOR_SCENE_INC}"
+  COMMAND "${CMAKE_COMMAND}" -E make_directory "${FGFX_GENERATED_DIR}"
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/fgfx_vector_codegen.py"
+          --lang clang-scenes
+          --input "${CMAKE_CURRENT_SOURCE_DIR}/tests/vectors"
+          --output "${FGFX_VECTOR_SCENE_INC}"
+  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tools/fgfx_vector_codegen.py"
+          ${FGFX_VECTOR_FILES}
+  VERBATIM
+)
+
+add_custom_target(fgfx_vector_scene_codegen DEPENDS "${FGFX_VECTOR_SCENE_INC}")
+
+add_executable(fgfx_clang_smoke clang/tests/test_soft.c)
+target_link_libraries(fgfx_clang_smoke PRIVATE fgfx)
+target_include_directories(fgfx_clang_smoke PRIVATE "${FGFX_GENERATED_DIR}")
+add_dependencies(fgfx_clang_smoke fgfx_vector_codegen)
+
+add_test(NAME fgfx_clang_smoke COMMAND fgfx_clang_smoke)
+
+add_executable(fgfx_clang_planner clang/tests/test_planner.c)
+target_link_libraries(fgfx_clang_planner PRIVATE fgfx)
+add_test(NAME fgfx_clang_planner COMMAND fgfx_clang_planner)
+
+add_executable(fgfx_clang_resource clang/tests/test_resource.c)
+target_link_libraries(fgfx_clang_resource PRIVATE fgfx)
+add_test(NAME fgfx_clang_resource COMMAND fgfx_clang_resource)
+
+add_executable(fgfx_clang_frame_plan clang/tests/test_frame_plan.c)
+target_link_libraries(fgfx_clang_frame_plan PRIVATE fgfx)
+add_test(NAME fgfx_clang_frame_plan COMMAND fgfx_clang_frame_plan)
+
+add_executable(fgfx_clang_frame_graph clang/tests/test_frame_graph.c)
+target_link_libraries(fgfx_clang_frame_graph PRIVATE fgfx)
+add_test(NAME fgfx_clang_frame_graph COMMAND fgfx_clang_frame_graph)
+
+add_executable(fgfx_clang_planned_executor clang/tests/test_planned_executor.c)
+target_link_libraries(fgfx_clang_planned_executor PRIVATE fgfx)
+add_test(NAME fgfx_clang_planned_executor COMMAND fgfx_clang_planned_executor)
+
+add_executable(fgfx_clang_trace_backend clang/tests/test_trace_backend.c)
+target_link_libraries(fgfx_clang_trace_backend PRIVATE fgfx)
+add_test(NAME fgfx_clang_trace_backend COMMAND fgfx_clang_trace_backend)
+
+add_executable(fgfx_clang_blitter2d_backend clang/tests/test_blitter2d_backend.c)
+target_link_libraries(fgfx_clang_blitter2d_backend PRIVATE fgfx)
+add_test(NAME fgfx_clang_blitter2d_backend COMMAND fgfx_clang_blitter2d_backend)
+
+add_executable(fgfx_clang_encoder_contract clang/tests/test_encoder_contract.c)
+target_link_libraries(fgfx_clang_encoder_contract PRIVATE fgfx)
+add_test(NAME fgfx_clang_encoder_contract COMMAND fgfx_clang_encoder_contract)
+
+add_executable(fgfx_clang_nema_backend clang/tests/test_nema_backend.c)
+target_link_libraries(fgfx_clang_nema_backend PRIVATE fgfx)
+add_test(NAME fgfx_clang_nema_backend COMMAND fgfx_clang_nema_backend)
+
+add_executable(fgfx_vector_dump clang/tools/vector_dump.c)
+target_link_libraries(fgfx_vector_dump PRIVATE fgfx)
+target_include_directories(fgfx_vector_dump PRIVATE "${FGFX_GENERATED_DIR}")
+add_dependencies(fgfx_vector_dump fgfx_vector_scene_codegen)
+
+add_test(NAME fgfx_golden_check_c
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/fgfx_golden.py"
+          check-c
+          --dump "$<TARGET_FILE:fgfx_vector_dump>"
+)
+
+if(FGFX_WITH_SDL_VIEWER)
+  find_package(PkgConfig QUIET)
+  if(PkgConfig_FOUND)
+    pkg_check_modules(SDL2 QUIET IMPORTED_TARGET sdl2)
+  endif()
+
+  add_executable(fgfx_sdl_viewer clang/tools/sdl_viewer.c)
+  target_link_libraries(fgfx_sdl_viewer PRIVATE fgfx)
+  target_include_directories(fgfx_sdl_viewer PRIVATE "${FGFX_GENERATED_DIR}")
+  add_dependencies(fgfx_sdl_viewer fgfx_vector_scene_codegen)
+
+  if(SDL2_FOUND)
+    target_link_libraries(fgfx_sdl_viewer PRIVATE PkgConfig::SDL2)
+  else()
+    execute_process(
+      COMMAND sdl2-config --cflags
+      OUTPUT_VARIABLE SDL2_CONFIG_CFLAGS
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      RESULT_VARIABLE SDL2_CONFIG_CFLAGS_RESULT
+    )
+    execute_process(
+      COMMAND sdl2-config --libs
+      OUTPUT_VARIABLE SDL2_CONFIG_LIBS
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      RESULT_VARIABLE SDL2_CONFIG_LIBS_RESULT
+    )
+
+    if(NOT SDL2_CONFIG_CFLAGS_RESULT EQUAL 0 OR
+       NOT SDL2_CONFIG_LIBS_RESULT EQUAL 0)
+      message(FATAL_ERROR "SDL2 not found. Install SDL2 or disable FGFX_WITH_SDL_VIEWER.")
+    endif()
+
+    separate_arguments(SDL2_CONFIG_CFLAGS)
+    separate_arguments(SDL2_CONFIG_LIBS)
+    target_compile_options(fgfx_sdl_viewer PRIVATE ${SDL2_CONFIG_CFLAGS})
+    target_link_libraries(fgfx_sdl_viewer PRIVATE ${SDL2_CONFIG_LIBS})
+  endif()
+endif()

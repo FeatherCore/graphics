@@ -1,0 +1,61 @@
+{
+  "name": "3d-material-directional-light",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "materials": {
+    "lit_solid": {
+      "mode": "solid_color",
+      "base_color": [200, 120, 40, 255],
+      "shading": "lambert"
+    }
+  },
+  "meshes": {
+    "triangle": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.8, -0.8, 0.2, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.8, -0.8, 0.2, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.0, 0.8, 0.2, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "triangle",
+      "material": "lit_solid",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace",
+      "ambient_light": [0, 0, 0, 255],
+      "lights": [
+        {
+          "type": "directional",
+          "direction": [0.0, 0.0, 1.0],
+          "color": [255, 255, 255, 255]
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [16, 16],
+      "rgba": [200, 120, 40, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 1.0]
+    }
+  ]
+}

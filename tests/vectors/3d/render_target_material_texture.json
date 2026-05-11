@@ -1,0 +1,82 @@
+{
+  "name": "3d-render-target-material-texture",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "render_targets": {
+    "tex_rt": {
+      "width": 2,
+      "height": 2,
+      "format": "RGBA8888"
+    }
+  },
+  "meshes": {
+    "indexed": {
+      "primitive": "triangles",
+      "index_type": "u16",
+      "indices": [0, 1, 2],
+      "vertices": [
+        [-0.8, -0.8, 0.25, 1.0, 0.0, 0.0, [255, 0, 0, 255]],
+        [0.8, -0.8, 0.25, 1.0, 1.0, 0.0, [0, 255, 0, 255]],
+        [0.0, 0.8, 0.25, 1.0, 0.5, 1.0, [0, 0, 255, 255]]
+      ]
+    }
+  },
+  "passes": [
+    {
+      "target": "tex_rt",
+      "commands": [
+        {
+          "op": "clear",
+          "color": [24, 192, 64, 255]
+        }
+      ]
+    },
+    {
+      "target": "final",
+      "textures": {
+        "feedback_tex": {
+          "render_target": "tex_rt"
+        }
+      },
+      "materials": {
+        "feedback_material": {
+          "mode": "textured",
+          "base_color": [128, 255, 128, 255],
+          "texture": "feedback_tex",
+          "texture_filter": "nearest"
+        }
+      },
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 255],
+          "depth": 1.0
+        },
+        {
+          "op": "draw_mesh_material",
+          "mesh": "indexed",
+          "material": "feedback_material",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "replace"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [16, 16],
+      "rgba": [12, 192, 32, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 1.0]
+    }
+  ]
+}

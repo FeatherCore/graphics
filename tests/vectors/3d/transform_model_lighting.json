@@ -1,0 +1,64 @@
+{
+  "name": "3d-transform-model-lighting",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "materials": {
+    "lit": {
+      "mode": "solid_color",
+      "base_color": [180, 120, 60, 255],
+      "shading": "lambert"
+    }
+  },
+  "meshes": {
+    "triangle": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.4, -0.6, 0.2, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.7, -0.5, 0.2, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.0, 0.7, 0.2, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "triangle",
+      "material": "lit",
+      "model": [
+        1.0, 0.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0,
+        0.15, 0.0, 0.0, 1.0
+      ],
+      "view": "identity",
+      "projection": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace",
+      "ambient_light": [0, 0, 0, 255],
+      "lights": [
+        {
+          "type": "directional",
+          "direction": [0.0, 0.0, 1.0],
+          "color": [255, 255, 255, 255]
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "depth_less_than": [18, 16, 1.0]
+    }
+  ]
+}

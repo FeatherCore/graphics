@@ -1,0 +1,75 @@
+{
+  "name": "3d-transform-textured-mesh",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "resources": {
+    "checker": {
+      "format": "RGBA8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [255, 64, 64, 255],
+        [64, 255, 64, 255],
+        [64, 64, 255, 255],
+        [255, 255, 64, 255]
+      ]
+    }
+  },
+  "textures": {
+    "tex": {
+      "surface": "checker"
+    }
+  },
+  "materials": {
+    "textured": {
+      "mode": "textured_vertex_color",
+      "base_color": [255, 255, 255, 255],
+      "texture": "tex",
+      "texture_filter": "nearest"
+    }
+  },
+  "meshes": {
+    "triangle": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.55, -0.55, 0.25, 1.0, 0.0, 0.0, [255, 255, 255, 255]],
+        [0.55, -0.55, 0.25, 1.0, 1.0, 0.0, [255, 255, 255, 255]],
+        [0.0, 0.65, 0.25, 1.0, 0.5, 1.0, [255, 255, 255, 255]]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "triangle",
+      "material": "textured",
+      "model": [
+        1.0, 0.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0,
+        0.0, -0.15, 0.0, 1.0
+      ],
+      "view": "identity",
+      "projection": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "depth_less_than": [16, 18, 1.0]
+    }
+  ]
+}

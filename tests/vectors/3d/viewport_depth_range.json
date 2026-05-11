@@ -1,0 +1,46 @@
+{
+  "name": "3d-viewport-depth-range",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-0.9, -0.9, 0.0, 1.0, 0.0, 0.0, [255, 0, 0, 255]],
+        [0.9, -0.9, 0.0, 1.0, 1.0, 0.0, [255, 0, 0, 255]],
+        [0.0, 0.9, 0.0, 1.0, 0.5, 1.0, [255, 0, 0, 255]]
+      ],
+      "viewport": [8, 8, 16, 16],
+      "depth_range": [0.2, 0.4],
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [16, 16],
+      "rgba": [255, 0, 0, 255]
+    },
+    {
+      "pixel": [4, 4],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 0.5]
+    }
+  ]
+}

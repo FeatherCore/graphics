@@ -1,0 +1,47 @@
+{
+  "name": "2d-layer-basic-opacity",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "fill_rect",
+      "rect": [0, 0, 32, 32],
+      "color": [255, 0, 0, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [8, 8, 16, 16],
+      "opacity": 128,
+      "blend": "src_over"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [8, 8, 16, 16],
+      "color": [0, 255, 0, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "end_layer"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [16, 16],
+      "approx": [127, 128, 0, 255],
+      "tolerance": 1
+    },
+    {
+      "pixel": [4, 4],
+      "rgba": [255, 0, 0, 255]
+    }
+  ]
+}

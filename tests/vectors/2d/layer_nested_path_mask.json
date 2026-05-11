@@ -1,0 +1,74 @@
+{
+  "name": "2d-layer-nested-path-mask",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "mask_a8": {
+      "format": "A8",
+      "width": 4,
+      "height": 4,
+      "values": [
+        0, 128, 128, 0,
+        128, 255, 255, 128,
+        128, 255, 255, 128,
+        0, 128, 128, 0
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [6, 6, 20, 20],
+      "opacity": 192,
+      "blend": "src_over"
+    },
+    {
+      "op": "fill_path",
+      "points": [[8, 8], [24, 8], [16, 24]],
+      "color": [30, 80, 220, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [12, 12, 8, 8],
+      "opacity": 128,
+      "blend": "src_over"
+    },
+    {
+      "op": "mask_blend",
+      "mask": "mask_a8",
+      "mask_rect": [0, 0, 4, 4],
+      "dst_rect": [12, 12, 8, 8],
+      "color": [255, 32, 32, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "end_layer"
+    },
+    {
+      "op": "end_layer"
+    }
+  ],
+  "checks": [
+    {
+      "pixel_not": [16, 14],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "pixel_not": [15, 15],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "pixel": [2, 2],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

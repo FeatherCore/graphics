@@ -1,0 +1,77 @@
+{
+  "name": "2d-shape-transform-layer",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "fill_rect",
+      "rect": [0, 0, 32, 32],
+      "color": [20, 20, 40, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "set_transform",
+      "transform": [65536, 0, 262144, 0, 65536, 196608]
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [2, 2, 20, 16],
+      "opacity": 192,
+      "blend": "src_over"
+    },
+    {
+      "op": "fill_rounded_rect",
+      "rect": [3, 3, 12, 8],
+      "radius": 3,
+      "color": [220, 80, 30, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "fill_ellipse",
+      "rect": [12, 7, 8, 8],
+      "color": [40, 180, 240, 255],
+      "blend": "src_over"
+    },
+    {
+      "op": "end_layer"
+    },
+    {
+      "op": "reset_transform"
+    },
+    {
+      "op": "stroke_ellipse",
+      "rect": [5, 22, 14, 7],
+      "thickness": 1,
+      "color": [230, 230, 40, 255],
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [11, 10],
+      "approx": [171, 65, 32, 255],
+      "tolerance": 1
+    },
+    {
+      "pixel": [22, 15],
+      "approx": [35, 140, 190, 255],
+      "tolerance": 1
+    },
+    {
+      "pixel": [3, 3],
+      "rgba": [20, 20, 40, 255]
+    },
+    {
+      "pixel": [12, 22],
+      "rgba": [230, 230, 40, 255]
+    }
+  ]
+}

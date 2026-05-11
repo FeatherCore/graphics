@@ -1,0 +1,90 @@
+{
+  "name": "2d-format-alpha-edges",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "argb_src": {
+      "format": "ARGB8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [255, 0, 0, 128],
+        [0, 255, 0, 255],
+        [0, 0, 255, 128],
+        [255, 255, 255, 64]
+      ]
+    },
+    "premul_src": {
+      "format": "RGBA8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [64, 0, 0, 128],
+        [0, 64, 0, 128],
+        [0, 0, 64, 128],
+        [64, 64, 64, 128]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [20, 20, 20, 255]
+    },
+    {
+      "op": "blit",
+      "src": "argb_src",
+      "src_rect": [0, 0, 2, 2],
+      "dst_rect": [2, 2, 2, 2],
+      "filter": "nearest",
+      "blend": "src_over",
+      "alpha_mode": "straight"
+    },
+    {
+      "op": "blit",
+      "src": "premul_src",
+      "src_rect": [0, 0, 2, 2],
+      "dst_rect": [8, 2, 2, 2],
+      "filter": "nearest",
+      "blend": "src_over",
+      "alpha_mode": "premultiplied"
+    },
+    {
+      "op": "blit",
+      "src": "argb_src",
+      "src_rect": [1, 0, 1, 2],
+      "dst_rect": [14, 2, 2, 4],
+      "filter": "nearest",
+      "blend": "add",
+      "alpha_mode": "straight"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "approx": [138, 10, 10, 255],
+      "tolerance": 1
+    },
+    {
+      "pixel": [8, 2],
+      "approx": [74, 10, 10, 255],
+      "tolerance": 1
+    },
+    {
+      "pixel": [14, 2],
+      "rgba": [20, 255, 20, 255]
+    },
+    {
+      "pixel": [15, 5],
+      "rgba": [255, 255, 255, 255]
+    },
+    {
+      "pixel": [13, 2],
+      "rgba": [20, 20, 20, 255]
+    }
+  ]
+}

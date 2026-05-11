@@ -1,0 +1,46 @@
+{
+  "name": "2d-layer-empty-noop",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "fill_rect",
+      "rect": [0, 0, 32, 32],
+      "color": [40, 50, 60, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [40, 40, 4, 4],
+      "opacity": 255,
+      "blend": "replace"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [0, 0, 32, 32],
+      "color": [255, 0, 0, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "end_layer"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [16, 16],
+      "rgba": [40, 50, 60, 255]
+    },
+    {
+      "pixel": [31, 31],
+      "rgba": [40, 50, 60, 255]
+    }
+  ]
+}

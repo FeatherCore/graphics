@@ -1,0 +1,59 @@
+{
+  "name": "2d-basic-fill-gradient-mask",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "fill_rect",
+      "rect": [4, 5, 10, 8],
+      "color": [255, 0, 0, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "gradient_rect",
+      "rect": [16, 4, 8, 8],
+      "from": [0, 0, 0, 255],
+      "to": [0, 255, 0, 255],
+      "axis": "vertical",
+      "blend": "replace"
+    },
+    {
+      "op": "mask_blend",
+      "mask": "solid-a8-8x8",
+      "mask_rect": [0, 0, 8, 8],
+      "dst_rect": [2, 20, 8, 8],
+      "color": [0, 0, 255, 128],
+      "blend": "src_over"
+    },
+    {
+      "op": "fill_path",
+      "points": [[20, 20], [28, 20], [24, 28]],
+      "color": [255, 255, 0, 255],
+      "blend": "replace",
+      "fill_rule": "even_odd"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [6, 6],
+      "rgba": [255, 0, 0, 255]
+    },
+    {
+      "pixel": [3, 22],
+      "approx": [0, 0, 128, 255],
+      "tolerance": 1
+    },
+    {
+      "pixel": [24, 22],
+      "rgba": [255, 255, 0, 255]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "name": "3d-mesh-strip-depth-clip-policy",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "meshes": {
+    "strip": {
+      "primitive": "triangle_strip",
+      "index_type": "u32",
+      "indices": [0, 1, 2, 3],
+      "vertices": [
+        [-0.6, -0.6, 1.4, 1.0, 0.0, 0.0, [64, 128, 255, 255]],
+        [-0.6, 0.6, 1.4, 1.0, 0.0, 0.0, [64, 128, 255, 255]],
+        [0.6, -0.6, 1.4, 1.0, 0.0, 0.0, [64, 128, 255, 255]],
+        [0.6, 0.6, 1.4, 1.0, 0.0, 0.0, [64, 128, 255, 255]]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "draw_mesh",
+      "mesh": "strip",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "always",
+      "depth_write": false,
+      "depth_clip": false,
+      "depth_clip_mode": "disabled",
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [16, 16],
+      "rgba": [64, 128, 255, 255]
+    }
+  ]
+}

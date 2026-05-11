@@ -1,0 +1,74 @@
+{
+  "name": "3d-material-textured-mesh",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "resources": {
+    "solid_tex": {
+      "format": "RGBA8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [24, 192, 64, 255],
+        [24, 192, 64, 255],
+        [24, 192, 64, 255],
+        [24, 192, 64, 255]
+      ]
+    }
+  },
+  "textures": {
+    "tex": {
+      "surface": "solid_tex"
+    }
+  },
+  "materials": {
+    "textured": {
+      "mode": "textured",
+      "base_color": [128, 255, 128, 255],
+      "texture": "tex",
+      "texture_filter": "nearest"
+    }
+  },
+  "meshes": {
+    "indexed": {
+      "primitive": "triangles",
+      "index_type": "u16",
+      "indices": [0, 1, 2],
+      "vertices": [
+        [-0.8, -0.8, 0.25, 1.0, 0.0, 0.0, [255, 0, 0, 255]],
+        [0.8, -0.8, 0.25, 1.0, 1.0, 0.0, [0, 255, 0, 255]],
+        [0.0, 0.8, 0.25, 1.0, 0.5, 1.0, [0, 0, 255, 255]]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "indexed",
+      "material": "textured",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [16, 16],
+      "rgba": [12, 192, 32, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 1.0]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+[package]
+name = "fgfx-sdl-viewer"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+repository = "https://github.com/FeatherCore/graphics"
+
+[dependencies]
+fgfx-core = { path = "../../crates/fgfx-core" }
+fgfx-backends = { path = "../../crates/fgfx-backends" }
+sdl2 = "0.37"
+
+[[bin]]
+name = "fgfx-sdl-viewer"
+path = "src/main.rs"
+
+[workspace]

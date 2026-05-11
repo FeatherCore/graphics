@@ -1,0 +1,52 @@
+{
+  "name": "3d-material-solid-mesh",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "meshes": {
+    "triangle": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.8, -0.8, 0.2, 1.0, 0.0, 0.0, [255, 0, 0, 255]],
+        [0.8, -0.8, 0.2, 1.0, 0.0, 0.0, [0, 255, 0, 255]],
+        [0.0, 0.8, 0.2, 1.0, 0.0, 0.0, [0, 0, 255, 255]]
+      ]
+    }
+  },
+  "materials": {
+    "solid": {
+      "mode": "solid_color",
+      "base_color": [180, 48, 220, 255]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "triangle",
+      "material": "solid",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [16, 16],
+      "rgba": [180, 48, 220, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 1.0]
+    }
+  ]
+}

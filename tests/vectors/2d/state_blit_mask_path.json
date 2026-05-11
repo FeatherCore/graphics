@@ -1,0 +1,89 @@
+{
+  "name": "2d-state-blit-mask-path",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "src_rgba": {
+      "format": "RGBA8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [255, 0, 0, 255],
+        [0, 255, 0, 255],
+        [0, 0, 255, 255],
+        [255, 255, 0, 255]
+      ]
+    },
+    "mask_a8": {
+      "format": "A8",
+      "width": 2,
+      "height": 2,
+      "values": [255, 128, 128, 255]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [6, 4, 16, 16]
+    },
+    {
+      "op": "set_transform",
+      "transform": [65536, 0, 262144, 0, 65536, 0]
+    },
+    {
+      "op": "blit",
+      "src": "src_rgba",
+      "src_rect": [0, 0, 2, 2],
+      "dst_rect": [2, 2, 4, 4],
+      "filter": "nearest",
+      "blend": "replace"
+    },
+    {
+      "op": "mask_blend",
+      "mask": "mask_a8",
+      "mask_rect": [0, 0, 2, 2],
+      "dst_rect": [2, 8, 4, 4],
+      "color": [255, 255, 255, 255],
+      "blend": "src_over"
+    },
+    {
+      "op": "stroke_path",
+      "points": [[2, 14], [8, 14], [8, 18]],
+      "closed": false,
+      "color": [0, 255, 255, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "pop_state"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [6, 4],
+      "rgba": [0, 0, 255, 255]
+    },
+    {
+      "pixel_not": [5, 4],
+      "rgba": [255, 0, 0, 255]
+    },
+    {
+      "pixel_not": [6, 10],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "pixel": [12, 18],
+      "rgba": [0, 255, 255, 255]
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "name": "3d-near-plane-textured-clip",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 24,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "solid_tex": {
+      "format": "RGBA8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [0, 255, 0, 255],
+        [0, 255, 0, 255],
+        [0, 255, 0, 255],
+        [0, 255, 0, 255]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangle_strip",
+      "vertices": [
+        [0.0, 0.0, 0.0, -0.000001, 0.5, 0.0, [255, 255, 255, 255]],
+        [-0.4, -0.4, 0.0, 1.0, 0.0, 0.0, [255, 255, 255, 255]],
+        [0.4, -0.4, 0.0, 1.0, 1.0, 0.0, [255, 255, 255, 255]],
+        [0.0, 0.4, 0.0, 1.0, 0.5, 1.0, [255, 255, 255, 255]]
+      ],
+      "texture": "solid_tex",
+      "texture_filter": "nearest",
+      "wrap_u": "clamp",
+      "wrap_v": "clamp",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [12, 18],
+      "approx": [0, 255, 0, 255],
+      "tolerance": 1
+    }
+  ]
+}

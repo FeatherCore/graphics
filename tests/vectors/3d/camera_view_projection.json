@@ -1,0 +1,52 @@
+{
+  "name": "3d-camera-view-projection",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "meshes": {
+    "triangle": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.55, -0.55, 0.2, 1.0, 0.0, 0.0, [255, 80, 40, 255]],
+        [0.55, -0.55, 0.2, 1.0, 0.0, 0.0, [40, 255, 80, 255]],
+        [0.0, 0.6, 0.2, 1.0, 0.0, 0.0, [80, 40, 255, 255]]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_mesh",
+      "mesh": "triangle",
+      "view": [
+        1.0, 0.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0,
+        -0.2, 0.15, 0.0, 1.0
+      ],
+      "projection": [
+        1.0, 0.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0,
+        0.0, 0.0, 0.0, 1.0
+      ],
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "depth_less_than": [12, 13, 1.0]
+    }
+  ]
+}

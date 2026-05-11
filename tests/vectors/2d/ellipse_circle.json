@@ -1,0 +1,57 @@
+{
+  "name": "2d-ellipse-circle",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [6, 10, 18, 255]
+    },
+    {
+      "op": "fill_ellipse",
+      "rect": [4, 4, 12, 12],
+      "color": [240, 210, 30, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "stroke_ellipse",
+      "rect": [18, 3, 10, 16],
+      "thickness": 2,
+      "color": [40, 220, 220, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "fill_ellipse",
+      "rect": [6, 21, 20, 8],
+      "color": [220, 40, 160, 180],
+      "blend": "src_over"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [10, 10],
+      "rgba": [240, 210, 30, 255]
+    },
+    {
+      "pixel": [4, 4],
+      "rgba": [6, 10, 18, 255]
+    },
+    {
+      "pixel": [23, 4],
+      "rgba": [40, 220, 220, 255]
+    },
+    {
+      "pixel": [23, 11],
+      "rgba": [6, 10, 18, 255]
+    },
+    {
+      "pixel": [16, 25],
+      "approx": [157, 31, 118, 255],
+      "tolerance": 1
+    }
+  ]
+}

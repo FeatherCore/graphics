@@ -1,0 +1,60 @@
+{
+  "name": "2d-layer-nested-clip-transform",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [4, 4, 24, 24],
+      "opacity": 255,
+      "blend": "replace"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [4, 4, 24, 24],
+      "color": [0, 0, 160, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [10, 10, 10, 10],
+      "opacity": 128,
+      "blend": "src_over"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [10, 10, 10, 10],
+      "color": [255, 255, 0, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "end_layer"
+    },
+    {
+      "op": "end_layer"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [14, 14],
+      "approx": [128, 128, 80, 255],
+      "tolerance": 1
+    },
+    {
+      "pixel": [6, 6],
+      "rgba": [0, 0, 160, 255]
+    },
+    {
+      "pixel": [2, 2],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

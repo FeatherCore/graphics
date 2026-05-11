@@ -1,0 +1,54 @@
+{
+  "name": "3d-layer-path-mask-scissor",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [8, 8, 16, 16],
+      "opacity": 192,
+      "blend": "src_over"
+    },
+    {
+      "op": "fill_path",
+      "points": [[8, 8], [23, 8], [16, 23]],
+      "color": [40, 80, 200, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-0.7, -0.7, 0.2, 1.0, 0.0, 0.0, [255, 0, 0, 255]],
+        [0.7, -0.7, 0.2, 1.0, 1.0, 0.0, [0, 255, 0, 255]],
+        [0.0, 0.7, 0.2, 1.0, 0.5, 1.0, [0, 0, 255, 255]]
+      ],
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "src_over"
+    },
+    {
+      "op": "end_layer"
+    }
+  ],
+  "checks": [
+    {
+      "pixel_not": [16, 16],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "pixel": [4, 4],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

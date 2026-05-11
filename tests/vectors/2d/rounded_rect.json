@@ -1,0 +1,74 @@
+{
+  "name": "2d-rounded-rect",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [8, 8, 12, 255]
+    },
+    {
+      "op": "fill_rounded_rect",
+      "rect": [3, 3, 14, 12],
+      "radius": 4,
+      "color": [220, 40, 40, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "stroke_rounded_rect",
+      "rect": [17, 3, 12, 12],
+      "radius": 4,
+      "thickness": 2,
+      "color": [30, 220, 80, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [4, 16, 18, 12]
+    },
+    {
+      "op": "set_opacity",
+      "opacity": 128
+    },
+    {
+      "op": "fill_rounded_rect",
+      "rect": [9, 17, 16, 10],
+      "radius": 5,
+      "color": [40, 80, 240, 255],
+      "blend": "src_over"
+    },
+    {
+      "op": "pop_state"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [9, 8],
+      "rgba": [220, 40, 40, 255]
+    },
+    {
+      "pixel": [3, 3],
+      "rgba": [8, 8, 12, 255]
+    },
+    {
+      "pixel": [23, 4],
+      "rgba": [30, 220, 80, 255]
+    },
+    {
+      "pixel": [23, 9],
+      "rgba": [8, 8, 12, 255]
+    },
+    {
+      "pixel": [16, 22],
+      "approx": [24, 44, 126, 255],
+      "tolerance": 1
+    }
+  ]
+}

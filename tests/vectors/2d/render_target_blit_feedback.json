@@ -1,0 +1,61 @@
+{
+  "name": "2d-render-target-blit-feedback",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "render_targets": {
+    "tile": {
+      "width": 8,
+      "height": 8,
+      "format": "RGBA8888"
+    }
+  },
+  "passes": [
+    {
+      "target": "tile",
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 0]
+        },
+        {
+          "op": "fill_rect",
+          "rect": [0, 0, 8, 8],
+          "color": [224, 32, 48, 255],
+          "blend": "replace"
+        }
+      ]
+    },
+    {
+      "target": "final",
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 255]
+        },
+        {
+          "op": "blit",
+          "src": "tile",
+          "src_rect": [0, 0, 8, 8],
+          "dst_rect": [4, 4, 8, 8],
+          "filter": "nearest",
+          "blend": "replace",
+          "alpha_mode": "straight"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [5, 5],
+      "rgba": [224, 32, 48, 255]
+    },
+    {
+      "pixel": [2, 2],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

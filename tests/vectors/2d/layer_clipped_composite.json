@@ -1,0 +1,60 @@
+{
+  "name": "2d-layer-clipped-composite",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "fill_rect",
+      "rect": [0, 0, 32, 32],
+      "color": [20, 20, 20, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [10, 10, 12, 12]
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [8, 8, 16, 16],
+      "opacity": 255,
+      "blend": "replace"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [8, 8, 16, 16],
+      "color": [0, 180, 60, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "end_layer"
+    },
+    {
+      "op": "pop_state"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [11, 11],
+      "rgba": [0, 180, 60, 255]
+    },
+    {
+      "pixel": [8, 8],
+      "rgba": [20, 20, 20, 255]
+    },
+    {
+      "pixel": [23, 23],
+      "rgba": [20, 20, 20, 255]
+    }
+  ]
+}

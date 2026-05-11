@@ -2,10 +2,400 @@
 
 Graphics and GPU IP analysis workspace for FeatherCore.
 
-This repository is intended to collect architecture notes, bring-up analysis,
-driver model comparisons, and integration plans for graphics-related IP blocks.
-Source code should be added only after the target driver layering and licensing
-boundaries are clear.
+This repository collects architecture notes, bring-up analysis, driver model
+comparisons, and the first implementation of the Feather Graphics protocol
+stack.
+
+## Feather Graphics Protocol Stack
+
+The initial protocol stack direction is documented in:
+
+- [docs/FGFX_ARCHITECTURE.md](docs/FGFX_ARCHITECTURE.md)
+
+That document also contains the current roadmap snapshot: near-term execution
+order, active plan branches, medium/long-term work, and the final target for
+FGFX.
+
+The short version: `fgfx` uses a display list, a capability planner, hardware
+backend command lists, and a first-class software renderer for correctness and
+fallback.  The v0 implementation starts with Clang/C and Rust software
+reference backends in parallel.
+
+Hardware register emulation is part of the long-term plan, but it is not the
+current center of gravity. The project should first make the FGFX protocol
+stack, full-featured software oracle, shared vectors, golden checks, planner,
+resource lifetime model, and opt-in planned executor solid. Later PC-side
+emulators can model real register blocks, command queues, IRQ/fence behavior,
+and memory ordering for specific IPs while comparing their output against
+the soft correctness backend.
+
+`tests/vectors/**/*.json` is the shared correctness source. The build uses
+`tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
+vectors; generated files stay under `build/` or Cargo `OUT_DIR`.
+Vector Coverage + Golden Baselines v1 extends that shared schema with local
+RGBA/RGB565/A8 resources plus stroke rect, line, stroke path, blit, indexed
+draws, textured draws, triangle strips, culling, and deeper depth/stencil edge
+coverage. The committed golden set now contains strict C/Rust baselines for
+those scenes too.
+Vector Coverage + Golden Gate v2 thickens the corpus without changing public
+API or renderer semantics. The shared vectors now also cover state reset and
+transform concat edge cases, ARGB/alpha blending, clipped mask/blit behavior,
+depth compare matrices, stencil operation matrices, and primitive boundary
+cases. Layer/Offscreen Group Composition v1 adds three more scenes for group
+opacity, nested offscreen composition, and layer interaction with path/3D
+drawing. Layer Planned Executor + Planner Tightening v1 adds four additional
+layer scenes for empty groups, clipped composites, transform-prefixed groups,
+and nested path/mask groups. Later 3D resource, lighting, transform, and
+vertex-layout stages extend the committed corpus to 70 scenes. `check-all` is
+the recommended verification gate and leaves C/Rust PPM/RGBA artifacts under
+`build/golden-check/`.
+2D Shape/Stroke Oracle Completeness v1 adds rounded-rectangle and
+ellipse/circle fill/stroke commands to the software oracle, including clip,
+transform, opacity, and layer coverage. Hardware-shaped encoders do not claim
+native support for these shapes yet; planner diagnostics keep them as ordered
+software fallback when the selected backend lacks explicit shape caps.
+Stroke Style Oracle Completeness v1 adds new styled stroke APIs for line, path,
+rect, rounded rect, and ellipse with cap, join, dash, miter, and independent
+corner radii support. Existing unstyled APIs keep their byte-identical golden
+semantics; styled strokes are software-oracle features and remain ordered
+software fallback for hardware-shaped encoders in this stage.
+3D Viewport/Sampler/Clip Oracle v1 extends the fixed-function 3D oracle with
+explicit viewport/depth-range state, sampler wrap/filter state, non-identity
+MVP matrices in shared vectors, and viewport/clip intersection. The default
+3D draw behavior stays compatible, while new vectors cover viewport depth
+mapping, repeat/clamp texture sampling, perspective MVP, and viewport/scissor
+intersection. Hardware-shaped 2D encoders still do not claim native 3D support.
+3D Homogeneous Near-Plane Clipping v1 adds conservative `clip_w >= 1.0e-6`
+clipping inside the software oracle. Points behind the near plane are rejected,
+crossing lines get a clipped endpoint, and triangles/triangle strips are clipped
+with Sutherland-Hodgman before the existing perspective divide, viewport,
+depth/stencil, sampler, and color-mask paths run. 3D Full Homogeneous Frustum
+Clipping v1 extends that path to the fixed planes `-w <= x/y/z <= w` for
+points, lines, triangles, and triangle strips. Depth Clip Policy v1 keeps that
+canonical mode as the default, but adds explicit `clamp` and `disabled` modes
+for long-term backend and content needs. `depth_clip=true` remains an extra
+per-fragment mapped-depth guard. Hardware 3D command encoding remains deferred.
+3D Mesh/Geometry Resource Model v1 adds CPU-visible vertex buffer, index
+buffer, and mesh resources plus `DrawMesh`. The software oracle expands
+`DrawMesh` through the same fixed-function path as `DrawVertices`, including
+u16/u32 indices, MVP, sampler, viewport, clipping, depth/stencil, and color
+mask state. Resource IDs and generations are available for geometry lifetime
+diagnostics and future upload/cache invalidation, but v1 does not perform GPU
+buffer upload or hardware submission.
+3D Texture/Material Resource Model v1 adds reusable texture wrappers and
+fixed-function material resources. Material draws are additive APIs that map
+back to the same software 3D raster path with vertex-color, solid-color,
+textured, and textured-vertex-color modes; no shader API, GPU upload, or
+hardware emulator is introduced.
+Offscreen Render Target + Texture Feedback v1 keeps `Surface` as the render
+target container and adds render-target resource identity plus texture feedback
+helpers. Completed offscreen passes can be sampled by later passes as textures
+or material inputs in shared vectors; same-pass feedback, GPU upload, and
+hardware submission remain out of scope.
+Material/Light v2 adds fixed-function Gouraud Lambert lighting on top of the
+existing texture/material/mesh resource model. Vertices now carry normals,
+materials choose `Unlit` or `Lambert`, and 3D state can provide ambient,
+directional, and point lights. The default remains unlit and byte-compatible;
+lighting is still software-oracle work, not a shader or hardware-upload path.
+3D Camera/Transform State v1 adds explicit model/view/projection transform
+draw paths and optional normal matrices. Existing direct-MVP APIs remain
+compatible; transform draws compute `projection * view * model * vertex`, and
+Lambert lighting uses world-space positions/normals in the software oracle.
+3D Vertex Layout / Attribute Stream Model v1 adds descriptive vertex arrays
+with caller-defined streams and attributes for position, texcoord, color, and
+normal data. The software oracle decodes `Float2`/`Float3`/`Float4` and
+`U8x4Unorm` streams into canonical vertices before reusing the existing MVP,
+material, lighting, clipping, depth/stencil, sampler, and blend paths. Existing
+fixed `draw_vertices` and mesh APIs stay compatible; hardware-shaped encoders
+remain conservative ordered software fallback for these new draw forms.
+Ordered Frame Graph / Multi-Pass API v1 promotes the existing multi-pass
+render-target feedback path from vector codegen into a public ordered pass API.
+It executes passes exactly in caller order, validates missing workspaces and
+same-pass feedback, supports prepare/complete callbacks for resource refresh,
+and does not perform scheduling, hardware submission, or register emulation.
+Frame Graph Vector/Gate Integration v1 connects the generated multi-pass
+vectors to that public API. Clang/C generated pass scenes now build and execute
+`fgfx_frame_graph_t`; Rust generated pass scenes render through
+`SoftBackend::render_frame_graph()` at each ordered pass boundary so feedback
+snapshots stay aligned with the software oracle. The C pass list pointer is
+mutable for prepare-time pass construction/resource refresh. This stage does
+not add scenes or change pixels; it kept the corpus at 67 before later
+vertex-layout vectors raised the current corpus to 70 scenes.
+Frame Graph Planner + Diagnostics v1 layers existing per-pass `FramePlan`
+storage onto that ordered graph. Prepared planning analyzes current pass lists
+without callbacks; planned render runs prepare, validates, builds the pass
+plan, renders, and completes each pass in order. Graph plans aggregate
+cost/outcome/barrier/fallback/overflow stats, and Trace can encode one
+graph-level diagnostic stream for all planned passes. It remains diagnostics
+only: no scheduling, hardware submit, register emulator, new vectors, or
+golden pixel changes.
+Frame Graph Resource Hazard Validation v1 adds graph-level read/write access
+analysis for ordered passes. The validator records target writes plus blit,
+mask, direct texture, and material texture reads; same-pass feedback, future
+pass reads, and stale generation reads are strict errors. Previous-pass
+feedback with current generation is legal, anonymous aliases are diagnostic
+only, and Trace can emit resource access/hazard events. Pixels and golden
+scene count remain unchanged.
+Frame Graph Resource Transition + Barrier Plan v1 adds the corresponding
+graph-level declarative transition plan. It reuses existing surface
+prepare/commit rules on resource state copies to explain cross-pass
+`FlushCpu`, `WaitGpu`, `InvalidateCpu`, `DisplaySync`, and
+`OwnershipTransfer` needs for target writes and later source reads. This is
+diagnostic planning only: it does not execute cache maintenance or fences,
+does not reorder passes, and does not change golden pixels.
+
+## Build
+
+Clang/C implementation:
+
+```sh
+cmake -S . -B build/clang
+cmake --build build/clang
+ctest --test-dir build/clang --output-on-failure
+```
+
+Rust implementation:
+
+```sh
+cd rust
+cargo test --workspace
+```
+
+Planner v1 is covered by the default Clang/C and Rust tests. It analyzes dirty
+regions, tile splits, surface ownership state, and declarative barrier plans
+without changing soft-renderer output. Frame Planner v1 additionally
+aggregates dirty regions, tiles, barriers, backend caps, planned surface state,
+and lightweight stats for future hardware backend selection. Capability/Cost
+Planner v1 adds deterministic rough cost estimates and native/software/fallback
+outcome counts. Render Island Planner v1 groups the ordered display list into
+native/software/fallback passes with deterministic pass-local cost and barrier
+ranges. Fallback Classification Planner v1 marks bounded 2D fallback as
+independent prerender candidates when the backend can composite them, while 3D
+and overflow fallback stay ordered direct software. Virtual Fallback Surface
+Planner v1 adds declarative virtual fallback surfaces and synthetic composite
+descriptors for those independent candidates. These are planner diagnostics
+only today and do not allocate temporary memory, insert commands, submit
+hardware work, or alter pixels. Planned Fallback Execution v1 adds an opt-in
+reference executor for tests: native passes are soft-emulated, safe
+`GradientRect`/`MaskBlend` fallback can render into temporary surfaces and
+composite back. Safe Fallback Execution + Cache Hints v1 also allows bounded
+`FillPath`/`StrokePath` fallback to use the temporary-surface path when the
+blend is `SrcOver` or `Add`; `Replace` remains ordered direct software.
+Planner virtual fallback surfaces now expose declarative cache hints and
+runtime cache keys. Fallback Surface Cache v1 adds an opt-in planned executor
+cache for `StaticCommand` fallback surfaces. External Resource Identity +
+Cache Safety v1 adds `resource_id` and `generation` metadata to surfaces, so
+external-resource-dependent fallback such as `MaskBlend` can also be cached
+when every external input has a stable resource identity. Anonymous external
+surfaces remain uncached. Resource Lifetime Registry v1 adds an optional
+caller-owned registry for allocating those IDs, tracking generations, releasing
+resources, and invalidating dependent fallback-cache entries.
+Resource-Specific Cache Policy v1 adds opt-in policy metadata and deterministic
+budget/priority eviction for fallback-surface cache entries. The policy layer
+is shared with the registry model so future decoded images, converted images,
+masks, and glyph atlases can use the same cache vocabulary. With no policy
+bound, fallback cache behavior remains compatible with the previous v1 path.
+Resource Cache Users + Glyph Atlas Scaffolding v1 makes that vocabulary usable
+outside fallback execution: Clang/C exposes a caller-owned resource cache with
+entry storage plus a pixel arena, Rust exposes a bounded `ResourceCache`, and
+both can cache converted/decoded image, mask, and glyph-atlas surfaces by
+`resource_id`/`generation`. A small A8 glyph atlas scaffold adds deterministic
+shelf allocation, bitmap upload, generation bumping, and mask-surface views.
+It is still infrastructure only; no image decoder, font rasterizer, hardware
+submit path, vector dump path, or SDL viewer path depends on it.
+Glyph/Conversion Cache Users + Golden Artifact Manifest v1 adds the first
+user-facing helpers on top of that scaffold: glyph runs can expand atlas
+entries into ordinary `MaskBlend` commands, and same-size surface conversion
+can populate converted-image cache entries keyed by source
+`resource_id`/`generation` plus destination format. Golden checks now also
+write `manifest.actual.json` beside generated PPM/RGBA artifacts so each run's
+output can be audited against the committed manifest.
+Text/Image Adapter + Cache User v1 adds the next lightweight users without
+moving decoding or shaping into FGFX. Text helpers consume pre-shaped glyph
+IDs, advances, offsets, and a baseline, then expand positioned atlas glyphs
+into the existing mask-blend display-list path. Image helpers wrap a
+caller-provided decode callback and decoded-image cache lookup/store keyed by
+`resource_id`/`generation` plus destination format. Cache miss, policy reject,
+and store failure remain safe fallback cases; the default renderer, vector
+dump, SDL viewer, and golden scenes still use the full software oracle path.
+Stateful Backend ABI + Trace Emulator Backend v1 makes Clang/C backends carry
+`userdata` and adds a backend-neutral in-memory trace backend on both C and
+Rust. The trace path records planned passes, barriers, fallback surfaces,
+synthetic composites, unsupported ops, and overflow without writing pixels or
+modeling a specific GPU IP.
+DMA2D-like 2D Blitter Encoder + Fine-Grained 2D Caps v1 adds explicit
+operation caps for `clear`, `fill_rect`, `stroke_rect`, `line`, `blit`, scaled
+blit, nearest, and bilinear sampling. A generic Clang/C and Rust blitter
+backend now encodes native clear/fill/same-size blit operations into bounded
+in-memory command buffers while unsupported operations stay on the planner's
+software-fallback path. It is an encoder scaffold only; it does not write
+pixels or submit hardware.
+Backend Encoder Contract v1 adds a shared frame-plan walker used by both Trace
+and the generic blitter encoder. The walker owns the deterministic traversal
+order for frame begin, caps/summary, pass-local barriers, pass begin/op/end,
+virtual fallback surfaces, synthetic composites, and frame end. Existing Trace
+and Blitter wrapper APIs remain intact; their outputs now come through the
+same contract so future hardware-shaped encoders do not need to hand-roll the
+same pass/barrier/fallback traversal.
+NemaGFX-like Command List Encoder v1 adds the first richer GPU/IP-shaped
+command-list experiment on top of the same walker. It is not a vendor SDK
+wrapper and has no vendor dependency. It reports native 2D command-list caps
+for clear/fill, stroke rectangles, lines, scaled nearest/bilinear blits,
+gradients, and A8 mask blend, while path and 3D work stay on the planner's
+software-fallback path. The output is a deterministic in-memory command buffer
+with `SetTarget`, `SetClip`, native drawing commands, barriers, software
+handoff markers, virtual fallback-surface descriptors, synthetic composites,
+unsupported markers, and explicit overflow.
+NemaGFX-like Affine Blit v2 adds `BlitAffine` to the display-list protocol,
+software oracle, caps model, shared JSON vectors, and Nema-like command list.
+The operation uses a 16.16 `dst_to_src` transform from target pixel-center
+coordinates to source pixel-center coordinates. The generic DMA2D-like blitter
+does not advertise this cap and falls back to software; the Nema-like encoder
+advertises it and emits an in-memory `BlitAffine` command. The default renderer
+still defines correctness through the soft backend.
+BlitAffine Planned Fallback + Cache Safety v1 wires transformed blits into the
+existing opt-in planned fallback path. A non-native affine blit with `SrcOver`
+or `Add` can now become an independent virtual fallback surface when the
+backend can composite; `Replace` remains ordered direct software. Affine
+fallback cache entries are external-resource dependent and are looked up or
+stored only when the source surface has stable `resource_id`/`generation`
+metadata. The planned executor can render affine fallback into a local
+temporary surface, composite it back, and use cache hits without requiring
+scratch space. Vector dump, SDL viewer, and the default render API remain on
+the full software oracle path.
+Clip/Transform State Stack v1 adds protocol-level 2D state commands before
+more hardware-specific work: push/pop, clip rectangles, affine transform
+set/concat/reset, and per-state opacity. `Clear` remains a full-target clear,
+while clip acts as scissor for 2D and 3D writes and transform/opacity affect
+2D drawing. State commands are replayed by the software oracle and planner but
+do not count as draw ops. Shared vectors now cover nested clip/transform,
+transformed blit/mask/path, opacity, and 3D scissor behavior with committed
+PPM/RGBA golden baselines.
+Path/State Oracle Tightening v1 strengthens that software oracle by making
+path fill/stroke fully state-aware in both Clang/C and Rust. Path pixels now
+respect clip, transform, opacity, and blend; non-invertible path transforms are
+no-op; planner dirty bounds replay the same state; and state-modified path
+fallback stays ordered-direct software in the planned executor. The
+`2d-path-state-oracle` vector and golden baseline cover this behavior.
+3D Oracle Coverage + Raster Determinism v1 expands the fixed-function 3D
+oracle coverage before hardware-specific emulator work. Points and lines now
+respect state clip/scissor consistently in both Clang/C and Rust, and 3D lines
+apply color-write masks like the triangle path. New shared vectors and golden
+baselines cover clipped indexed point/line draws, triangle-strip culling, and
+RGB565 textured alpha blending through the 3D pipeline.
+3D Viewport/Sampler/Clip Oracle v1 adds explicit fixed-function 3D state for
+viewport, depth range, sampler filter/wrap, depth clipping, and MVP matrices.
+The software oracle maps vertices through MVP, perspective divide, viewport,
+and depth range; fragments write only inside target bounds, viewport, and the
+current clip scissor. Shared vectors and golden baselines now cover viewport
+depth range, sampler wrap, perspective MVP, and viewport/clip intersection.
+Vector Coverage + Golden Gate v2 adds six more shared vectors for alpha/format
+edges, state reset/concat behavior, mask/blit clipping, depth comparison
+coverage, stencil operation coverage, and primitive edge cases. No renderer,
+planner, backend, or JSON schema semantics changed; the update only expands
+the correctness corpus and committed golden baselines.
+Layer/Offscreen Group Composition v1 adds bounded group rendering to the
+software oracle. C exposes `fgfx_dl_begin_layer()` / `fgfx_dl_end_layer()` plus
+`fgfx_context_render_with_workspace()` and caller-owned
+`fgfx_layer_workspace_t` storage; default rendering returns a clear error when
+a layer appears without workspace. Rust exposes the same protocol with
+`LayerWorkspace` and `SoftBackend::render_with_workspace()`. Hardware-shaped
+encoders do not advertise native layer support yet, so layers remain ordered
+software fallback in planner/encoder experiments. The initial layer vectors
+cover group opacity, nested layer composition, and layer interaction with
+path/3D drawing.
+Layer Planned Executor + Planner Tightening v1 makes those layer semantics
+available to the opt-in planned executor too. C planned execution can bind a
+caller-owned `fgfx_layer_workspace_t` through
+`fgfx_executor_workspace_set_layer_workspace()`, and Rust exposes
+`SoftBackend::render_planned_with_workspace()`. Planner dirty analysis now
+marks only top-level layer composite bounds for parent-target dirtiness, while
+layer-internal draws stay local to the temporary surface. Non-layer-capable
+hardware-shaped backends still report ordered software fallback for layer
+content instead of pretending native support. Four new layer vectors bring the
+layer coverage into the committed golden corpus.
+Layer State Prefix Oracle Alignment v1 tightens `begin_layer(bounds)` under
+active 2D state: layer bounds now replay current clip and affine transform
+before allocating the temporary surface, and Rust `render_with_workspace()`
+uses the same state-prefix translation as Clang/C. The clipped and transformed
+layer vectors are part of the golden gate.
+2D Shape/Stroke Oracle Completeness v1 adds `fgfx_dl_fill_rounded_rect()`,
+`fgfx_dl_stroke_rounded_rect()`, `fgfx_dl_fill_ellipse()`, and
+`fgfx_dl_stroke_ellipse()` plus matching Rust display-list methods. The new
+shape vectors cover rounded rects, ellipses/circles, opacity, transforms, and
+layer composition.
+Stroke Style Oracle Completeness v1 adds `fgfx_stroke_style_t`,
+`fgfx_corner_radii_t`, and matching Rust `StrokeStyle` / `CornerRadii` models.
+New styled stroke display-list APIs cover cap, join, dash, miter, independent
+corner radii, transform, clip, opacity, and layer composition while keeping the
+older line/path/shape APIs unchanged. 3D Homogeneous Near-Plane Clipping v1 and
+3D Full Homogeneous Frustum Clipping v1 add line, triangle, z-plane, and
+textured-strip clipping vectors. Depth Clip Policy v1 adds clamp/disabled depth
+clip mode vectors. 3D Mesh/Geometry Resource Model v1 adds mesh triangle,
+indexed textured mesh, and strip/depth-policy mesh vectors. 3D
+Texture/Material Resource Model v1 adds solid, textured, and sampler-override
+material vectors. Offscreen Render Target + Texture Feedback v1 adds two 2D
+feedback vectors and one 3D material feedback vector; the committed golden
+corpus now contains 59 scenes. Material/Light v2 adds directional light, point
+attenuation, textured lighting, and normal-driven mesh lighting vectors; the
+committed golden corpus now contains 63 scenes. 3D Camera/Transform State v1
+adds model lighting, camera view/projection, non-uniform normal-matrix, and
+transformed textured mesh vectors; the committed golden corpus now contains 67
+scenes. 3D Vertex Layout / Attribute Stream Model v1 adds interleaved,
+separate-stream, and material-transform vertex-array vectors; the committed
+golden corpus now contains 70 scenes. Ordered Frame Graph / Multi-Pass API v1
+does not add scenes; it productizes the existing multi-pass behavior and keeps
+the current corpus unchanged.
+The default renderer, vector dump, and SDL viewer remain on the full software
+oracle path.
+
+Golden image/hash correctness:
+
+```sh
+cmake --build build/clang --target fgfx_vector_dump
+cargo build --manifest-path rust/tools/fgfx-vector-dump/Cargo.toml
+python3 tools/fgfx_golden.py update --c-dump build/clang/fgfx_vector_dump --rust-dump rust/tools/fgfx-vector-dump/target/debug/fgfx-vector-dump
+python3 tools/fgfx_golden.py check-all --c-dump build/clang/fgfx_vector_dump --rust-dump rust/tools/fgfx-vector-dump/target/debug/fgfx-vector-dump
+```
+
+Committed golden files live in `tests/golden/`.  PPM/P6 images are for visual
+inspection, while `manifest.json` also records raw RGBA8888 hashes so alpha is
+covered by strict checks. `check-c` and `check-rust` also leave their rendered
+verification artifacts under `build/golden-check/clang` and
+`build/golden-check/rust` by default, so the generated PPM/RGBA files can be
+inspected after each run. Each directory contains `manifest.actual.json`, and
+`check-all` also writes `build/golden-check/manifest.compare.json` to prove
+Clang/C, Rust, and the committed manifest all agree. Use `--out-dir <dir>` to
+override that location.
+
+Optional SDL host vector viewer:
+
+```sh
+cmake -S . -B build/clang-sdl -DFGFX_WITH_SDL_VIEWER=ON
+cmake --build build/clang-sdl --target fgfx_sdl_viewer
+build/clang-sdl/fgfx_sdl_viewer --list
+build/clang-sdl/fgfx_sdl_viewer --scene 2d-basic-fill-gradient-mask
+build/clang-sdl/fgfx_sdl_viewer --scene 2d-basic-fill-gradient-mask --dump build/dumps/fgfx-c.ppm
+build/clang-sdl/fgfx_sdl_viewer --dump-dir build/dumps/clang-scenes
+```
+
+Rust SDL host viewer:
+
+```sh
+cargo run --manifest-path rust/tools/fgfx-sdl-viewer/Cargo.toml -- --list
+cargo run --manifest-path rust/tools/fgfx-sdl-viewer/Cargo.toml -- --scene 3d-basic-depth-triangle
+cargo run --manifest-path rust/tools/fgfx-sdl-viewer/Cargo.toml -- --scene 3d-basic-depth-triangle --dump build/dumps/fgfx-rust.ppm
+cargo run --manifest-path rust/tools/fgfx-sdl-viewer/Cargo.toml -- --dump-dir build/dumps/rust-scenes
+```
+
+The SDL viewers are PC development tools only. SDL presents the RGBA8888
+surface produced by the soft backend; it is not an FGFX backend or embedded
+dependency. PPM dumps are debug artifacts; keep them under `build/`, `out/`,
+or a temporary directory.
+Interactive viewer dumps created with `D` default to `build/dumps/`.
+Vector dump and viewer readout paths prepare surfaces for CPU read through the
+declarative barrier planner. No real platform cache operation is executed in
+the host tools.
 
 ## Initial Scope
 
@@ -18,6 +408,9 @@ boundaries are clear.
 ## Layout
 
 ```text
-docs/   analysis notes and design documents
+clang/             Clang/C ABI, core, diagnostics, and backend encoders
+rust/              Rust workspace for core, backends, diagnostics, FFI, and tools
+tests/vectors/     shared Clang/Rust vector schema and golden-test inputs
+tools/             host-side vector/hash helper area
+docs/              analysis notes and design documents
 ```
-

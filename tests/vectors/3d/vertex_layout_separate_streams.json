@@ -1,0 +1,65 @@
+{
+  "name": "3d-vertex-layout-separate-streams",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "vertex_arrays": {
+    "triangle": {
+      "primitive": "triangles",
+      "vertex_count": 3,
+      "index_type": "u16",
+      "indices": [0, 1, 2],
+      "streams": [
+        {
+          "stride": 12,
+          "f32": [
+            -0.7, -0.65, 0.2,
+             0.7, -0.65, 0.2,
+             0.0,  0.72, 0.2
+          ]
+        },
+        {
+          "stride": 4,
+          "bytes": [
+            64, 200, 255, 255,
+            64, 200, 255, 255,
+            64, 200, 255, 255
+          ]
+        }
+      ],
+      "attributes": [
+        {"attribute": "position", "format": "float3", "stream": 0, "offset": 0},
+        {"attribute": "color0", "format": "u8x4_unorm", "stream": 1, "offset": 0}
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_vertex_array",
+      "vertex_array": "triangle",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [16, 16],
+      "rgba": [64, 200, 254, 254]
+    },
+    {
+      "depth_less_than": [16, 16, 1.0]
+    }
+  ]
+}

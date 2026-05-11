@@ -1,0 +1,55 @@
+{
+  "name": "3d-strip-cull-edge",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 16,
+    "height": 16,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangle_strip",
+      "vertices": [
+        [-0.9, -0.9, 0.2, 1.0, 0.0, 0.0, [255, 0, 0, 255]],
+        [-0.9, 0.0, 0.2, 1.0, 0.0, 1.0, [255, 0, 0, 255]],
+        [0.0, -0.9, 0.2, 1.0, 1.0, 0.0, [255, 0, 0, 255]],
+        [0.0, 0.0, 0.2, 1.0, 1.0, 1.0, [255, 0, 0, 255]]
+      ],
+      "mvp": "identity",
+      "cull": "back",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "replace"
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangle_strip",
+      "vertices": [
+        [-0.9, -0.9, 0.2, 1.0, 0.0, 0.0, [0, 255, 0, 255]],
+        [-0.9, 0.0, 0.2, 1.0, 0.0, 1.0, [0, 255, 0, 255]],
+        [0.0, -0.9, 0.2, 1.0, 1.0, 0.0, [0, 255, 0, 255]],
+        [0.0, 0.0, 0.2, 1.0, 1.0, 1.0, [0, 255, 0, 255]]
+      ],
+      "mvp": "identity",
+      "cull": "front",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [3, 12],
+      "rgba": [0, 255, 0, 255]
+    },
+    {
+      "pixel": [12, 3],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

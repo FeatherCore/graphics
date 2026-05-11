@@ -1,0 +1,60 @@
+{
+  "name": "2d-layer-transform-composite",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "fill_rect",
+      "rect": [0, 0, 32, 32],
+      "color": [30, 30, 40, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "set_transform",
+      "transform": [65536, 0, 262144, 0, 65536, 131072]
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [4, 4, 8, 8],
+      "opacity": 255,
+      "blend": "replace"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [4, 4, 8, 8],
+      "color": [200, 80, 20, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "end_layer"
+    },
+    {
+      "op": "pop_state"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [8, 6],
+      "rgba": [200, 80, 20, 255]
+    },
+    {
+      "pixel": [15, 13],
+      "rgba": [200, 80, 20, 255]
+    },
+    {
+      "pixel": [4, 4],
+      "rgba": [30, 30, 40, 255]
+    }
+  ]
+}

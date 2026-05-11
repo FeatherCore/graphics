@@ -1,0 +1,124 @@
+{
+  "name": "3d-depth-compare-matrix",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-0.8, -0.8, 0.5, 1.0, 0.0, 0.0, [255, 0, 0, 255]],
+        [0.8, -0.8, 0.5, 1.0, 1.0, 0.0, [255, 0, 0, 255]],
+        [0.0, 0.8, 0.5, 1.0, 0.5, 1.0, [255, 0, 0, 255]]
+      ],
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "always",
+      "depth_write": true,
+      "blend": "replace"
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-0.8, -0.8, 0.5, 1.0, 0.0, 0.0, [0, 255, 0, 255]],
+        [0.8, -0.8, 0.5, 1.0, 1.0, 0.0, [0, 255, 0, 255]],
+        [0.0, 0.8, 0.5, 1.0, 0.5, 1.0, [0, 255, 0, 255]]
+      ],
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "lequal",
+      "depth_write": true,
+      "blend": "replace"
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-0.8, -0.8, 0.5, 1.0, 0.0, 0.0, [0, 0, 255, 255]],
+        [0.8, -0.8, 0.5, 1.0, 1.0, 0.0, [0, 0, 255, 255]],
+        [0.0, 0.8, 0.5, 1.0, 0.5, 1.0, [0, 0, 255, 255]]
+      ],
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "equal",
+      "depth_write": true,
+      "blend": "replace"
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-0.8, -0.8, 0.5, 1.0, 0.0, 0.0, [255, 255, 0, 255]],
+        [0.8, -0.8, 0.5, 1.0, 1.0, 0.0, [255, 255, 0, 255]],
+        [0.0, 0.8, 0.5, 1.0, 0.5, 1.0, [255, 255, 0, 255]]
+      ],
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "not_equal",
+      "depth_write": true,
+      "blend": "replace"
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-0.8, -0.8, 0.4, 1.0, 0.0, 0.0, [255, 0, 255, 255]],
+        [0.8, -0.8, 0.4, 1.0, 1.0, 0.0, [255, 0, 255, 255]],
+        [0.0, 0.8, 0.4, 1.0, 0.5, 1.0, [255, 0, 255, 255]]
+      ],
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "greater",
+      "depth_write": true,
+      "blend": "replace"
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-0.8, -0.8, 0.5, 1.0, 0.0, 0.0, [0, 255, 255, 255]],
+        [0.8, -0.8, 0.5, 1.0, 1.0, 0.0, [0, 255, 255, 255]],
+        [0.0, 0.8, 0.5, 1.0, 0.5, 1.0, [0, 255, 255, 255]]
+      ],
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "gequal",
+      "depth_write": true,
+      "blend": "replace"
+    },
+    {
+      "op": "draw_vertices",
+      "primitive": "triangles",
+      "vertices": [
+        [-0.8, -0.8, 0.4, 1.0, 0.0, 0.0, [255, 255, 255, 255]],
+        [0.8, -0.8, 0.4, 1.0, 1.0, 0.0, [255, 255, 255, 255]],
+        [0.0, 0.8, 0.4, 1.0, 0.5, 1.0, [255, 255, 255, 255]]
+      ],
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [16, 16],
+      "rgba": [255, 255, 255, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 0.75]
+    }
+  ]
+}

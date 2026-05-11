@@ -1,0 +1,76 @@
+{
+  "name": "3d-material-textured-lighting",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "solid_tex": {
+      "format": "RGBA8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [64, 200, 128, 255],
+        [64, 200, 128, 255],
+        [64, 200, 128, 255],
+        [64, 200, 128, 255]
+      ]
+    }
+  },
+  "textures": {
+    "tex": {
+      "surface": "solid_tex"
+    }
+  },
+  "materials": {
+    "textured": {
+      "mode": "textured",
+      "base_color": [255, 128, 255, 255],
+      "texture": "tex",
+      "texture_filter": "nearest",
+      "shading": "lambert"
+    }
+  },
+  "meshes": {
+    "triangle": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.8, -0.8, 0.0, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.8, -0.8, 0.0, 1.0, 1.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.0, 0.8, 0.0, 1.0, 0.5, 1.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "triangle",
+      "material": "textured",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "replace",
+      "ambient_light": [0, 0, 0, 255],
+      "lights": [
+        {
+          "type": "directional",
+          "direction": [0.0, 0.0, 1.0],
+          "color": [255, 255, 255, 255]
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [16, 16],
+      "rgba": [64, 100, 128, 255]
+    }
+  ]
+}

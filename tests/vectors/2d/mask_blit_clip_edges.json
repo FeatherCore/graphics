@@ -1,0 +1,94 @@
+{
+  "name": "2d-mask-blit-clip-edges",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "mask_a8": {
+      "format": "A8",
+      "width": 4,
+      "height": 4,
+      "values": [
+        0, 64, 128, 255,
+        64, 128, 255, 0,
+        128, 255, 0, 64,
+        255, 0, 64, 128
+      ]
+    },
+    "src_rgba": {
+      "format": "RGBA8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [255, 0, 0, 255],
+        [0, 255, 0, 255],
+        [0, 0, 255, 255],
+        [255, 255, 255, 255]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [6, 4, 10, 10]
+    },
+    {
+      "op": "mask_blend",
+      "mask": "mask_a8",
+      "mask_rect": [1, 1, 2, 2],
+      "dst_rect": [4, 4, 4, 4],
+      "color": [200, 100, 50, 255],
+      "blend": "src_over"
+    },
+    {
+      "op": "blit",
+      "src": "src_rgba",
+      "src_rect": [0, 0, 2, 2],
+      "dst_rect": [12, 8, 6, 6],
+      "filter": "nearest",
+      "blend": "replace"
+    },
+    {
+      "op": "pop_state"
+    },
+    {
+      "op": "fill_rect",
+      "rect": [20, 4, 2, 2],
+      "color": [255, 255, 0, 255],
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [5, 5],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "pixel": [7, 7],
+      "approx": [100, 50, 25, 255],
+      "tolerance": 1
+    },
+    {
+      "pixel": [12, 8],
+      "rgba": [255, 0, 0, 255]
+    },
+    {
+      "pixel": [16, 8],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "pixel": [20, 4],
+      "rgba": [255, 255, 0, 255]
+    }
+  ]
+}

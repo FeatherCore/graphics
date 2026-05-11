@@ -1,0 +1,79 @@
+{
+  "name": "2d-path-state-oracle",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [4, 4, 16, 16]
+    },
+    {
+      "op": "set_opacity",
+      "opacity": 128
+    },
+    {
+      "op": "set_transform",
+      "transform": [65536, 0, 262144, 0, 65536, 131072]
+    },
+    {
+      "op": "fill_path",
+      "points": [[2, 2], [10, 2], [6, 10]],
+      "color": [255, 0, 0, 255],
+      "blend": "src_over"
+    },
+    {
+      "op": "pop_state"
+    },
+    {
+      "op": "fill_path",
+      "points": [[20, 20], [24, 20], [22, 24]],
+      "color": [0, 255, 0, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "set_transform",
+      "transform": [0, 0, 0, 0, 0, 0]
+    },
+    {
+      "op": "fill_path",
+      "points": [[0, 0], [8, 0], [4, 8]],
+      "color": [0, 0, 255, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "pop_state"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [10, 6],
+      "rgba": [128, 0, 0, 255]
+    },
+    {
+      "pixel": [5, 5],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "pixel": [22, 21],
+      "rgba": [0, 255, 0, 255]
+    },
+    {
+      "pixel": [1, 1],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

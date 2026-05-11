@@ -1,0 +1,74 @@
+{
+  "name": "3d-vertex-layout-material-transform",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "materials": {
+    "lit": {
+      "mode": "solid_color",
+      "base_color": [220, 120, 80, 255],
+      "shading": "lambert"
+    }
+  },
+  "vertex_arrays": {
+    "triangle": {
+      "primitive": "triangles",
+      "vertex_count": 3,
+      "streams": [
+        {
+          "stride": 24,
+          "f32": [
+            -0.55, -0.55, 0.3, 0.0, 0.0, 1.0,
+             0.55, -0.55, 0.3, 0.0, 0.0, 1.0,
+             0.0,   0.65, 0.3, 0.0, 0.0, 1.0
+          ]
+        }
+      ],
+      "attributes": [
+        {"attribute": "position", "format": "float3", "stream": 0, "offset": 0},
+        {"attribute": "normal", "format": "float3", "stream": 0, "offset": 12}
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_vertex_array_material",
+      "vertex_array": "triangle",
+      "material": "lit",
+      "model": [
+        1.0, 0.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0,
+        0.0, -0.12, 0.0, 1.0
+      ],
+      "view": "identity",
+      "projection": "identity",
+      "ambient_light": [24, 24, 24, 255],
+      "lights": [
+        {
+          "type": "directional",
+          "direction": [0.0, 0.0, 1.0],
+          "color": [255, 255, 255, 255]
+        }
+      ],
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "depth_less_than": [16, 18, 1.0]
+    }
+  ]
+}

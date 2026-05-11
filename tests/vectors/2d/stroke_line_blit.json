@@ -1,0 +1,87 @@
+{
+  "name": "2d-stroke-line-blit",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "src_rgba": {
+      "format": "RGBA8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [255, 0, 0, 255],
+        [0, 255, 0, 255],
+        [0, 0, 255, 255],
+        [255, 255, 255, 255]
+      ]
+    },
+    "solid_rgb565": {
+      "format": "RGB565",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [0, 255, 0, 255],
+        [0, 255, 0, 255],
+        [0, 255, 0, 255],
+        [0, 255, 0, 255]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255]
+    },
+    {
+      "op": "stroke_rect",
+      "rect": [2, 2, 8, 6],
+      "thickness": 2,
+      "color": [255, 0, 0, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "line",
+      "from": [0, 15],
+      "to": [15, 15],
+      "color": [0, 255, 0, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "blit",
+      "src": "src_rgba",
+      "src_rect": [0, 0, 2, 2],
+      "dst_rect": [16, 2, 4, 4],
+      "filter": "nearest",
+      "blend": "replace"
+    },
+    {
+      "op": "blit",
+      "src": "solid_rgb565",
+      "src_rect": [0, 0, 2, 2],
+      "dst_rect": [16, 10, 6, 6],
+      "filter": "bilinear",
+      "blend": "replace"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [255, 0, 0, 255]
+    },
+    {
+      "pixel": [10, 15],
+      "rgba": [0, 255, 0, 255]
+    },
+    {
+      "pixel": [16, 2],
+      "rgba": [255, 0, 0, 255]
+    },
+    {
+      "pixel": [18, 12],
+      "rgba": [0, 255, 0, 255]
+    }
+  ]
+}

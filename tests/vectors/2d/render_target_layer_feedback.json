@@ -1,0 +1,70 @@
+{
+  "name": "2d-render-target-layer-feedback",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888"
+  },
+  "render_targets": {
+    "group": {
+      "width": 16,
+      "height": 16,
+      "format": "RGBA8888"
+    }
+  },
+  "passes": [
+    {
+      "target": "group",
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 255]
+        },
+        {
+          "op": "begin_layer",
+          "bounds": [2, 2, 12, 12],
+          "opacity": 255,
+          "blend": "src_over"
+        },
+        {
+          "op": "fill_rect",
+          "rect": [0, 0, 16, 16],
+          "color": [32, 96, 224, 255],
+          "blend": "replace"
+        },
+        {
+          "op": "end_layer"
+        }
+      ]
+    },
+    {
+      "target": "final",
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 255]
+        },
+        {
+          "op": "blit",
+          "src": "group",
+          "src_rect": [0, 0, 16, 16],
+          "dst_rect": [8, 8, 16, 16],
+          "filter": "nearest",
+          "blend": "replace",
+          "alpha_mode": "straight"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [11, 11],
+      "rgba": [32, 96, 224, 255]
+    },
+    {
+      "pixel": [8, 8],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}
