@@ -1,0 +1,96 @@
+{
+  "name": "3d-render-target-texture-depth-feedback",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "render_targets": {
+    "tex_rt": {
+      "width": 4,
+      "height": 4,
+      "format": "RGBA8888",
+      "depth": true,
+      "stencil": true
+    }
+  },
+  "passes": [
+    {
+      "target": "tex_rt",
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 255],
+          "depth": 1.0,
+          "stencil": 0
+        },
+        {
+          "op": "draw_vertices",
+          "primitive": "triangles",
+          "vertices": [
+            [-1.0, -1.0, 0.25, 1.0, 0.0, 0.0, [64, 192, 128, 255]],
+            [1.0, -1.0, 0.25, 1.0, 1.0, 0.0, [64, 192, 128, 255]],
+            [-1.0, 1.0, 0.25, 1.0, 0.0, 1.0, [64, 192, 128, 255]],
+            [1.0, 1.0, 0.25, 1.0, 1.0, 1.0, [64, 192, 128, 255]]
+          ],
+          "indices": [0, 1, 2, 2, 1, 3],
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "replace",
+          "stencil": {
+            "enabled": true,
+            "func": "always",
+            "reference": 5,
+            "read_mask": 255,
+            "write_mask": 255,
+            "fail_op": "keep",
+            "depth_fail_op": "keep",
+            "pass_op": "replace"
+          }
+        }
+      ]
+    },
+    {
+      "target": "final",
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 255],
+          "depth": 1.0
+        },
+        {
+          "op": "draw_vertices",
+          "primitive": "triangles",
+          "vertices": [
+            [-0.8, -0.8, 0.3, 1.0, 0.0, 0.0, [255, 255, 255, 255]],
+            [0.8, -0.8, 0.3, 1.0, 1.0, 0.0, [255, 255, 255, 255]],
+            [0.0, 0.8, 0.3, 1.0, 0.5, 1.0, [255, 255, 255, 255]]
+          ],
+          "texture": "tex_rt",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "replace"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [16, 16],
+      "rgba": [64, 192, 128, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 1.0]
+    },
+    {
+      "pixel": [2, 2],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

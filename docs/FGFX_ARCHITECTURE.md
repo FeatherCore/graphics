@@ -1217,7 +1217,10 @@ correctness:
   path/stroke layers, point/line stencil reads, u32 indexed cull/transform
   behavior, and perspective textured clip/wrap behavior; Software Backend
   Completeness Closure v1 vectors for layer/state stack interlock and
-  point/line depth-stencil writes; check-all validates 96 scenes
+  point/line depth-stencil writes; Software Oracle Feedback Coverage v1
+  vectors for RGB565 render-target blit feedback, A8 render-target mask
+  feedback, affine/layer render-target feedback, and 3D depth/stencil texture
+  feedback; check-all validates 100 scenes
   NemaGFX-like Affine Blit v2 vector and golden baseline
   BlitAffine rotate/shear vector and golden baseline
 
@@ -1708,6 +1711,16 @@ write, and color-write mask. Rust also exposes additive `DisplayList` helpers
 for gradients, masks, blits, and direct vertex draws so generated vectors can
 exercise public validation paths. Two focused vectors raise the committed
 golden corpus to 96 scenes.
+
+Software Oracle Feedback Coverage v1 extends the same small-vector oracle
+strategy through multi-pass render-target feedback. The vector codegen now
+emits existing state, gradient, mask, affine blit, and direct vertex commands
+inside frame-graph passes through the public display-list helpers, rather than
+special-casing only simple pass commands. Four focused vectors cover RGB565
+offscreen blit feedback, A8 offscreen mask feedback, RGBA affine/layer replay
+feedback, and 3D offscreen color produced under depth/stencil before being
+sampled by a later textured draw. The committed golden corpus now contains
+100 scenes.
 ```
 
 ## Roadmap Snapshot
@@ -1729,8 +1742,9 @@ current correctness baseline:
   backend format/blend capability contract aligned across C and Rust
   planned fallback intervention rules covered by C/Rust contract tests
   software backend completeness closure v1 covered by shared 2D/3D vectors
-  96 committed golden scenes
-  C 12/12, Rust workspace 212 tests, check-all 96 scenes
+  render-target feedback coverage covered by shared 2D/3D vectors
+  100 committed golden scenes
+  C 12/12, Rust workspace 216 tests, check-all 100 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and

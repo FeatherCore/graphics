@@ -256,6 +256,24 @@
       "rgba8888_sha256": "75c8c0fa48d177c0f4f771b48af0a9db66af37d22d88a0d48e47a9fed443e3bf"
     },
     {
+      "name": "2d-render-target-a8-mask-feedback",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-render-target-a8-mask-feedback.ppm",
+      "ppm_sha256": "b8420908eafc6af1f465cc3df8139c74a891f9916997d9c68a3da6b8155d1a72",
+      "rgba8888_sha256": "4fc8c8cc8dc37673ecced81d0289aebab8b987e679a81b4b3a680166662c7118"
+    },
+    {
+      "name": "2d-render-target-affine-layer-feedback",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-render-target-affine-layer-feedback.ppm",
+      "ppm_sha256": "7d759b6196c8bc32d21e5a23f6bcf5901245d8e5500fbef646b076ddbb6d357c",
+      "rgba8888_sha256": "1383a0415a843a910aeb1a53dcdbdfb66600877839aa3e5459e7fdef872c6141"
+    },
+    {
       "name": "2d-render-target-blit-feedback",
       "profile": "fgfx-2d",
       "width": 32,
@@ -272,6 +290,15 @@
       "ppm": "2d-render-target-layer-feedback.ppm",
       "ppm_sha256": "9d64c8ec1b2e60300e930ab0c6aaea713ea3ba2d66dd0541de425d8a62e83ca0",
       "rgba8888_sha256": "7cfcd23c992151fa217ce788fdc489f3b16463fd10ffa379090f8235fe1f99b0"
+    },
+    {
+      "name": "2d-render-target-rgb565-blit-feedback",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-render-target-rgb565-blit-feedback.ppm",
+      "ppm_sha256": "ebe4a34127dc88f59b844df9d347644bdff84f9f166e3f540e37978970dd09bd",
+      "rgba8888_sha256": "d2a063deab53cbe7392e98536489f89f7c43c379334b1436b07c82d479c35a5e"
     },
     {
       "name": "2d-rounded-rect",
@@ -722,6 +749,15 @@
       "ppm": "3d-render-target-material-texture.ppm",
       "ppm_sha256": "2baea6b2288b5a9fea2706866a2d0d5d2f5c10d2f5a41dd4dba6f5b466b94b63",
       "rgba8888_sha256": "58d644a23e3a55ed95a2757d2b5d8c248cb8d6c74a741659a5781a60aa15c099"
+    },
+    {
+      "name": "3d-render-target-texture-depth-feedback",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-render-target-texture-depth-feedback.ppm",
+      "ppm_sha256": "b1be822bd6c01e6c15add6866a502861ab25f9f493505b4796aa54773ff171de",
+      "rgba8888_sha256": "be915391d4c86e1fb1de4dedbd2a71a738c6e4172c6b9094a3cc509413e7e62a"
     },
     {
       "name": "3d-stencil-color-mask",

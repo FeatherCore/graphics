@@ -1092,7 +1092,20 @@ def emit_c_multipass_command(lines: list[str], command: dict, idx: str,
     prefix = "  status = " if status_mode else "  assert("
     suffix = ";" if status_mode else " == FGFX_OK);"
     op = command["op"]
-    if op == "clear":
+    if op == "push_state":
+        lines.append(f"{prefix}fgfx_dl_push_state(&{list_var}){suffix}")
+    elif op == "pop_state":
+        lines.append(f"{prefix}fgfx_dl_pop_state(&{list_var}){suffix}")
+    elif op == "clip_rect":
+        r = command["rect"]
+        lines.append(f"{prefix}fgfx_dl_clip_rect(&{list_var}, (fgfx_rect_t){{{r[0]}, {r[1]}, {r[2]}, {r[3]}}}){suffix}")
+    elif op == "set_transform":
+        transform = f"state_transform_{idx}"
+        lines.append(f"  fgfx_transform2d_t {transform} = {transform_c(command.get('transform'))};")
+        lines.append(f"{prefix}fgfx_dl_set_transform(&{list_var}, {transform}){suffix}")
+    elif op == "set_opacity":
+        lines.append(f"{prefix}fgfx_dl_set_opacity(&{list_var}, {int(command['opacity'])}){suffix}")
+    elif op == "clear":
         lines.append(f"{prefix}fgfx_dl_clear(&{list_var}, {color_c(command['color']).replace('rgba', color_fn)}){suffix}")
     elif op == "fill_rect":
         r = command["rect"]
@@ -1104,6 +1117,21 @@ def emit_c_multipass_command(lines: list[str], command: dict, idx: str,
         lines.append(f"                                  {int(command.get('opacity', 255))}, {blend_c(command.get('blend'))}){suffix}")
     elif op == "end_layer":
         lines.append(f"{prefix}fgfx_dl_end_layer(&{list_var}){suffix}")
+    elif op == "gradient_rect":
+        r = command["rect"]
+        vertical = command.get("axis") == "vertical"
+        lines.append(f"{prefix}fgfx_dl_gradient_rect(&{list_var}, (fgfx_rect_t){{{r[0]}, {r[1]}, {r[2]}, {r[3]}}},")
+        lines.append(f"                                 {color_c(command['from']).replace('rgba', color_fn)},")
+        lines.append(f"                                 {color_c(command['to']).replace('rgba', color_fn)},")
+        lines.append(f"                                 {'true' if vertical else 'false'}, {blend_c(command.get('blend'))}){suffix}")
+    elif op == "mask_blend":
+        mr = command["mask_rect"]
+        dr = command["dst_rect"]
+        mask = surface_c(command["mask"], resources, render_targets)
+        lines.append(f"{prefix}fgfx_dl_mask_blend(&{list_var}, &{mask}, (fgfx_rect_t){{{mr[0]}, {mr[1]}, {mr[2]}, {mr[3]}}},")
+        lines.append(f"                              (fgfx_rect_t){{{dr[0]}, {dr[1]}, {dr[2]}, {dr[3]}}},")
+        lines.append(f"                              {color_c(command['color']).replace('rgba', color_fn)},")
+        lines.append(f"                              {blend_c(command.get('blend'))}){suffix}")
     elif op == "blit":
         sr = command["src_rect"]
         dr = command["dst_rect"]
@@ -1113,6 +1141,44 @@ def emit_c_multipass_command(lines: list[str], command: dict, idx: str,
         lines.append(f"{prefix}fgfx_dl_blit(&{list_var}, &{src}, (fgfx_rect_t){{{sr[0]}, {sr[1]}, {sr[2]}, {sr[3]}}},")
         lines.append(f"                        (fgfx_rect_t){{{dr[0]}, {dr[1]}, {dr[2]}, {dr[3]}}},")
         lines.append(f"                        {filter_name}, {blend_c(command.get('blend'))}, {alpha}){suffix}")
+    elif op == "blit_affine":
+        sr = command["src_rect"]
+        db = command["dst_bounds"]
+        src = surface_c(command["src"], resources, render_targets)
+        transform = f"transform_{idx}"
+        filter_name = "FGFX_FILTER_BILINEAR" if command.get("filter") == "bilinear" else "FGFX_FILTER_NEAREST"
+        alpha = "FGFX_ALPHA_PREMULTIPLIED" if command.get("alpha_mode") == "premultiplied" else "FGFX_ALPHA_STRAIGHT"
+        lines.append(f"  fgfx_transform2d_t {transform} = {transform_c(command.get('dst_to_src'))};")
+        lines.append(f"{prefix}fgfx_dl_blit_affine(&{list_var}, &{src}, (fgfx_rect_t){{{sr[0]}, {sr[1]}, {sr[2]}, {sr[3]}}},")
+        lines.append(f"                               (fgfx_rect_t){{{db[0]}, {db[1]}, {db[2]}, {db[3]}}},")
+        lines.append(f"                               {transform}, {filter_name},")
+        lines.append(f"                               {blend_c(command.get('blend'))}, {alpha}){suffix}")
+    elif op == "draw_vertices":
+        vertices = command["vertices"]
+        arr = f"vertices_{idx}"
+        state = emit_c_state(lines, command, idx)
+        indices = command.get("indices", [])
+        tex = surface_c(command["texture"], resources, render_targets) if command.get("texture") else "NULL"
+        lines.append(f"  fgfx_vertex_t {arr}[{len(vertices)}] = {{")
+        for v in vertices:
+            lines.append(f"    {vertex_c(v)},")
+        lines.append("  };")
+        if indices:
+            idx_arr = f"indices_{idx}"
+            values = ", ".join(f"{int(v)}u" for v in indices)
+            lines.append(f"  uint32_t {idx_arr}[{len(indices)}] = {{{values}}};")
+        else:
+            idx_arr = "NULL"
+        if command_uses_transform3d(command):
+            transform = transform3d_c(lines, command, idx)
+            lines.append(f"{prefix}fgfx_dl_draw_vertices_transform_ex(&{list_var}, {primitive_c(command['primitive'])},")
+            lines.append(f"                                               {arr}, {len(vertices)}, {idx_arr}, {len(indices)},")
+            lines.append(f"                                               {'&' + tex if tex != 'NULL' else 'NULL'}, &{transform}, &{state}){suffix}")
+        else:
+            mvp = mvp_c(lines, command, idx)
+            lines.append(f"{prefix}fgfx_dl_draw_vertices_ex(&{list_var}, {primitive_c(command['primitive'])},")
+            lines.append(f"                                     {arr}, {len(vertices)}, {idx_arr}, {len(indices)},")
+            lines.append(f"                                     {'&' + tex if tex != 'NULL' else 'NULL'}, {mvp}, &{state}){suffix}")
     elif op == "draw_mesh_material":
         state = emit_c_state(lines, command, idx)
         mesh = mesh_var(command["mesh"])
@@ -1156,7 +1222,18 @@ def emit_c_multipass_command(lines: list[str], command: dict, idx: str,
 def emit_rs_multipass_command(lines: list[str], command: dict, idx: str,
                               resources: dict, render_targets: dict) -> None:
     op = command["op"]
-    if op == "clear":
+    if op == "push_state":
+        lines.append("    list.push_state().unwrap();")
+    elif op == "pop_state":
+        lines.append("    list.pop_state().unwrap();")
+    elif op == "clip_rect":
+        r = command["rect"]
+        lines.append(f"    list.clip_rect(Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }});")
+    elif op == "set_transform":
+        lines.append(f"    list.set_transform({transform_rs(command.get('transform'))});")
+    elif op == "set_opacity":
+        lines.append(f"    list.set_opacity({int(command['opacity'])});")
+    elif op == "clear":
         lines.append(f"    list.clear({color_rs(command['color'])});")
     elif op == "fill_rect":
         r = command["rect"]
@@ -1168,6 +1245,24 @@ def emit_rs_multipass_command(lines: list[str], command: dict, idx: str,
         lines.append(f"        {int(command.get('opacity', 255))}, {blend_rs(command.get('blend'))}).unwrap();")
     elif op == "end_layer":
         lines.append("    list.end_layer().unwrap();")
+    elif op == "gradient_rect":
+        r = command["rect"]
+        vertical = command.get("axis") == "vertical"
+        lines.append("    list.gradient_rect(")
+        lines.append(f"        Rect {{ x: {r[0]}, y: {r[1]}, w: {r[2]}, h: {r[3]} }},")
+        lines.append(f"        {color_rs(command['from'])}, {color_rs(command['to'])},")
+        lines.append(f"        {'true' if vertical else 'false'}, {blend_rs(command.get('blend'))},")
+        lines.append("    );")
+    elif op == "mask_blend":
+        mr = command["mask_rect"]
+        dr = command["dst_rect"]
+        mask = surface_rs(command["mask"], resources, render_targets)
+        lines.append("    list.mask_blend(")
+        lines.append(f"        {mask}.clone(),")
+        lines.append(f"        Rect {{ x: {mr[0]}, y: {mr[1]}, w: {mr[2]}, h: {mr[3]} }},")
+        lines.append(f"        Rect {{ x: {dr[0]}, y: {dr[1]}, w: {dr[2]}, h: {dr[3]} }},")
+        lines.append(f"        {color_rs(command['color'])}, {blend_rs(command.get('blend'))},")
+        lines.append("    ).unwrap();")
     elif op == "blit":
         sr = command["src_rect"]
         dr = command["dst_rect"]
@@ -1180,6 +1275,47 @@ def emit_rs_multipass_command(lines: list[str], command: dict, idx: str,
         lines.append(f"        Rect {{ x: {dr[0]}, y: {dr[1]}, w: {dr[2]}, h: {dr[3]} }},")
         lines.append(f"        {filter_name}, {blend_rs(command.get('blend'))}, {alpha},")
         lines.append("    ).unwrap();")
+    elif op == "blit_affine":
+        sr = command["src_rect"]
+        db = command["dst_bounds"]
+        src = surface_rs(command["src"], resources, render_targets)
+        filter_name = "Filter::Bilinear" if command.get("filter") == "bilinear" else "Filter::Nearest"
+        alpha = "AlphaMode::Premultiplied" if command.get("alpha_mode") == "premultiplied" else "AlphaMode::Straight"
+        lines.append("    list.blit_affine(")
+        lines.append(f"        {src}.clone(),")
+        lines.append(f"        Rect {{ x: {sr[0]}, y: {sr[1]}, w: {sr[2]}, h: {sr[3]} }},")
+        lines.append(f"        Rect {{ x: {db[0]}, y: {db[1]}, w: {db[2]}, h: {db[3]} }},")
+        lines.append(f"        {transform_rs(command.get('dst_to_src'))},")
+        lines.append(f"        {filter_name}, {blend_rs(command.get('blend'))}, {alpha},")
+        lines.append("    );")
+    elif op == "draw_vertices":
+        state = emit_rs_state(lines, command, idx)
+        indices = ", ".join(f"{int(v)}u32" for v in command.get("indices", []))
+        texture = f"Some({surface_rs(command['texture'], resources, render_targets)}.clone())" if command.get("texture") else "None"
+        if command_uses_transform3d(command):
+            lines.append("    list.draw_vertices_transform(")
+            lines.append(f"        {primitive_rs(command['primitive'])},")
+            lines.append("        vec![")
+            for v in command["vertices"]:
+                lines.append(f"            {vertex_rs(v)},")
+            lines.append("        ],")
+            lines.append(f"        vec![{indices}],")
+            lines.append(f"        {texture},")
+            lines.append(f"        {transform3d_rs(command)},")
+            lines.append(f"        {state},")
+            lines.append("    ).unwrap();")
+        else:
+            lines.append("    list.draw_vertices(")
+            lines.append(f"        {primitive_rs(command['primitive'])},")
+            lines.append("        vec![")
+            for v in command["vertices"]:
+                lines.append(f"            {vertex_rs(v)},")
+            lines.append("        ],")
+            lines.append(f"        vec![{indices}],")
+            lines.append(f"        {texture},")
+            lines.append(f"        {mvp_rs(command)},")
+            lines.append(f"        {state},")
+            lines.append("    ).unwrap();")
     elif op == "draw_mesh_material":
         state = emit_rs_state(lines, command, idx)
         if command_uses_transform3d(command):
