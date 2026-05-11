@@ -1223,7 +1223,10 @@ correctness:
   feedback; Shape Fallback Oracle Closure v1 vectors for shape fallback state
   restore and styled shape fallback inside layers; OBJ Vector Adapter Sample
   v1 vector for a converted truncated-icosahedron mesh; check-all validates
-  103 scenes; OBJ Vector Adapter Fixture v1 covers source OBJ conversion
+  103 scenes; OBJ Vector Adapter Fixture v1 covers source OBJ conversion;
+  Software Oracle Vector Coverage v4 adds transform reset, line/stroke,
+  mask/gradient stack, vertex-array material, alpha/depth blend, and 3D layer
+  material edge vectors; check-all validates 109 scenes
   NemaGFX-like Affine Blit v2 vector and golden baseline
   BlitAffine rotate/shear vector and golden baseline
 
@@ -1745,6 +1748,13 @@ temporary vector, checks the converter's geometry/material/light contract, and
 runs all current codegen outputs against it. The fixture validates the
 asset-adapter path without turning OBJ loading into FGFX runtime behavior. The
 committed golden corpus remains 103 scenes.
+
+Software Oracle Vector Coverage v4 continues the small-vector strategy with
+three 2D and three 3D scenes: transform reset inside layered state stacks,
+line/stroke clipping under opacity and transform, mask/gradient state-stack
+interactions, mixed vertex-array material attributes, alpha/depth material
+blending, and material point/line/triangle draws inside a 3D layer. The
+committed golden corpus now contains 109 scenes.
 ```
 
 ## Roadmap Snapshot
@@ -1770,8 +1780,9 @@ current correctness baseline:
   shape fallback oracle closure covered by shared 2D vectors
   OBJ adapter sample covered by a shared 3D vector
   OBJ source fixture covered by a host-tool converter/codegen CTest
-  103 committed golden scenes
-  C 13/13, Rust workspace 222 tests, check-all 103 scenes
+  software oracle vector coverage v4 covered by shared 2D/3D vectors
+  109 committed golden scenes
+  C 13/13, Rust workspace 228 tests, check-all 109 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and

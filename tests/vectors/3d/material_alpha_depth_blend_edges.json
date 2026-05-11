@@ -1,0 +1,100 @@
+{
+  "name": "3d-material-alpha-depth-blend-edges",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "materials": {
+    "back": {
+      "mode": "solid_color",
+      "base_color": [180, 40, 40, 255]
+    },
+    "front_alpha": {
+      "mode": "solid_color",
+      "base_color": [40, 120, 240, 160]
+    },
+    "depth_fail_add": {
+      "mode": "solid_color",
+      "base_color": [80, 240, 80, 128]
+    }
+  },
+  "meshes": {
+    "wide": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.78, -0.74, 0.48, 1.0, 0.0, 0.0, [255, 255, 255, 255]],
+        [0.78, -0.74, 0.48, 1.0, 1.0, 0.0, [255, 255, 255, 255]],
+        [0.0, 0.78, 0.48, 1.0, 0.5, 1.0, [255, 255, 255, 255]]
+      ]
+    },
+    "front": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.52, -0.46, 0.30, 1.0, 0.0, 0.0, [255, 255, 255, 255]],
+        [0.52, -0.46, 0.30, 1.0, 1.0, 0.0, [255, 255, 255, 255]],
+        [0.0, 0.58, 0.30, 1.0, 0.5, 1.0, [255, 255, 255, 255]]
+      ]
+    },
+    "behind": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.42, -0.36, 0.70, 1.0, 0.0, 0.0, [255, 255, 255, 255]],
+        [0.42, -0.36, 0.70, 1.0, 1.0, 0.0, [255, 255, 255, 255]],
+        [0.0, 0.46, 0.70, 1.0, 0.5, 1.0, [255, 255, 255, 255]]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "wide",
+      "material": "back",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace"
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "front",
+      "material": "front_alpha",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": false,
+      "blend": "src_over"
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "behind",
+      "material": "depth_fail_add",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": false,
+      "blend": "add"
+    }
+  ],
+  "checks": [
+    {
+      "pixel_not": [16, 16],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 0.9]
+    },
+    {
+      "pixel": [2, 2],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

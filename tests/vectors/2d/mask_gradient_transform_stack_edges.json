@@ -1,0 +1,101 @@
+{
+  "name": "2d-mask-gradient-transform-stack-edges",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "mask_a8": {
+      "format": "A8",
+      "width": 4,
+      "height": 4,
+      "values": [
+        0, 96, 160, 255,
+        96, 160, 255, 64,
+        160, 255, 64, 128,
+        255, 64, 128, 192
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [2, 4, 10, 255]
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [4, 3, 23, 18]
+    },
+    {
+      "op": "concat_transform",
+      "transform": [65536, 0, 196608, 0, 65536, 131072]
+    },
+    {
+      "op": "set_opacity",
+      "opacity": 192
+    },
+    {
+      "op": "gradient_rect",
+      "rect": [0, 0, 12, 8],
+      "from": [240, 60, 30, 255],
+      "to": [30, 80, 240, 255],
+      "axis": "horizontal",
+      "blend": "src_over"
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "concat_transform",
+      "transform": [65536, 0, 524288, 0, 65536, 262144]
+    },
+    {
+      "op": "mask_blend",
+      "mask": "mask_a8",
+      "mask_rect": [0, 0, 4, 4],
+      "dst_rect": [0, 0, 8, 8],
+      "color": [40, 220, 90, 255],
+      "blend": "add"
+    },
+    {
+      "op": "pop_state"
+    },
+    {
+      "op": "reset_transform"
+    },
+    {
+      "op": "gradient_rect",
+      "rect": [6, 16, 16, 5],
+      "from": [20, 20, 80, 255],
+      "to": [120, 240, 140, 255],
+      "axis": "vertical",
+      "blend": "src_over"
+    },
+    {
+      "op": "pop_state"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [2, 4, 10, 255]
+    },
+    {
+      "pixel_not": [5, 3],
+      "rgba": [2, 4, 10, 255]
+    },
+    {
+      "pixel_not": [13, 7],
+      "rgba": [2, 4, 10, 255]
+    },
+    {
+      "pixel_not": [8, 18],
+      "rgba": [2, 4, 10, 255]
+    }
+  ]
+}

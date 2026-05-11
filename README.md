@@ -64,8 +64,11 @@ OBJ Vector Adapter Sample v1 adds a host-side OBJ-to-vector converter and a
 truncated-icosahedron 3D software-oracle sample using flat normals, a solid
 Lambert material, and generated smoke checks. OBJ Vector Adapter Fixture v1
 adds the source OBJ as a small host-tool fixture plus a converter/codegen CTest.
-The latest verified gate is C 13/13, Rust workspace 222 tests, and `check-all`
-103 scenes.
+Software Oracle Vector Coverage v4 adds six more focused 2D/3D vectors for
+transform reset, line/stroke clipping, mask/gradient state stacks, vertex-array
+material attributes, alpha/depth blending, and 3D layer material edges. The
+latest verified gate is C 13/13, Rust workspace 228 tests, and `check-all`
+109 scenes.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
@@ -443,6 +446,10 @@ truncated-icosahedron vector/golden scene and raises the committed corpus to
 103 scenes.
 OBJ Vector Adapter Fixture v1 adds the source OBJ test fixture and a
 converter/codegen regression without changing the committed golden corpus.
+Software Oracle Vector Coverage v4 adds six targeted vectors for transform
+reset, line/stroke clipping, mask/gradient state stacks, mixed vertex-array
+material attributes, alpha/depth blending, and 3D layer material edges, raising
+the committed corpus to 109 scenes.
 Ordered Frame Graph / Multi-Pass API v1 does not add scenes; it productizes the
 existing multi-pass behavior and keeps that corpus unchanged.
 The default renderer, vector dump, and SDL viewer remain on the full software

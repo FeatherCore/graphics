@@ -1,0 +1,113 @@
+{
+  "name": "3d-layer-point-line-material-edges",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "materials": {
+    "lit": {
+      "mode": "solid_color",
+      "base_color": [190, 170, 120, 255],
+      "shading": "lambert"
+    },
+    "accent": {
+      "mode": "solid_color",
+      "base_color": [40, 170, 240, 220]
+    }
+  },
+  "meshes": {
+    "tri": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.68, -0.62, 0.30, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.68, -0.62, 0.30, 1.0, 1.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.0, 0.70, 0.30, 1.0, 0.5, 1.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    },
+    "line": {
+      "primitive": "lines",
+      "vertices": [
+        [-0.85, -0.10, 0.20, 1.0, 0.0, 0.0, [255, 255, 255, 255]],
+        [0.85, 0.40, 0.20, 1.0, 1.0, 0.0, [255, 255, 255, 255]]
+      ]
+    },
+    "points": {
+      "primitive": "points",
+      "vertices": [
+        [-0.42, 0.44, 0.10, 1.0, 0.0, 0.0, [255, 255, 255, 255]],
+        [0.46, -0.36, 0.10, 1.0, 0.0, 0.0, [255, 255, 255, 255]]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [3, 4, 8, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "clip_rect",
+      "rect": [5, 4, 22, 22]
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [4, 4, 24, 24],
+      "opacity": 200,
+      "blend": "src_over"
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "tri",
+      "material": "lit",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace",
+      "ambient_light": [24, 24, 24, 255],
+      "lights": [
+        {
+          "type": "directional",
+          "direction": [0.0, 0.0, 1.0],
+          "color": [255, 255, 255, 255]
+        }
+      ]
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "line",
+      "material": "accent",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "lequal",
+      "depth_write": false,
+      "blend": "add"
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "points",
+      "material": "accent",
+      "mvp": "identity",
+      "cull": "none",
+      "depth_func": "always",
+      "depth_write": false,
+      "blend": "src_over"
+    },
+    {
+      "op": "end_layer"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [3, 3],
+      "rgba": [3, 4, 8, 255]
+    },
+    {
+      "pixel_not": [16, 16],
+      "rgba": [3, 4, 8, 255]
+    }
+  ]
+}

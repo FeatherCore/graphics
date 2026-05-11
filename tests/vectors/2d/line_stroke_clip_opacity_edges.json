@@ -1,0 +1,79 @@
+{
+  "name": "2d-line-stroke-clip-opacity-edges",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [8, 8, 12, 255]
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [3, 3, 24, 17]
+    },
+    {
+      "op": "set_opacity",
+      "opacity": 176
+    },
+    {
+      "op": "set_transform",
+      "transform": [65536, 0, 131072, 0, 65536, 65536]
+    },
+    {
+      "op": "line",
+      "from": [0, 5],
+      "to": [26, 5],
+      "color": [230, 30, 30, 255],
+      "blend": "src_over"
+    },
+    {
+      "op": "stroke_rect",
+      "rect": [3, 8, 12, 7],
+      "thickness": 2,
+      "color": [40, 210, 70, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "line_styled",
+      "from": [3, 17],
+      "to": [23, 11],
+      "stroke_style": {
+        "thickness": 3,
+        "cap": "square",
+        "join": "miter",
+        "dash": [4, 2],
+        "dash_phase": 1
+      },
+      "color": [60, 100, 240, 255],
+      "blend": "add"
+    },
+    {
+      "op": "pop_state"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 6],
+      "rgba": [8, 8, 12, 255]
+    },
+    {
+      "pixel_not": [8, 6],
+      "rgba": [8, 8, 12, 255]
+    },
+    {
+      "pixel_not": [8, 10],
+      "rgba": [8, 8, 12, 255]
+    },
+    {
+      "pixel": [29, 20],
+      "rgba": [8, 8, 12, 255]
+    }
+  ]
+}
