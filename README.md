@@ -70,8 +70,12 @@ material attributes, alpha/depth blending, and 3D layer material edges. The
 Fallback Diagnostics Ergonomics v1 makes planned fallback diagnostics easier
 to audit by naming C/Rust trace flag bits for plan overflow, pass fallback
 kind, layer fallback, fallback-surface cache hints, and stable cache keys; tests
-also assert cache, downgrade, unsupported, and layer workspace stats. The latest
-verified gate is C 13/13, Rust workspace 229 tests, and `check-all` 109 scenes.
+also assert cache, downgrade, unsupported, and layer workspace stats.
+Diagnostic Artifact Ergonomics v1 adds opt-in C/Rust JSON dumps beside the
+golden check artifacts, so trace, plan, cost, barrier, and fallback data can be
+audited without changing the committed PPM/hash baseline. The latest verified
+gate is C 13/13, Rust workspace 229 tests, `check-all` 109 scenes, and
+`check-all --diag` 109 normalized diagnostic artifacts.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
@@ -457,6 +461,9 @@ Fallback Diagnostics Ergonomics v1 does not add scenes; it fixes the trace flag
 contract for planner overflow, pass fallback classification, layer fallback,
 fallback-surface cache hints, stable cache keys, and synthetic composite fields
 while keeping the software oracle corpus unchanged.
+Diagnostic Artifact Ergonomics v1 also keeps the corpus unchanged; it adds
+`--diag-json` and `--diag-dir` to the C/Rust vector dump tools plus
+`fgfx_golden.py check-all --diag` for generated diagnostics comparison.
 Ordered Frame Graph / Multi-Pass API v1 does not add scenes; it productizes the
 existing multi-pass behavior and keeps that corpus unchanged.
 The default renderer, vector dump, and SDL viewer remain on the full software
@@ -479,7 +486,10 @@ verification artifacts under `build/golden-check/clang` and
 inspected after each run. Each directory contains `manifest.actual.json`, and
 `check-all` also writes `build/golden-check/manifest.compare.json` to prove
 Clang/C, Rust, and the committed manifest all agree. Use `--out-dir <dir>` to
-override that location.
+override that location. Add `--diag` to `check-all` to also emit
+`*.diag.json` files under the C/Rust artifact directories plus
+`build/golden-check/diagnostics.compare.json`; these diagnostics are generated
+audit artifacts and are not committed as golden files.
 
 Optional SDL host vector viewer:
 

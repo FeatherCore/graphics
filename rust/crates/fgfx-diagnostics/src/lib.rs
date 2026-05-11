@@ -406,7 +406,7 @@ mod tests {
                     && event.op_index == 0
             })
             .unwrap();
-        assert_eq!(source_access.command_kind, 9);
+        assert_eq!(source_access.command_kind, 14);
         assert_eq!(source_access.count, 0);
         assert_eq!(source_access.flags, 1);
 
@@ -417,7 +417,7 @@ mod tests {
             .unwrap();
         assert_eq!(hazard.pass_index, 1);
         assert_eq!(hazard.op_index, 0);
-        assert_eq!(hazard.command_kind, 9);
+        assert_eq!(hazard.command_kind, 14);
         assert_eq!(hazard.count, 0);
         assert_eq!(hazard.flags, 2);
 

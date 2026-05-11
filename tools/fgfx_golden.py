@@ -29,6 +29,16 @@ def scene_file_name(name: str) -> str:
     return "".join(keep)
 
 
+def scene_diag_name(name: str) -> str:
+    keep = []
+    for ch in f"{name}.diag.json":
+        if ch.isalnum() or ch in "-_.":
+            keep.append(ch)
+        else:
+            keep.append("_")
+    return "".join(keep)
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as f:
@@ -71,6 +81,17 @@ def run_dump(dump_tool: Path, scene: str, ppm_path: Path, raw_path: Path) -> Non
         str(ppm_path),
         "--raw-rgba",
         str(raw_path),
+    ]
+    subprocess.run(cmd, cwd=ROOT, check=True)
+
+
+def run_diag(dump_tool: Path, scene: str, diag_path: Path) -> None:
+    cmd = [
+        str(dump_tool),
+        "--scene",
+        scene,
+        "--diag-json",
+        str(diag_path),
     ]
     subprocess.run(cmd, cwd=ROOT, check=True)
 
@@ -252,7 +273,76 @@ def write_compare_manifest(out_dir: Path, clang_actual: dict,
     print(f"Compare manifest: {compare_path}")
 
 
-def check_all(c_dump: Path, rust_dump: Path, out_dir: Path) -> None:
+def normalize_diagnostics(diag: dict) -> dict:
+    normalized = json.loads(json.dumps(diag, sort_keys=True))
+    normalized.pop("implementation", None)
+    return normalized
+
+
+def check_diagnostics(c_dump: Path, rust_dump: Path, out_dir: Path) -> None:
+    manifest = load_manifest()
+    scenes = manifest.get("scenes", [])
+    clang_dir = out_dir / "clang"
+    rust_dir = out_dir / "rust"
+    compare_scenes = []
+
+    clang_dir.mkdir(parents=True, exist_ok=True)
+    rust_dir.mkdir(parents=True, exist_ok=True)
+
+    for scene in scenes:
+        name = scene["name"]
+        diag_name = scene_diag_name(name)
+        c_diag = clang_dir / diag_name
+        r_diag = rust_dir / diag_name
+
+        run_diag(c_dump, name, c_diag)
+        run_diag(rust_dump, name, r_diag)
+
+        with c_diag.open("r", encoding="utf-8") as f:
+            clang_json = json.load(f)
+        with r_diag.open("r", encoding="utf-8") as f:
+            rust_json = json.load(f)
+
+        clang_normalized = normalize_diagnostics(clang_json)
+        rust_normalized = normalize_diagnostics(rust_json)
+        diagnostics_match = clang_normalized == rust_normalized
+        if not diagnostics_match:
+            raise SystemExit(f"{name} diagnostics do not match")
+
+        compare_scenes.append(
+            {
+                "name": name,
+                "profile": scene["profile"],
+                "diag_json": diag_name,
+                "clang_diag_sha256": sha256_file(c_diag),
+                "rust_diag_sha256": sha256_file(r_diag),
+                "normalized_sha256": hashlib.sha256(
+                    json.dumps(clang_normalized, sort_keys=True).encode("utf-8")
+                ).hexdigest(),
+                "diagnostics_match": diagnostics_match,
+            }
+        )
+
+    compare = {
+        "version": 1,
+        "format": "FGFX generated diagnostics C/Rust normalized comparison",
+        "strict": True,
+        "scene_count": len(compare_scenes),
+        "diagnostics_match": all(
+            scene["diagnostics_match"] for scene in compare_scenes
+        ),
+        "scenes": compare_scenes,
+    }
+    compare_path = out_dir / "diagnostics.compare.json"
+    compare_path.write_text(
+        json.dumps(compare, indent=2) + "\n", encoding="utf-8"
+    )
+    print(f"Diagnostics check passed for {len(compare_scenes)} scenes")
+    print(f"Diagnostics compare manifest: {compare_path}")
+
+
+def check_all(c_dump: Path, rust_dump: Path, out_dir: Path,
+              diag: bool = False) -> None:
     if out_dir.exists():
         compare_path = out_dir / "manifest.compare.json"
         if compare_path.exists():
@@ -261,6 +351,8 @@ def check_all(c_dump: Path, rust_dump: Path, out_dir: Path) -> None:
     clang_actual = check_golden(c_dump, out_dir / "clang")
     rust_actual = check_golden(rust_dump, out_dir / "rust")
     write_compare_manifest(out_dir, clang_actual, rust_actual)
+    if diag:
+        check_diagnostics(c_dump, rust_dump, out_dir)
 
 
 def existing_tool(path: str) -> Path:
@@ -294,6 +386,7 @@ def main() -> None:
                                required=True)
     check_all_cmd.add_argument("--out-dir", type=Path,
                                default=DEFAULT_CHECK_DIR)
+    check_all_cmd.add_argument("--diag", action="store_true")
 
     args = parser.parse_args()
     if args.cmd == "update":
@@ -307,7 +400,7 @@ def main() -> None:
         out_dir = args.out_dir
         if not out_dir.is_absolute():
             out_dir = ROOT / out_dir
-        check_all(args.c_dump, args.rust_dump, out_dir)
+        check_all(args.c_dump, args.rust_dump, out_dir, args.diag)
 
 
 if __name__ == "__main__":

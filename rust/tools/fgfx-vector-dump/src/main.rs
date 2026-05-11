@@ -14,14 +14,16 @@ mod generated_scenes {
 
 fn usage(program: &str) {
     eprintln!(
-        "Usage: {program} [--list] [--scene NAME] [--dump FILE] [--dump-dir DIR] [--raw-rgba FILE]\n\
+        "Usage: {program} [--list] [--scene NAME] [--dump FILE] [--dump-dir DIR] [--raw-rgba FILE] [--diag-json FILE] [--diag-dir DIR]\n\
          \n\
          Options:\n\
            --list          List generated vector scenes and exit.\n\
            --scene NAME    Select a scene by name.\n\
            --dump FILE     Render selected scene to a PPM/P6 file.\n\
            --dump-dir DIR  Render all scenes to PPM/P6 files in DIR.\n\
-           --raw-rgba FILE Render selected scene to raw RGBA8888 bytes."
+           --raw-rgba FILE Render selected scene to raw RGBA8888 bytes.\n\
+           --diag-json FILE Write selected scene diagnostics JSON.\n\
+           --diag-dir DIR  Write all scene diagnostics JSON files in DIR."
     );
 }
 
@@ -40,6 +42,8 @@ struct DumpArgs {
     dump: Option<PathBuf>,
     dump_dir: Option<PathBuf>,
     raw_rgba: Option<PathBuf>,
+    diag_json: Option<PathBuf>,
+    diag_dir: Option<PathBuf>,
 }
 
 fn parse_args() -> Result<DumpArgs, i32> {
@@ -52,6 +56,8 @@ fn parse_args() -> Result<DumpArgs, i32> {
     let mut dump = None;
     let mut dump_dir = None;
     let mut raw_rgba = None;
+    let mut diag_json = None;
+    let mut diag_dir = None;
 
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -84,6 +90,20 @@ fn parse_args() -> Result<DumpArgs, i32> {
                 };
                 raw_rgba = Some(PathBuf::from(value));
             }
+            "--diag-json" => {
+                let Some(value) = args.next() else {
+                    usage(&program);
+                    return Err(1);
+                };
+                diag_json = Some(PathBuf::from(value));
+            }
+            "--diag-dir" => {
+                let Some(value) = args.next() else {
+                    usage(&program);
+                    return Err(1);
+                };
+                diag_dir = Some(PathBuf::from(value));
+            }
             _ => {
                 usage(&program);
                 return Err(1);
@@ -97,11 +117,27 @@ fn parse_args() -> Result<DumpArgs, i32> {
         dump,
         dump_dir,
         raw_rgba,
+        diag_json,
+        diag_dir,
     })
 }
 
 fn scene_dump_name(scene_name: &str) -> PathBuf {
     let name: String = format!("{scene_name}.ppm")
+        .chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' || ch == '.' {
+                ch
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    PathBuf::from(name)
+}
+
+fn scene_diag_name(scene_name: &str) -> PathBuf {
+    let name: String = format!("{scene_name}.diag.json")
         .chars()
         .map(|ch| {
             if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' || ch == '.' {
@@ -185,6 +221,22 @@ fn dump_all_scenes(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn write_diag_scene(index: usize, path: &Path) -> Result<(), String> {
+    let json = (generated_scenes::VECTOR_SCENES[index].diagnostics)("rust")?;
+    ensure_parent(path)?;
+    fs::write(path, json).map_err(|err| err.to_string())?;
+    println!("Wrote {}", path.display());
+    Ok(())
+}
+
+fn dump_all_diagnostics(dir: &Path) -> Result<(), String> {
+    fs::create_dir_all(dir).map_err(|err| err.to_string())?;
+    for (index, scene) in generated_scenes::VECTOR_SCENES.iter().enumerate() {
+        write_diag_scene(index, &dir.join(scene_diag_name(scene.name)))?;
+    }
+    Ok(())
+}
+
 fn main() {
     let args = match parse_args() {
         Ok(args) => args,
@@ -210,8 +262,12 @@ fn main() {
     };
 
     if let Some(dir) = args.dump_dir {
-        if args.dump.is_some() || args.raw_rgba.is_some() {
-            eprintln!("--dump-dir cannot be combined with --dump or --raw-rgba");
+        if args.dump.is_some()
+            || args.raw_rgba.is_some()
+            || args.diag_json.is_some()
+            || args.diag_dir.is_some()
+        {
+            eprintln!("--dump-dir cannot be combined with selected-scene dumps or --diag-dir");
             std::process::exit(1);
         }
 
@@ -222,13 +278,35 @@ fn main() {
         return;
     }
 
-    if args.dump.is_none() && args.raw_rgba.is_none() {
+    if let Some(dir) = args.diag_dir {
+        if args.dump.is_some() || args.raw_rgba.is_some() || args.diag_json.is_some() {
+            eprintln!("--diag-dir cannot be combined with selected-scene dumps");
+            std::process::exit(1);
+        }
+
+        if let Err(err) = dump_all_diagnostics(&dir) {
+            eprintln!("diagnostics dump failed: {err}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
+    if args.dump.is_none() && args.raw_rgba.is_none() && args.diag_json.is_none() {
         usage("fgfx-vector-dump");
         std::process::exit(1);
     }
 
-    if let Err(err) = dump_scene(scene_index, args.dump.as_deref(), args.raw_rgba.as_deref()) {
-        eprintln!("dump failed: {err}");
-        std::process::exit(1);
+    if args.dump.is_some() || args.raw_rgba.is_some() {
+        if let Err(err) = dump_scene(scene_index, args.dump.as_deref(), args.raw_rgba.as_deref()) {
+            eprintln!("dump failed: {err}");
+            std::process::exit(1);
+        }
+    }
+
+    if let Some(path) = args.diag_json.as_deref() {
+        if let Err(err) = write_diag_scene(scene_index, path) {
+            eprintln!("diagnostics dump failed: {err}");
+            std::process::exit(1);
+        }
     }
 }

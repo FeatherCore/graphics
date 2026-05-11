@@ -970,7 +970,11 @@ committed manifest and PPMs. `check-all` runs both sides, writes
 the committed manifest match. No tolerance is used. Check runs keep the latest
 generated PPM/RGBA artifacts in `build/golden-check/clang` and
 `build/golden-check/rust` by default, so rendered verification output remains
-available for inspection after each run.
+available for inspection after each run. `check-all --diag` additionally emits
+generated `*.diag.json` trace/plan/cost artifacts beside those outputs and
+writes `build/golden-check/diagnostics.compare.json` after normalized C/Rust
+comparison. These diagnostics are review artifacts, not committed golden
+baselines.
 
 ## Host Simulation
 
@@ -1765,6 +1769,14 @@ software, independent prerender, and layer fallback outcomes, and fallback
 surface events expose cache hint plus stable cache-key bits. C/Rust tests also
 assert synthetic composite fields and executor stats for cache hit/miss/store
 failure, downgrade, unsupported, and layer workspace paths.
+
+Diagnostic Artifact Ergonomics v1 keeps the 109-scene corpus unchanged and
+adds generated C/Rust diagnostics JSON beside the golden check output. The C
+and Rust vector dump tools now accept `--diag-json` for a selected scene and
+`--diag-dir` for bulk dumps. `fgfx_golden.py check-all --diag` writes
+`build/golden-check/diagnostics.compare.json` after normalized comparison, so
+trace event order, plan stats, costs, barrier fields, and fallback data can be
+audited without making diagnostics part of the committed pixel baseline.
 ```
 
 ## Roadmap Snapshot
@@ -1792,6 +1804,7 @@ current correctness baseline:
   OBJ source fixture covered by a host-tool converter/codegen CTest
   software oracle vector coverage v4 covered by shared 2D/3D vectors
   fallback diagnostics ergonomics covered by C/Rust trace and stats tests
+  diagnostic artifact dumps covered by C/Rust normalized check-all --diag
   109 committed golden scenes
   C 13/13, Rust workspace 229 tests, check-all 109 scenes
   check-all artifacts under build/golden-check/
@@ -1890,8 +1903,8 @@ frame graph evolution:
   only after validation and hazards are solid
 
 diagnostic artifacts:
-  make trace/plan/cost/hazard/barrier outputs easy to inspect beside golden
-  pixel artifacts
+  trace/plan/cost/hazard/barrier JSON artifacts generated beside golden pixel
+  artifacts by check-all --diag
 ```
 
 Long-term plan:

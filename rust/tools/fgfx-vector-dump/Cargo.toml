@@ -8,6 +8,7 @@ repository = "https://github.com/FeatherCore/graphics"
 [dependencies]
 fgfx-core = { path = "../../crates/fgfx-core" }
 fgfx-backends = { path = "../../crates/fgfx-backends" }
+fgfx-diagnostics = { path = "../../crates/fgfx-diagnostics" }
 
 [[bin]]
 name = "fgfx-vector-dump"

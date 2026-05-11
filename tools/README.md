@@ -184,6 +184,7 @@ Current golden commands:
 ```sh
 python3 tools/fgfx_golden.py update --c-dump build/clang/fgfx_vector_dump --rust-dump rust/tools/fgfx-vector-dump/target/debug/fgfx-vector-dump
 python3 tools/fgfx_golden.py check-all --c-dump build/clang/fgfx_vector_dump --rust-dump rust/tools/fgfx-vector-dump/target/debug/fgfx-vector-dump
+python3 tools/fgfx_golden.py check-all --diag --c-dump build/clang/fgfx_vector_dump --rust-dump rust/tools/fgfx-vector-dump/target/debug/fgfx-vector-dump
 ```
 
 Golden PPMs under `tests/golden/` are committed on purpose. Other PPMs remain
@@ -192,7 +193,11 @@ under `build/golden-check/clang` and `build/golden-check/rust` by default;
 each directory receives `manifest.actual.json` with generated hashes, and
 `check-all` writes `build/golden-check/manifest.compare.json` with the strict
 Clang/C vs Rust vs committed-manifest comparison. Pass `--out-dir <dir>` to put
-the generated PPM/RGBA files somewhere else.
+the generated PPM/RGBA files somewhere else. With `--diag`, `check-all` also
+drives the C/Rust vector dump tools through `--diag-json`, writes generated
+`*.diag.json` files beside those artifacts, and writes
+`diagnostics.compare.json` after normalized comparison. Diagnostic JSON is an
+audit artifact and should stay under `build/`.
 
 Planner tests are normal unit tests, not separate tools. Dirty region and tile
 analysis should never change golden pixels; run the golden checks after planner

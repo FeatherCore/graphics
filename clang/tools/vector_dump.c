@@ -12,14 +12,16 @@
 static void usage(const char *progname)
 {
   fprintf(stderr,
-          "Usage: %s [--list] [--scene NAME] [--dump FILE] [--dump-dir DIR] [--raw-rgba FILE]\n"
+          "Usage: %s [--list] [--scene NAME] [--dump FILE] [--dump-dir DIR] [--raw-rgba FILE] [--diag-json FILE] [--diag-dir DIR]\n"
           "\n"
           "Options:\n"
           "  --list          List generated vector scenes and exit.\n"
           "  --scene NAME    Select a scene by name.\n"
           "  --dump FILE     Render selected scene to a PPM/P6 file.\n"
           "  --dump-dir DIR  Render all scenes to PPM/P6 files in DIR.\n"
-          "  --raw-rgba FILE Render selected scene to raw RGBA8888 bytes.\n",
+          "  --raw-rgba FILE Render selected scene to raw RGBA8888 bytes.\n"
+          "  --diag-json FILE Write selected scene diagnostics JSON.\n"
+          "  --diag-dir DIR  Write all scene diagnostics JSON files in DIR.\n",
           progname);
 }
 
@@ -69,6 +71,23 @@ static void scene_dump_name(const fgfx_vector_scene_info_t *scene,
   size_t i;
 
   snprintf(buffer, buffer_size, "%s.ppm", scene->name);
+  for (i = 0; buffer[i] != '\0'; i++)
+    {
+      char c = buffer[i];
+      if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+            (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.'))
+        {
+          buffer[i] = '_';
+        }
+    }
+}
+
+static void scene_diag_name(const fgfx_vector_scene_info_t *scene,
+                            char *buffer, size_t buffer_size)
+{
+  size_t i;
+
+  snprintf(buffer, buffer_size, "%s.diag.json", scene->name);
   for (i = 0; buffer[i] != '\0'; i++)
     {
       char c = buffer[i];
@@ -259,12 +278,63 @@ static int dump_all_scenes(const char *dir)
   return 0;
 }
 
+static int write_diag_scene(size_t index, const char *path)
+{
+  FILE *fp;
+  fgfx_status_t status;
+
+  ensure_parent_dirs(path);
+  fp = fopen(path, "wb");
+  if (fp == NULL)
+    {
+      perror(path);
+      return -1;
+    }
+
+  status = fgfx_vector_scene_diagnostics(index, fp, "clang");
+  if (fclose(fp) != 0)
+    {
+      return -1;
+    }
+  if (status != FGFX_OK)
+    {
+      fprintf(stderr, "Scene diagnostics failed: %d\n", status);
+      return -1;
+    }
+
+  printf("Wrote %s\n", path);
+  return 0;
+}
+
+static int dump_all_diagnostics(const char *dir)
+{
+  size_t i;
+
+  for (i = 0; i < fgfx_vector_scene_count(); i++)
+    {
+      const fgfx_vector_scene_info_t *scene = fgfx_vector_scene_info(i);
+      char file[512];
+      char name[256];
+
+      scene_diag_name(scene, name, sizeof(name));
+      snprintf(file, sizeof(file), "%s/%s", dir, name);
+      if (write_diag_scene(i, file) != 0)
+        {
+          return -1;
+        }
+    }
+
+  return 0;
+}
+
 int main(int argc, char **argv)
 {
   const char *scene_name = NULL;
   const char *dump_path = NULL;
   const char *dump_dir = NULL;
   const char *raw_path = NULL;
+  const char *diag_path = NULL;
+  const char *diag_dir = NULL;
   bool list_only = false;
   size_t scene_index = 0;
   int i;
@@ -290,6 +360,14 @@ int main(int argc, char **argv)
       else if (strcmp(argv[i], "--raw-rgba") == 0 && i + 1 < argc)
         {
           raw_path = argv[++i];
+        }
+      else if (strcmp(argv[i], "--diag-json") == 0 && i + 1 < argc)
+        {
+          diag_path = argv[++i];
+        }
+      else if (strcmp(argv[i], "--diag-dir") == 0 && i + 1 < argc)
+        {
+          diag_dir = argv[++i];
         }
       else
         {
@@ -319,20 +397,43 @@ int main(int argc, char **argv)
 
   if (dump_dir != NULL)
     {
-      if (dump_path != NULL || raw_path != NULL)
+      if (dump_path != NULL || raw_path != NULL || diag_path != NULL ||
+          diag_dir != NULL)
         {
-          fprintf(stderr, "--dump-dir cannot be combined with --dump or --raw-rgba\n");
+          fprintf(stderr, "--dump-dir cannot be combined with selected-scene dumps or --diag-dir\n");
           return 1;
         }
 
       return dump_all_scenes(dump_dir) == 0 ? 0 : 1;
     }
 
-  if (dump_path == NULL && raw_path == NULL)
+  if (diag_dir != NULL)
+    {
+      if (dump_path != NULL || raw_path != NULL || diag_path != NULL)
+        {
+          fprintf(stderr, "--diag-dir cannot be combined with selected-scene dumps\n");
+          return 1;
+        }
+
+      return dump_all_diagnostics(diag_dir) == 0 ? 0 : 1;
+    }
+
+  if (dump_path == NULL && raw_path == NULL && diag_path == NULL)
     {
       usage(argv[0]);
       return 1;
     }
 
-  return dump_scene(scene_index, dump_path, raw_path) == 0 ? 0 : 1;
+  if ((dump_path != NULL || raw_path != NULL) &&
+      dump_scene(scene_index, dump_path, raw_path) != 0)
+    {
+      return 1;
+    }
+
+  if (diag_path != NULL && write_diag_scene(scene_index, diag_path) != 0)
+    {
+      return 1;
+    }
+
+  return 0;
 }

@@ -1386,7 +1386,8 @@ def multipass_target_expr(name: str | None, final_name: str, render_targets: dic
 
 
 def emit_c_multipass_body(lines: list[str], vector: dict, status_mode: bool,
-                          external_pixels: bool) -> None:
+                          external_pixels: bool,
+                          diag_capture: bool = False) -> None:
     target = vector["target"]
     width = int(target["width"])
     height = int(target["height"])
@@ -1503,6 +1504,8 @@ def emit_c_multipass_body(lines: list[str], vector: dict, status_mode: bool,
 
     lines.append("  graph.passes = graph_passes;")
     lines.append(f"  graph.pass_count = {len(passes)};")
+    if diag_capture:
+        lines.append("  fgfx_scene_diag_capture_graph(&graph);")
     if status_mode:
         lines.append("  status = fgfx_context_render_frame_graph(&ctx, &graph);")
         lines.append(f"  for (i = 0; i < {len(passes)}; i++)")
@@ -1528,7 +1531,8 @@ def emit_c_multipass_body(lines: list[str], vector: dict, status_mode: bool,
                 lines.append(f"  assert({target_expr}.generation != 0u);")
 
 
-def emit_rs_multipass_body(lines: list[str], vector: dict) -> None:
+def emit_rs_multipass_body(lines: list[str], vector: dict,
+                           diag_capture: bool = False) -> None:
     target = vector["target"]
     width = int(target["width"])
     height = int(target["height"])
@@ -1556,6 +1560,33 @@ def emit_rs_multipass_body(lines: list[str], vector: dict) -> None:
             + [layer_workspace_bytes_for_target(rt) for rt in render_targets.values()]
         )
         lines.append(f"    let mut layer_workspace = LayerWorkspace::new({max_layer_bytes});")
+
+    if diag_capture:
+        lines.append("    {")
+        for pass_index, render_pass in enumerate(vector["passes"]):
+            emit_rs_pass_textures(lines, render_pass.get("textures", {}))
+            emit_rs_materials(lines, render_pass.get("materials", {}))
+            lines.append("    let mut list = DisplayList::default();")
+            for idx, command in enumerate(render_pass.get("commands", [])):
+                emit_rs_multipass_command(lines, command, f"{pass_index}_{idx}",
+                                          resources, render_targets)
+            lines.append(f"    let diag_list_{pass_index} = list;")
+        lines.append("    let mut diag_passes = Vec::new();")
+        for pass_index, render_pass in enumerate(vector["passes"]):
+            target_name = render_pass.get("target")
+            target_expr = multipass_target_expr(target_name, "final", render_targets)
+            if pass_has_layers(render_pass):
+                lines.append(
+                    f"    diag_passes.push(FrameGraphPass::new(&mut {target_expr}, diag_list_{pass_index})"
+                )
+                lines.append("        .with_layer_workspace(&mut layer_workspace));")
+            else:
+                lines.append(
+                    f"    diag_passes.push(FrameGraphPass::new(&mut {target_expr}, diag_list_{pass_index}));"
+                )
+        lines.append("    let graph = FrameGraph::new(diag_passes);")
+        lines.append("    fgfx_scene_diag_capture_graph(&graph);")
+        lines.append("    }")
 
     for pass_index, render_pass in enumerate(vector["passes"]):
         emit_rs_pass_textures(lines, render_pass.get("textures", {}))
@@ -2311,11 +2342,622 @@ def generate_rust(vectors: list[tuple[Path, dict]], output: Path) -> None:
     output.write_text("\n".join(lines), encoding="utf-8")
 
 
+CLANG_SCENE_DIAG_HELPERS = r"""
+typedef struct
+{
+  fgfx_frame_plan_t plan;
+  fgfx_region_t dirty;
+  fgfx_region_t tiles;
+  fgfx_barrier_plan_t barriers;
+  fgfx_render_pass_plan_t passes;
+  fgfx_fallback_surface_plan_t surfaces;
+  fgfx_composite_plan_t composites;
+  fgfx_rect_t *dirty_rects;
+  fgfx_rect_t *tile_rects;
+  fgfx_barrier_op_t *barrier_ops;
+  fgfx_render_pass_t *pass_items;
+  fgfx_fallback_surface_t *surface_items;
+  fgfx_composite_t *composite_items;
+} fgfx_scene_plan_storage_t;
+
+typedef struct
+{
+  FILE *fp;
+  const char *scene;
+  const char *profile;
+  const char *implementation;
+  uint32_t width;
+  uint32_t height;
+  bool active;
+  fgfx_status_t status;
+  fgfx_frame_plan_stats_t stats;
+  fgfx_frame_graph_plan_stats_t graph_stats;
+  fgfx_cost_t cost;
+  uint32_t backend_kind;
+  bool has_graph_stats;
+  fgfx_trace_event_t *events;
+  size_t event_count;
+  size_t event_capacity;
+} fgfx_scene_diag_state_t;
+
+static fgfx_scene_diag_state_t fgfx_scene_diag_state;
+
+typedef struct
+{
+  fgfx_frame_graph_plan_t plan;
+  fgfx_frame_graph_pass_plan_t *passes;
+  fgfx_scene_plan_storage_t *pass_storage;
+  fgfx_frame_graph_hazard_plan_t hazards;
+  fgfx_frame_graph_resource_access_t *accesses;
+  fgfx_frame_graph_hazard_t *hazard_items;
+  fgfx_frame_graph_barrier_plan_t barriers;
+  fgfx_frame_graph_resource_transition_t *transitions;
+  fgfx_barrier_op_t *barrier_ops;
+  size_t pass_count;
+} fgfx_scene_graph_plan_storage_t;
+
+static void fgfx_scene_plan_storage_deinit(fgfx_scene_plan_storage_t *storage)
+{
+  if (storage == NULL)
+    {
+      return;
+    }
+
+  free(storage->dirty_rects);
+  free(storage->tile_rects);
+  free(storage->barrier_ops);
+  free(storage->pass_items);
+  free(storage->surface_items);
+  free(storage->composite_items);
+  memset(storage, 0, sizeof(*storage));
+}
+
+static fgfx_status_t fgfx_scene_plan_storage_init(
+                                      fgfx_scene_plan_storage_t *storage,
+                                      size_t op_capacity)
+{
+  size_t cap = op_capacity + 32u;
+  size_t tile_cap = cap < 256u ? 256u : cap;
+
+  memset(storage, 0, sizeof(*storage));
+  storage->dirty_rects = (fgfx_rect_t *)calloc(cap, sizeof(fgfx_rect_t));
+  storage->tile_rects = (fgfx_rect_t *)calloc(tile_cap, sizeof(fgfx_rect_t));
+  storage->barrier_ops = (fgfx_barrier_op_t *)calloc(cap * 4u,
+                                                     sizeof(fgfx_barrier_op_t));
+  storage->pass_items = (fgfx_render_pass_t *)calloc(cap,
+                                                     sizeof(fgfx_render_pass_t));
+  storage->surface_items = (fgfx_fallback_surface_t *)calloc(
+                                          cap, sizeof(fgfx_fallback_surface_t));
+  storage->composite_items = (fgfx_composite_t *)calloc(
+                                          cap, sizeof(fgfx_composite_t));
+  if (storage->dirty_rects == NULL || storage->tile_rects == NULL ||
+      storage->barrier_ops == NULL || storage->pass_items == NULL ||
+      storage->surface_items == NULL || storage->composite_items == NULL)
+    {
+      fgfx_scene_plan_storage_deinit(storage);
+      return FGFX_ERR_NOMEM;
+    }
+
+  fgfx_region_init(&storage->dirty, storage->dirty_rects, cap);
+  fgfx_region_init(&storage->tiles, storage->tile_rects, tile_cap);
+  fgfx_barrier_plan_init(&storage->barriers, storage->barrier_ops, cap * 4u);
+  fgfx_render_pass_plan_init(&storage->passes, storage->pass_items, cap);
+  fgfx_fallback_surface_plan_init(&storage->surfaces, storage->surface_items,
+                                  cap);
+  fgfx_composite_plan_init(&storage->composites, storage->composite_items,
+                           cap);
+  fgfx_frame_plan_init(&storage->plan, &storage->dirty, &storage->tiles,
+                       &storage->barriers);
+  fgfx_frame_plan_set_pass_plan(&storage->plan, &storage->passes);
+  fgfx_frame_plan_set_fallback_plans(&storage->plan, &storage->surfaces,
+                                     &storage->composites);
+  return FGFX_OK;
+}
+
+static void fgfx_scene_graph_plan_storage_deinit(
+                                      fgfx_scene_graph_plan_storage_t *storage)
+{
+  size_t i;
+
+  if (storage == NULL)
+    {
+      return;
+    }
+
+  for (i = 0; i < storage->pass_count; i++)
+    {
+      fgfx_scene_plan_storage_deinit(&storage->pass_storage[i]);
+    }
+
+  free(storage->passes);
+  free(storage->pass_storage);
+  free(storage->accesses);
+  free(storage->hazard_items);
+  free(storage->transitions);
+  free(storage->barrier_ops);
+  memset(storage, 0, sizeof(*storage));
+}
+
+static fgfx_status_t fgfx_scene_graph_plan_storage_init(
+                                      fgfx_scene_graph_plan_storage_t *storage,
+                                      const fgfx_frame_graph_t *graph)
+{
+  size_t total_ops = 0u;
+  size_t access_cap;
+  size_t barrier_cap;
+  size_t i;
+
+  if (storage == NULL || graph == NULL || graph->passes == NULL ||
+      graph->pass_count == 0u)
+    {
+      return FGFX_ERR_INVALID;
+    }
+
+  memset(storage, 0, sizeof(*storage));
+  storage->pass_count = graph->pass_count;
+
+  for (i = 0; i < graph->pass_count; i++)
+    {
+      const fgfx_display_list_t *list = graph->passes[i].list;
+      total_ops += list == NULL ? 0u : list->count;
+    }
+
+  access_cap = graph->pass_count + total_ops + 32u;
+  barrier_cap = access_cap * 4u + graph->pass_count * 2u;
+  storage->passes = (fgfx_frame_graph_pass_plan_t *)calloc(
+      graph->pass_count, sizeof(fgfx_frame_graph_pass_plan_t));
+  storage->pass_storage = (fgfx_scene_plan_storage_t *)calloc(
+      graph->pass_count, sizeof(fgfx_scene_plan_storage_t));
+  storage->accesses = (fgfx_frame_graph_resource_access_t *)calloc(
+      access_cap, sizeof(fgfx_frame_graph_resource_access_t));
+  storage->hazard_items = (fgfx_frame_graph_hazard_t *)calloc(
+      access_cap, sizeof(fgfx_frame_graph_hazard_t));
+  storage->transitions = (fgfx_frame_graph_resource_transition_t *)calloc(
+      access_cap, sizeof(fgfx_frame_graph_resource_transition_t));
+  storage->barrier_ops = (fgfx_barrier_op_t *)calloc(
+      barrier_cap, sizeof(fgfx_barrier_op_t));
+
+  if (storage->passes == NULL || storage->pass_storage == NULL ||
+      storage->accesses == NULL || storage->hazard_items == NULL ||
+      storage->transitions == NULL || storage->barrier_ops == NULL)
+    {
+      fgfx_scene_graph_plan_storage_deinit(storage);
+      return FGFX_ERR_NOMEM;
+    }
+
+  for (i = 0; i < graph->pass_count; i++)
+    {
+      const fgfx_display_list_t *list = graph->passes[i].list;
+      fgfx_status_t status = fgfx_scene_plan_storage_init(
+          &storage->pass_storage[i], list == NULL ? 0u : list->count);
+      if (status != FGFX_OK)
+        {
+          fgfx_scene_graph_plan_storage_deinit(storage);
+          return status;
+        }
+      storage->passes[i].plan = &storage->pass_storage[i].plan;
+    }
+
+  fgfx_frame_graph_plan_init(&storage->plan, storage->passes,
+                             graph->pass_count);
+  fgfx_frame_graph_hazard_plan_init(&storage->hazards, storage->accesses,
+                                    access_cap, storage->hazard_items,
+                                    access_cap);
+  fgfx_frame_graph_plan_set_hazard_plan(&storage->plan, &storage->hazards);
+  fgfx_frame_graph_barrier_plan_init(&storage->barriers,
+                                     storage->transitions, access_cap,
+                                     storage->barrier_ops, barrier_cap);
+  fgfx_frame_graph_plan_set_barrier_plan(&storage->plan, &storage->barriers);
+  return FGFX_OK;
+}
+
+static void fgfx_scene_diag_cost_add(fgfx_cost_t *dst,
+                                     const fgfx_cost_t *src)
+{
+  dst->cpu_cycles += src->cpu_cycles;
+  dst->gpu_cycles += src->gpu_cycles;
+  dst->bus_bytes_read += src->bus_bytes_read;
+  dst->bus_bytes_written += src->bus_bytes_written;
+  dst->submit_count += src->submit_count;
+  dst->barrier_count += src->barrier_count;
+  dst->temporary_bytes += src->temporary_bytes;
+  dst->command_bytes += src->command_bytes;
+  dst->cache_flush_bytes += src->cache_flush_bytes;
+  dst->cache_invalidate_bytes += src->cache_invalidate_bytes;
+  dst->quality_loss += src->quality_loss;
+}
+
+static void fgfx_scene_diag_stats_add(fgfx_frame_plan_stats_t *dst,
+                                      const fgfx_frame_plan_stats_t *src)
+{
+  dst->op_count += src->op_count;
+  dst->native_ops += src->native_ops;
+  dst->soft_ops += src->soft_ops;
+  dst->unsupported_ops += src->unsupported_ops;
+  dst->pass_count += src->pass_count;
+  dst->fallback_independent += src->fallback_independent;
+  dst->fallback_ordered_direct += src->fallback_ordered_direct;
+  dst->fallback_readback += src->fallback_readback;
+  dst->layer_pass_count += src->layer_pass_count;
+  dst->layer_fallback_count += src->layer_fallback_count;
+  dst->fallback_surface_count += src->fallback_surface_count;
+  dst->synthetic_composite_count += src->synthetic_composite_count;
+  dst->cacheable_fallback_count += src->cacheable_fallback_count;
+  dst->resource_dependent_fallback_count +=
+    src->resource_dependent_fallback_count;
+  dst->submit_count += src->submit_count;
+  dst->barrier_count += src->barrier_count;
+  dst->estimated_submit_count += src->estimated_submit_count;
+  dst->estimated_barrier_count += src->estimated_barrier_count;
+  dst->dirty_overflow = dst->dirty_overflow || src->dirty_overflow;
+  dst->tile_overflow = dst->tile_overflow || src->tile_overflow;
+  dst->barrier_overflow = dst->barrier_overflow || src->barrier_overflow;
+  dst->pass_overflow = dst->pass_overflow || src->pass_overflow;
+  dst->fallback_surface_overflow = dst->fallback_surface_overflow ||
+                                   src->fallback_surface_overflow;
+  dst->synthetic_composite_overflow = dst->synthetic_composite_overflow ||
+                                      src->synthetic_composite_overflow;
+}
+
+static void fgfx_scene_diag_begin(FILE *fp, const char *scene,
+                                  const char *profile,
+                                  uint32_t width, uint32_t height,
+                                  const char *implementation)
+{
+  memset(&fgfx_scene_diag_state, 0, sizeof(fgfx_scene_diag_state));
+  fgfx_scene_diag_state.fp = fp;
+  fgfx_scene_diag_state.scene = scene;
+  fgfx_scene_diag_state.profile = profile;
+  fgfx_scene_diag_state.width = width;
+  fgfx_scene_diag_state.height = height;
+  fgfx_scene_diag_state.implementation = implementation;
+  fgfx_scene_diag_state.active = true;
+  fgfx_scene_diag_state.status = FGFX_OK;
+  fgfx_scene_diag_state.backend_kind = FGFX_PLAN_BACKEND_SOFT;
+  fgfx_scene_diag_state.event_capacity = 8192u;
+  fgfx_scene_diag_state.events = (fgfx_trace_event_t *)calloc(
+      fgfx_scene_diag_state.event_capacity, sizeof(fgfx_trace_event_t));
+  if (fgfx_scene_diag_state.events == NULL)
+    {
+      fgfx_scene_diag_state.status = FGFX_ERR_NOMEM;
+    }
+}
+
+static void fgfx_scene_diag_capture_plan(const fgfx_surface_t *target,
+                                         const fgfx_display_list_t *list)
+{
+  fgfx_scene_plan_storage_t storage;
+  fgfx_trace_buffer_t trace;
+  fgfx_trace_backend_t trace_backend;
+  const fgfx_backend_t *backend;
+  fgfx_caps_t caps;
+  fgfx_status_t status;
+  size_t remaining;
+
+  if (!fgfx_scene_diag_state.active ||
+      fgfx_scene_diag_state.status != FGFX_OK)
+    {
+      return;
+    }
+
+  status = fgfx_scene_plan_storage_init(&storage,
+                                        list == NULL ? 0u : list->count);
+  if (status != FGFX_OK)
+    {
+      fgfx_scene_diag_state.status = status;
+      return;
+    }
+
+  backend = fgfx_soft_backend();
+  status = fgfx_frame_plan_build(&storage.plan, list, target, backend, NULL);
+  if (status != FGFX_OK)
+    {
+      fgfx_scene_diag_state.status = status;
+      fgfx_scene_plan_storage_deinit(&storage);
+      return;
+    }
+
+  fgfx_scene_diag_stats_add(&fgfx_scene_diag_state.stats,
+                            &storage.plan.stats);
+  fgfx_scene_diag_cost_add(&fgfx_scene_diag_state.cost, &storage.plan.cost);
+  fgfx_scene_diag_state.backend_kind = (uint32_t)storage.plan.backend_kind;
+
+  remaining = fgfx_scene_diag_state.event_capacity -
+              fgfx_scene_diag_state.event_count;
+  fgfx_trace_buffer_init(&trace,
+                         fgfx_scene_diag_state.events +
+                         fgfx_scene_diag_state.event_count,
+                         remaining);
+  caps = backend->get_caps == NULL ? (fgfx_caps_t){0} :
+         backend->get_caps(backend);
+  fgfx_trace_backend_init(&trace_backend, &trace, caps);
+  status = fgfx_trace_encode_plan(&trace_backend, list, target,
+                                  &storage.plan);
+  if (status != FGFX_OK)
+    {
+      fgfx_scene_diag_state.status = status;
+    }
+  fgfx_scene_diag_state.event_count += trace.count;
+  if (trace.overflow)
+    {
+      fgfx_scene_diag_state.status = FGFX_ERR_OVERFLOW;
+    }
+
+  fgfx_scene_plan_storage_deinit(&storage);
+}
+
+static void fgfx_scene_diag_capture_graph(const fgfx_frame_graph_t *graph)
+{
+  fgfx_scene_graph_plan_storage_t storage;
+  fgfx_trace_buffer_t trace;
+  fgfx_trace_backend_t trace_backend;
+  const fgfx_backend_t *backend;
+  fgfx_caps_t caps;
+  fgfx_status_t status;
+  size_t remaining;
+  size_t i;
+
+  if (!fgfx_scene_diag_state.active ||
+      fgfx_scene_diag_state.status != FGFX_OK || graph == NULL)
+    {
+      return;
+    }
+
+  status = fgfx_scene_graph_plan_storage_init(&storage, graph);
+  if (status != FGFX_OK)
+    {
+      fgfx_scene_diag_state.status = status;
+      return;
+    }
+
+  backend = fgfx_soft_backend();
+  status = fgfx_frame_graph_plan_build_prepared(&storage.plan, graph, backend,
+                                                NULL);
+  if (status != FGFX_OK)
+    {
+      fgfx_scene_diag_state.status = status;
+      fgfx_scene_graph_plan_storage_deinit(&storage);
+      return;
+    }
+
+  for (i = 0; i < storage.plan.count; i++)
+    {
+      const fgfx_frame_plan_t *pass_plan = storage.plan.passes[i].plan;
+      if (pass_plan != NULL)
+        {
+          fgfx_scene_diag_stats_add(&fgfx_scene_diag_state.stats,
+                                    &pass_plan->stats);
+          fgfx_scene_diag_cost_add(&fgfx_scene_diag_state.cost,
+                                   &pass_plan->cost);
+          fgfx_scene_diag_state.backend_kind =
+            (uint32_t)pass_plan->backend_kind;
+        }
+    }
+  fgfx_scene_diag_state.graph_stats = storage.plan.stats;
+  fgfx_scene_diag_state.has_graph_stats = true;
+
+  remaining = fgfx_scene_diag_state.event_capacity -
+              fgfx_scene_diag_state.event_count;
+  fgfx_trace_buffer_init(&trace,
+                         fgfx_scene_diag_state.events +
+                         fgfx_scene_diag_state.event_count,
+                         remaining);
+  caps = backend->get_caps == NULL ? (fgfx_caps_t){0} :
+         backend->get_caps(backend);
+  fgfx_trace_backend_init(&trace_backend, &trace, caps);
+  status = fgfx_trace_encode_frame_graph_plan(&trace_backend, graph,
+                                              &storage.plan);
+  if (status != FGFX_OK)
+    {
+      fgfx_scene_diag_state.status = status;
+    }
+  fgfx_scene_diag_state.event_count += trace.count;
+  if (trace.overflow)
+    {
+      fgfx_scene_diag_state.status = FGFX_ERR_OVERFLOW;
+    }
+
+  fgfx_scene_graph_plan_storage_deinit(&storage);
+}
+
+static void fgfx_scene_json_cost(FILE *fp, const fgfx_cost_t *cost)
+{
+  fprintf(fp,
+          "{\"cpu_cycles\":%llu,\"gpu_cycles\":%llu,"
+          "\"bus_bytes_read\":%llu,\"bus_bytes_written\":%llu,"
+          "\"submit_count\":%u,\"barrier_count\":%u,"
+          "\"temporary_bytes\":%u,\"command_bytes\":%u,"
+          "\"cache_flush_bytes\":%u,\"cache_invalidate_bytes\":%u,"
+          "\"quality_loss\":%u}",
+          (unsigned long long)cost->cpu_cycles,
+          (unsigned long long)cost->gpu_cycles,
+          (unsigned long long)cost->bus_bytes_read,
+          (unsigned long long)cost->bus_bytes_written,
+          cost->submit_count, cost->barrier_count, cost->temporary_bytes,
+          cost->command_bytes, cost->cache_flush_bytes,
+          cost->cache_invalidate_bytes, cost->quality_loss);
+}
+
+static void fgfx_scene_json_rect(FILE *fp, fgfx_rect_t rect)
+{
+  fprintf(fp, "{\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d}",
+          rect.x, rect.y, rect.w, rect.h);
+}
+
+static void fgfx_scene_json_stats(FILE *fp,
+                                  const fgfx_frame_plan_stats_t *stats)
+{
+  fprintf(fp,
+          "{\"op_count\":%u,\"native_ops\":%u,\"soft_ops\":%u,"
+          "\"unsupported_ops\":%u,\"pass_count\":%u,"
+          "\"fallback_independent\":%u,\"fallback_ordered_direct\":%u,"
+          "\"fallback_readback\":%u,\"layer_pass_count\":%u,"
+          "\"layer_fallback_count\":%u,\"fallback_surface_count\":%u,"
+          "\"synthetic_composite_count\":%u,"
+          "\"cacheable_fallback_count\":%u,"
+          "\"resource_dependent_fallback_count\":%u,"
+          "\"submit_count\":%u,\"barrier_count\":%u,"
+          "\"estimated_submit_count\":%u,\"estimated_barrier_count\":%u,"
+          "\"dirty_overflow\":%s,\"tile_overflow\":%s,"
+          "\"barrier_overflow\":%s,\"pass_overflow\":%s,"
+          "\"fallback_surface_overflow\":%s,"
+          "\"synthetic_composite_overflow\":%s}",
+          stats->op_count, stats->native_ops, stats->soft_ops,
+          stats->unsupported_ops, stats->pass_count,
+          stats->fallback_independent, stats->fallback_ordered_direct,
+          stats->fallback_readback, stats->layer_pass_count,
+          stats->layer_fallback_count, stats->fallback_surface_count,
+          stats->synthetic_composite_count,
+          stats->cacheable_fallback_count,
+          stats->resource_dependent_fallback_count,
+          stats->submit_count, stats->barrier_count,
+          stats->estimated_submit_count, stats->estimated_barrier_count,
+          stats->dirty_overflow ? "true" : "false",
+          stats->tile_overflow ? "true" : "false",
+          stats->barrier_overflow ? "true" : "false",
+          stats->pass_overflow ? "true" : "false",
+          stats->fallback_surface_overflow ? "true" : "false",
+          stats->synthetic_composite_overflow ? "true" : "false");
+}
+
+static void fgfx_scene_json_graph_stats(
+                                  FILE *fp,
+                                  const fgfx_frame_graph_plan_stats_t *stats)
+{
+  fprintf(fp,
+          "{\"pass_count\":%u,\"planned_pass_count\":%u,"
+          "\"rendered_pass_count\":%u,\"feedback_read_count\":%u,"
+          "\"generation_sync_count\":%u,\"validation_failure_count\":%u,"
+          "\"barrier_count\":%u,\"submit_count\":%u,"
+          "\"fallback_surface_count\":%u,\"synthetic_composite_count\":%u,"
+          "\"resource_read_count\":%u,\"resource_write_count\":%u,"
+          "\"same_pass_feedback_count\":%u,\"future_feedback_count\":%u,"
+          "\"stale_feedback_count\":%u,\"anonymous_feedback_count\":%u,"
+          "\"hazard_count\":%u,\"graph_barrier_count\":%u,"
+          "\"resource_transition_count\":%u,\"cost\":",
+          stats->pass_count, stats->planned_pass_count,
+          stats->rendered_pass_count, stats->feedback_read_count,
+          stats->generation_sync_count, stats->validation_failure_count,
+          stats->barrier_count, stats->submit_count,
+          stats->fallback_surface_count, stats->synthetic_composite_count,
+          stats->resource_read_count, stats->resource_write_count,
+          stats->same_pass_feedback_count, stats->future_feedback_count,
+          stats->stale_feedback_count, stats->anonymous_feedback_count,
+          stats->hazard_count, stats->graph_barrier_count,
+          stats->resource_transition_count);
+  fgfx_scene_json_cost(fp, &stats->cost);
+  fprintf(fp,
+          ",\"dirty_overflow\":%s,\"tile_overflow\":%s,"
+          "\"barrier_overflow\":%s,\"pass_overflow\":%s,"
+          "\"fallback_surface_overflow\":%s,"
+          "\"synthetic_composite_overflow\":%s,"
+          "\"hazard_overflow\":%s,\"graph_barrier_overflow\":%s}",
+          stats->dirty_overflow ? "true" : "false",
+          stats->tile_overflow ? "true" : "false",
+          stats->barrier_overflow ? "true" : "false",
+          stats->pass_overflow ? "true" : "false",
+          stats->fallback_surface_overflow ? "true" : "false",
+          stats->synthetic_composite_overflow ? "true" : "false",
+          stats->hazard_overflow ? "true" : "false",
+          stats->graph_barrier_overflow ? "true" : "false");
+}
+
+static void fgfx_scene_json_event(FILE *fp,
+                                  const fgfx_trace_event_t *event)
+{
+  fprintf(fp,
+          "{\"kind\":%u,\"pass_index\":%u,\"op_index\":%u,"
+          "\"count\":%u,\"command_kind\":%u,\"bounds\":",
+          (uint32_t)event->kind, event->pass_index, event->op_index,
+          event->count, event->command_kind);
+  fgfx_scene_json_rect(fp, event->bounds);
+  fprintf(fp,
+          ",\"pass_kind\":%u,\"outcome\":%u,\"fallback\":%u,"
+          "\"barrier\":%u,\"backend_kind\":%u,\"cost\":",
+          event->pass_kind, (uint32_t)event->outcome, event->fallback,
+          (uint32_t)event->barrier, event->backend_kind);
+  fgfx_scene_json_cost(fp, &event->cost);
+  fprintf(fp, ",\"flags\":%u}", event->flags);
+}
+
+static fgfx_status_t fgfx_scene_diag_finish(void)
+{
+  FILE *fp = fgfx_scene_diag_state.fp;
+  size_t i;
+
+  if (fp != NULL)
+    {
+      fprintf(fp,
+              "{\n  \"version\": 1,\n  \"scene\": \"%s\",\n"
+              "  \"profile\": \"%s\",\n  \"target\": {\"width\": %u,"
+              " \"height\": %u, \"format\": \"RGBA8888\"},\n"
+              "  \"implementation\": \"%s\",\n  \"plan\": {"
+              "\"pass_count\": %u, \"backend_kind\": %u, \"cost\": ",
+              fgfx_scene_diag_state.scene, fgfx_scene_diag_state.profile,
+              fgfx_scene_diag_state.width, fgfx_scene_diag_state.height,
+              fgfx_scene_diag_state.implementation,
+              fgfx_scene_diag_state.stats.pass_count,
+              fgfx_scene_diag_state.backend_kind);
+      fgfx_scene_json_cost(fp, &fgfx_scene_diag_state.cost);
+      fprintf(fp, ", \"stats\": ");
+      fgfx_scene_json_stats(fp, &fgfx_scene_diag_state.stats);
+      fprintf(fp, ", \"graph_stats\": ");
+      if (fgfx_scene_diag_state.has_graph_stats)
+        {
+          fgfx_scene_json_graph_stats(fp, &fgfx_scene_diag_state.graph_stats);
+        }
+      else
+        {
+          fprintf(fp, "null");
+        }
+      fprintf(fp, "},\n  \"events\": [");
+      for (i = 0; i < fgfx_scene_diag_state.event_count; i++)
+        {
+          fprintf(fp, "%s\n    ", i == 0 ? "" : ",");
+          fgfx_scene_json_event(fp, &fgfx_scene_diag_state.events[i]);
+        }
+      fprintf(fp, "\n  ]\n}\n");
+    }
+
+  free(fgfx_scene_diag_state.events);
+  fgfx_scene_diag_state.events = NULL;
+  fgfx_scene_diag_state.active = false;
+  return fgfx_scene_diag_state.status;
+}
+
+static fgfx_status_t fgfx_scene_run_diagnostics(
+                                      fgfx_vector_scene_render_fn render,
+                                      const char *scene,
+                                      const char *profile,
+                                      uint32_t width,
+                                      uint32_t height,
+                                      FILE *fp,
+                                      const char *implementation)
+{
+  uint8_t *pixels = (uint8_t *)malloc((size_t)width * (size_t)height * 4u);
+  fgfx_status_t render_status;
+  fgfx_status_t diag_status;
+
+  if (pixels == NULL)
+    {
+      return FGFX_ERR_NOMEM;
+    }
+
+  fgfx_scene_diag_begin(fp, scene, profile, width, height, implementation);
+  render_status = render(pixels, width * 4u);
+  diag_status = fgfx_scene_diag_finish();
+  free(pixels);
+  return render_status != FGFX_OK ? render_status : diag_status;
+}
+"""
+
+
 def generate_clang_scenes(vectors: list[tuple[Path, dict]], output: Path) -> None:
     lines = [
         "/* Generated by tools/fgfx_vector_codegen.py. Do not edit. */",
         "",
         "typedef fgfx_status_t (*fgfx_vector_scene_render_fn)(uint8_t *pixels, uint32_t stride);",
+        "typedef fgfx_status_t (*fgfx_vector_scene_diagnostics_fn)(FILE *fp, const char *implementation);",
         "",
         "typedef struct",
         "{",
@@ -2324,6 +2966,7 @@ def generate_clang_scenes(vectors: list[tuple[Path, dict]], output: Path) -> Non
         "  uint32_t width;",
         "  uint32_t height;",
         "  fgfx_vector_scene_render_fn render;",
+        "  fgfx_vector_scene_diagnostics_fn diagnostics;",
         "} fgfx_vector_scene_info_t;",
         "",
         "static fgfx_color_t fgfx_scene_rgba(uint8_t r, uint8_t g, uint8_t b, uint8_t a)",
@@ -2333,18 +2976,30 @@ def generate_clang_scenes(vectors: list[tuple[Path, dict]], output: Path) -> Non
         "}",
         "",
     ]
+    lines.extend(CLANG_SCENE_DIAG_HELPERS.strip().splitlines())
+    lines.append("")
 
-    render_names: list[tuple[str, str, str, int, int]] = []
+    render_names: list[tuple[str, str, str, str, int, int]] = []
     for path, vector in vectors:
         scene_name = vector.get("name", path.stem)
         profile = vector.get("profile", "unknown")
         render = f"fgfx_scene_render_{ident(scene_name)}"
-        render_names.append((scene_name, profile, render, int(vector["target"]["width"]), int(vector["target"]["height"])))
+        diag = f"fgfx_scene_diag_{ident(scene_name)}"
+        render_names.append((scene_name, profile, render, diag, int(vector["target"]["width"]), int(vector["target"]["height"])))
         if "passes" in vector:
             lines.append(f"static fgfx_status_t {render}(uint8_t *pixels, uint32_t stride)")
             lines.append("{")
-            emit_c_multipass_body(lines, vector, True, True)
+            emit_c_multipass_body(lines, vector, True, True, True)
             lines.append("  return FGFX_OK;")
+            lines.append("}")
+            lines.append("")
+            lines.append(f"static fgfx_status_t {diag}(FILE *fp, const char *implementation)")
+            lines.append("{")
+            lines.append(f"  return fgfx_scene_run_diagnostics({render}, \"{scene_name}\",")
+            lines.append(f"                                    \"{profile}\",")
+            lines.append(f"                                    {int(vector['target']['width'])}u,")
+            lines.append(f"                                    {int(vector['target']['height'])}u,")
+            lines.append("                                    fp, implementation);")
             lines.append("}")
             lines.append("")
             continue
@@ -2693,6 +3348,7 @@ def generate_clang_scenes(vectors: list[tuple[Path, dict]], output: Path) -> Non
             lines.append("    }")
 
         lines.append("  fgfx_context_init(&ctx);")
+        lines.append("  fgfx_scene_diag_capture_plan(&target, &list);")
         if has_layers(vector):
             lines.append("  if (layer_pixels == NULL)")
             lines.append("    {")
@@ -2713,11 +3369,19 @@ def generate_clang_scenes(vectors: list[tuple[Path, dict]], output: Path) -> Non
         lines.append("  return status;")
         lines.append("}")
         lines.append("")
+        lines.append(f"static fgfx_status_t {diag}(FILE *fp, const char *implementation)")
+        lines.append("{")
+        lines.append(f"  return fgfx_scene_run_diagnostics({render}, \"{scene_name}\",")
+        lines.append(f"                                    \"{profile}\",")
+        lines.append(f"                                    {width}u, {height}u,")
+        lines.append("                                    fp, implementation);")
+        lines.append("}")
+        lines.append("")
 
     lines.append("static const fgfx_vector_scene_info_t fgfx_vector_scene_table[] =")
     lines.append("{")
-    for name, profile, render, width, height in render_names:
-        lines.append(f"  {{\"{name}\", \"{profile}\", {width}u, {height}u, {render}}},")
+    for name, profile, render, diag, width, height in render_names:
+        lines.append(f"  {{\"{name}\", \"{profile}\", {width}u, {height}u, {render}, {diag}}},")
     lines.append("};")
     lines.append("")
     lines.append("static size_t fgfx_vector_scene_count(void)")
@@ -2753,12 +3417,435 @@ def generate_clang_scenes(vectors: list[tuple[Path, dict]], output: Path) -> Non
     lines.append("  return info == NULL ? FGFX_ERR_INVALID : info->render(pixels, stride);")
     lines.append("}")
     lines.append("")
+    lines.append("static fgfx_status_t fgfx_vector_scene_diagnostics(size_t index, FILE *fp, const char *implementation)")
+    lines.append("{")
+    lines.append("  const fgfx_vector_scene_info_t *info = fgfx_vector_scene_info(index);")
+    lines.append("  return info == NULL ? FGFX_ERR_INVALID : info->diagnostics(fp, implementation);")
+    lines.append("}")
+    lines.append("")
     output.write_text("\n".join(lines), encoding="utf-8")
+
+
+RUST_SCENE_DIAG_HELPERS = r"""
+#[derive(Clone, Debug)]
+struct FgfxSceneDiagState {
+    implementation: String,
+    scene: &'static str,
+    profile: &'static str,
+    width: u32,
+    height: u32,
+    stats: FramePlanStats,
+    graph_stats: Option<FrameGraphPlanStats>,
+    cost: CostEstimate,
+    backend_kind: PlannedBackend,
+    events: Vec<TraceEvent>,
+    error: Option<String>,
+}
+
+thread_local! {
+    static FGFX_SCENE_DIAG_STATE: std::cell::RefCell<Option<FgfxSceneDiagState>> =
+        std::cell::RefCell::new(None);
+}
+
+fn fgfx_scene_diag_begin(
+    implementation: &str,
+    scene: &'static str,
+    profile: &'static str,
+    width: u32,
+    height: u32,
+) {
+    FGFX_SCENE_DIAG_STATE.with(|state| {
+        *state.borrow_mut() = Some(FgfxSceneDiagState {
+            implementation: implementation.to_string(),
+            scene,
+            profile,
+            width,
+            height,
+            stats: FramePlanStats::default(),
+            graph_stats: None,
+            cost: CostEstimate::default(),
+            backend_kind: PlannedBackend::Soft,
+            events: Vec::new(),
+            error: None,
+        });
+    });
+}
+
+fn fgfx_scene_cost_add(dst: &mut CostEstimate, src: &CostEstimate) {
+    dst.cpu_cycles += src.cpu_cycles;
+    dst.gpu_cycles += src.gpu_cycles;
+    dst.bus_bytes_read += src.bus_bytes_read;
+    dst.bus_bytes_written += src.bus_bytes_written;
+    dst.submit_count += src.submit_count;
+    dst.barrier_count += src.barrier_count;
+    dst.temporary_bytes += src.temporary_bytes;
+    dst.command_bytes += src.command_bytes;
+    dst.cache_flush_bytes += src.cache_flush_bytes;
+    dst.cache_invalidate_bytes += src.cache_invalidate_bytes;
+    dst.quality_loss += src.quality_loss;
+}
+
+fn fgfx_scene_stats_add(dst: &mut FramePlanStats, src: &FramePlanStats) {
+    dst.op_count += src.op_count;
+    dst.native_ops += src.native_ops;
+    dst.soft_ops += src.soft_ops;
+    dst.unsupported_ops += src.unsupported_ops;
+    dst.pass_count += src.pass_count;
+    dst.fallback_independent += src.fallback_independent;
+    dst.fallback_ordered_direct += src.fallback_ordered_direct;
+    dst.fallback_readback += src.fallback_readback;
+    dst.layer_pass_count += src.layer_pass_count;
+    dst.layer_fallback_count += src.layer_fallback_count;
+    dst.cacheable_fallback_count += src.cacheable_fallback_count;
+    dst.resource_dependent_fallback_count += src.resource_dependent_fallback_count;
+    dst.submit_count += src.submit_count;
+    dst.barrier_count += src.barrier_count;
+    dst.estimated_submit_count += src.estimated_submit_count;
+    dst.estimated_barrier_count += src.estimated_barrier_count;
+    dst.dirty_overflow |= src.dirty_overflow;
+    dst.tile_overflow |= src.tile_overflow;
+    dst.barrier_overflow |= src.barrier_overflow;
+    dst.pass_overflow |= src.pass_overflow;
+    dst.fallback_surface_count += src.fallback_surface_count;
+    dst.synthetic_composite_count += src.synthetic_composite_count;
+    dst.fallback_surface_overflow |= src.fallback_surface_overflow;
+    dst.synthetic_composite_overflow |= src.synthetic_composite_overflow;
+}
+
+fn fgfx_scene_diag_capture_plan(target: &Surface, list: &DisplayList) {
+    FGFX_SCENE_DIAG_STATE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        let Some(state) = slot.as_mut() else {
+            return;
+        };
+        if state.error.is_some() {
+            return;
+        }
+
+        let plan = list.plan_for_backend(
+            target,
+            &SoftBackend,
+            TilePolicy::default(),
+            FramePlanLimits::default(),
+        );
+        fgfx_scene_stats_add(&mut state.stats, &plan.stats);
+        fgfx_scene_cost_add(&mut state.cost, &plan.cost);
+        state.backend_kind = plan.backend_kind;
+
+        let trace_backend = TraceBackend::new(SoftBackend.caps());
+        let mut trace = TraceLog::new(8192);
+        if let Err(error) = trace_backend.encode_plan(list, target, &plan, &mut trace) {
+            state.error = Some(error.to_string());
+            return;
+        }
+        state.events.extend(trace.events);
+    });
+}
+
+fn fgfx_scene_diag_capture_graph(graph: &FrameGraph<'_>) {
+    FGFX_SCENE_DIAG_STATE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        let Some(state) = slot.as_mut() else {
+            return;
+        };
+        if state.error.is_some() {
+            return;
+        }
+
+        let graph_plan = match graph.plan_for_backend_prepared(
+            &SoftBackend,
+            TilePolicy::default(),
+            FramePlanLimits::default(),
+        ) {
+            Ok(plan) => plan,
+            Err(error) => {
+                state.error = Some(error.to_string());
+                return;
+            }
+        };
+
+        for pass_plan in &graph_plan.passes {
+            fgfx_scene_stats_add(&mut state.stats, &pass_plan.plan.stats);
+            fgfx_scene_cost_add(&mut state.cost, &pass_plan.plan.cost);
+            state.backend_kind = pass_plan.plan.backend_kind;
+        }
+        state.graph_stats = Some(graph_plan.stats.clone());
+
+        let trace_backend = TraceBackend::new(SoftBackend.caps());
+        let mut trace = TraceLog::new(8192);
+        if let Err(error) = trace_backend.encode_frame_graph_plan(
+            graph,
+            &graph_plan,
+            &mut trace,
+        ) {
+            state.error = Some(error.to_string());
+            return;
+        }
+        state.events.extend(trace.events);
+    });
+}
+
+fn fgfx_backend_kind_id(kind: PlannedBackend) -> u32 {
+    match kind {
+        PlannedBackend::Soft => 0,
+        PlannedBackend::Native => 1,
+        PlannedBackend::Mixed => 2,
+    }
+}
+
+fn fgfx_plan_outcome_id(outcome: PlanOutcome) -> u32 {
+    match outcome {
+        PlanOutcome::NativeHardware => 0,
+        PlanOutcome::DecomposedHardware => 1,
+        PlanOutcome::ConvertThenHardware => 2,
+        PlanOutcome::SoftwareFallback => 3,
+        PlanOutcome::SoftwareOp => 4,
+        PlanOutcome::Unsupported => 5,
+    }
+}
+
+fn fgfx_render_pass_kind_id(kind: RenderPassKind) -> u32 {
+    match kind {
+        RenderPassKind::Native => 0,
+        RenderPassKind::Software => 1,
+        RenderPassKind::Unsupported => 2,
+    }
+}
+
+fn fgfx_fallback_kind_id(kind: FallbackKind) -> u32 {
+    match kind {
+        FallbackKind::None => 0,
+        FallbackKind::OrderedDirectSoftware => 1,
+        FallbackKind::IndependentPrerender => 2,
+        FallbackKind::ReadbackRequired => 3,
+    }
+}
+
+fn fgfx_barrier_id(barrier: BarrierOp) -> u32 {
+    match barrier {
+        BarrierOp::WaitGpu => 0,
+        BarrierOp::FlushCpu => 1,
+        BarrierOp::InvalidateCpu => 2,
+        BarrierOp::DisplaySync => 3,
+        BarrierOp::OwnershipTransfer => 4,
+    }
+}
+
+fn fgfx_trace_kind_id(kind: TraceEventKind) -> u32 {
+    match kind {
+        TraceEventKind::FrameBegin => 0,
+        TraceEventKind::FrameEnd => 1,
+        TraceEventKind::Caps => 2,
+        TraceEventKind::PlanSummary => 3,
+        TraceEventKind::PassBegin => 4,
+        TraceEventKind::PassEnd => 5,
+        TraceEventKind::Barrier => 6,
+        TraceEventKind::OpEncode => 7,
+        TraceEventKind::FallbackSurface => 8,
+        TraceEventKind::SyntheticComposite => 9,
+        TraceEventKind::UnsupportedOp => 10,
+        TraceEventKind::Overflow => 11,
+        TraceEventKind::ResourceAccess => 12,
+        TraceEventKind::ResourceHazard => 13,
+        TraceEventKind::ResourceTransition => 14,
+    }
+}
+
+fn fgfx_json_cost(cost: &CostEstimate) -> String {
+    format!(
+        "{{\"cpu_cycles\":{},\"gpu_cycles\":{},\"bus_bytes_read\":{},\
+         \"bus_bytes_written\":{},\"submit_count\":{},\"barrier_count\":{},\
+         \"temporary_bytes\":{},\"command_bytes\":{},\"cache_flush_bytes\":{},\
+         \"cache_invalidate_bytes\":{},\"quality_loss\":{}}}",
+        cost.cpu_cycles,
+        cost.gpu_cycles,
+        cost.bus_bytes_read,
+        cost.bus_bytes_written,
+        cost.submit_count,
+        cost.barrier_count,
+        cost.temporary_bytes,
+        cost.command_bytes,
+        cost.cache_flush_bytes,
+        cost.cache_invalidate_bytes,
+        cost.quality_loss
+    )
+}
+
+fn fgfx_json_rect(rect: Rect) -> String {
+    format!(
+        "{{\"x\":{},\"y\":{},\"w\":{},\"h\":{}}}",
+        rect.x, rect.y, rect.w, rect.h
+    )
+}
+
+fn fgfx_json_stats(stats: &FramePlanStats) -> String {
+    format!(
+        "{{\"op_count\":{},\"native_ops\":{},\"soft_ops\":{},\
+         \"unsupported_ops\":{},\"pass_count\":{},\"fallback_independent\":{},\
+         \"fallback_ordered_direct\":{},\"fallback_readback\":{},\
+         \"layer_pass_count\":{},\"layer_fallback_count\":{},\
+         \"fallback_surface_count\":{},\"synthetic_composite_count\":{},\
+         \"cacheable_fallback_count\":{},\"resource_dependent_fallback_count\":{},\
+         \"submit_count\":{},\"barrier_count\":{},\"estimated_submit_count\":{},\
+         \"estimated_barrier_count\":{},\"dirty_overflow\":{},\
+         \"tile_overflow\":{},\"barrier_overflow\":{},\"pass_overflow\":{},\
+         \"fallback_surface_overflow\":{},\"synthetic_composite_overflow\":{}}}",
+        stats.op_count,
+        stats.native_ops,
+        stats.soft_ops,
+        stats.unsupported_ops,
+        stats.pass_count,
+        stats.fallback_independent,
+        stats.fallback_ordered_direct,
+        stats.fallback_readback,
+        stats.layer_pass_count,
+        stats.layer_fallback_count,
+        stats.fallback_surface_count,
+        stats.synthetic_composite_count,
+        stats.cacheable_fallback_count,
+        stats.resource_dependent_fallback_count,
+        stats.submit_count,
+        stats.barrier_count,
+        stats.estimated_submit_count,
+        stats.estimated_barrier_count,
+        stats.dirty_overflow,
+        stats.tile_overflow,
+        stats.barrier_overflow,
+        stats.pass_overflow,
+        stats.fallback_surface_overflow,
+        stats.synthetic_composite_overflow
+    )
+}
+
+fn fgfx_json_graph_stats(stats: &FrameGraphPlanStats) -> String {
+    format!(
+        "{{\"pass_count\":{},\"planned_pass_count\":{},\"rendered_pass_count\":{},\
+         \"feedback_read_count\":{},\"generation_sync_count\":{},\
+         \"validation_failure_count\":{},\"barrier_count\":{},\"submit_count\":{},\
+         \"fallback_surface_count\":{},\"synthetic_composite_count\":{},\
+         \"resource_read_count\":{},\"resource_write_count\":{},\
+         \"same_pass_feedback_count\":{},\"future_feedback_count\":{},\
+         \"stale_feedback_count\":{},\"anonymous_feedback_count\":{},\
+         \"hazard_count\":{},\"graph_barrier_count\":{},\
+         \"resource_transition_count\":{},\"cost\":{},\"dirty_overflow\":{},\
+         \"tile_overflow\":{},\"barrier_overflow\":{},\"pass_overflow\":{},\
+         \"fallback_surface_overflow\":{},\"synthetic_composite_overflow\":{},\
+         \"hazard_overflow\":{},\"graph_barrier_overflow\":{}}}",
+        stats.pass_count,
+        stats.planned_pass_count,
+        stats.rendered_pass_count,
+        stats.feedback_read_count,
+        stats.generation_sync_count,
+        stats.validation_failure_count,
+        stats.barrier_count,
+        stats.submit_count,
+        stats.fallback_surface_count,
+        stats.synthetic_composite_count,
+        stats.resource_read_count,
+        stats.resource_write_count,
+        stats.same_pass_feedback_count,
+        stats.future_feedback_count,
+        stats.stale_feedback_count,
+        stats.anonymous_feedback_count,
+        stats.hazard_count,
+        stats.graph_barrier_count,
+        stats.resource_transition_count,
+        fgfx_json_cost(&stats.cost),
+        stats.dirty_overflow,
+        stats.tile_overflow,
+        stats.barrier_overflow,
+        stats.pass_overflow,
+        stats.fallback_surface_overflow,
+        stats.synthetic_composite_overflow,
+        stats.hazard_overflow,
+        stats.graph_barrier_overflow
+    )
+}
+
+fn fgfx_json_event(event: &TraceEvent) -> String {
+    format!(
+        "{{\"kind\":{},\"pass_index\":{},\"op_index\":{},\"count\":{},\
+         \"command_kind\":{},\"bounds\":{},\"pass_kind\":{},\"outcome\":{},\
+         \"fallback\":{},\"barrier\":{},\"backend_kind\":{},\"cost\":{},\
+         \"flags\":{}}}",
+        fgfx_trace_kind_id(event.kind),
+        event.pass_index,
+        event.op_index,
+        event.count,
+        event.command_kind,
+        fgfx_json_rect(event.bounds),
+        event.pass_kind.map(fgfx_render_pass_kind_id).unwrap_or(0),
+        event.outcome.map(fgfx_plan_outcome_id).unwrap_or(0),
+        event.fallback.map(fgfx_fallback_kind_id).unwrap_or(0),
+        event.barrier.map(fgfx_barrier_id).unwrap_or(0),
+        fgfx_backend_kind_id(event.backend_kind),
+        fgfx_json_cost(&event.cost),
+        event.flags
+    )
+}
+
+fn fgfx_scene_diag_finish() -> Result<String, String> {
+    FGFX_SCENE_DIAG_STATE.with(|cell| {
+        let Some(state) = cell.borrow_mut().take() else {
+            return Err("diagnostics were not initialized".to_string());
+        };
+        if let Some(error) = state.error {
+            return Err(error);
+        }
+
+        let mut json = format!(
+            "{{\n  \"version\": 1,\n  \"scene\": \"{}\",\n  \"profile\": \"{}\",\
+             \n  \"target\": {{\"width\": {}, \"height\": {}, \"format\": \"RGBA8888\"}},\
+             \n  \"implementation\": \"{}\",\n  \"plan\": {{\"pass_count\": {}, \
+             \"backend_kind\": {}, \"cost\": {}, \"stats\": {}, \"graph_stats\": {}}},\
+             \n  \"events\": [",
+            state.scene,
+            state.profile,
+            state.width,
+            state.height,
+            state.implementation,
+            state.stats.pass_count,
+            fgfx_backend_kind_id(state.backend_kind),
+            fgfx_json_cost(&state.cost),
+            fgfx_json_stats(&state.stats),
+            state
+                .graph_stats
+                .as_ref()
+                .map(fgfx_json_graph_stats)
+                .unwrap_or_else(|| "null".to_string())
+        );
+        for (index, event) in state.events.iter().enumerate() {
+            if index != 0 {
+                json.push(',');
+            }
+            json.push_str("\n    ");
+            json.push_str(&fgfx_json_event(event));
+        }
+        json.push_str("\n  ]\n}\n");
+        Ok(json)
+    })
+}
+
+fn fgfx_scene_run_diagnostics(
+    render: fn() -> Surface,
+    implementation: &str,
+    scene: &'static str,
+    profile: &'static str,
+    width: u32,
+    height: u32,
+) -> Result<String, String> {
+    fgfx_scene_diag_begin(implementation, scene, profile, width, height);
+    let _ = render();
+    fgfx_scene_diag_finish()
+}
+"""
 
 
 def generate_rust_scenes(vectors: list[tuple[Path, dict]], output: Path) -> None:
     lines = [
         "// Generated by tools/fgfx_vector_codegen.py. Do not edit.",
+        "",
+        "use fgfx_diagnostics::*;",
         "",
         "pub struct VectorScene {",
         "    pub name: &'static str,",
@@ -2766,20 +3853,29 @@ def generate_rust_scenes(vectors: list[tuple[Path, dict]], output: Path) -> None
         "    pub width: u32,",
         "    pub height: u32,",
         "    pub render: fn() -> Surface,",
+        "    pub diagnostics: fn(&str) -> Result<String, String>,",
         "}",
         "",
     ]
+    lines.extend(RUST_SCENE_DIAG_HELPERS.strip().splitlines())
+    lines.append("")
 
-    render_names: list[tuple[str, str, str, int, int]] = []
+    render_names: list[tuple[str, str, str, str, int, int]] = []
     for path, vector in vectors:
         scene_name = vector.get("name", path.stem)
         profile = vector.get("profile", "unknown")
         render = f"render_{ident(scene_name)}"
-        render_names.append((scene_name, profile, render, int(vector["target"]["width"]), int(vector["target"]["height"])))
+        diag = f"diagnostics_{ident(scene_name)}"
+        render_names.append((scene_name, profile, render, diag, int(vector["target"]["width"]), int(vector["target"]["height"])))
         if "passes" in vector:
             lines.append(f"fn {render}() -> Surface {{")
-            emit_rs_multipass_body(lines, vector)
+            emit_rs_multipass_body(lines, vector, diag_capture=True)
             lines.append("    target")
+            lines.append("}")
+            lines.append("")
+            lines.append(f"fn {diag}(implementation: &str) -> Result<String, String> {{")
+            lines.append(f"    fgfx_scene_run_diagnostics({render}, implementation, \"{scene_name}\",")
+            lines.append(f"        \"{profile}\", {int(vector['target']['width'])}, {int(vector['target']['height'])})")
             lines.append("}")
             lines.append("")
             continue
@@ -3040,16 +4136,23 @@ def generate_rust_scenes(vectors: list[tuple[Path, dict]], output: Path) -> None
 
         if has_layers(vector):
             lines.append(f"    let mut layer_workspace = LayerWorkspace::new({width * height * 4 * 8});")
+            lines.append("    fgfx_scene_diag_capture_plan(&target, &list);")
             lines.append("    SoftBackend.render_with_workspace(&list, &mut target, &mut layer_workspace).unwrap();")
         else:
+            lines.append("    fgfx_scene_diag_capture_plan(&target, &list);")
             lines.append("    SoftBackend.render(&list, &mut target).unwrap();")
         lines.append("    target")
         lines.append("}")
         lines.append("")
+        lines.append(f"fn {diag}(implementation: &str) -> Result<String, String> {{")
+        lines.append(f"    fgfx_scene_run_diagnostics({render}, implementation, \"{scene_name}\",")
+        lines.append(f"        \"{profile}\", {width}, {height})")
+        lines.append("}")
+        lines.append("")
 
     lines.append("pub static VECTOR_SCENES: &[VectorScene] = &[")
-    for name, profile, render, width, height in render_names:
-        lines.append(f"    VectorScene {{ name: \"{name}\", profile: \"{profile}\", width: {width}, height: {height}, render: {render} }},")
+    for name, profile, render, diag, width, height in render_names:
+        lines.append(f"    VectorScene {{ name: \"{name}\", profile: \"{profile}\", width: {width}, height: {height}, render: {render}, diagnostics: {diag} }},")
     lines.append("];")
     lines.append("")
     lines.append("pub fn find_scene(name: &str) -> Option<usize> {")
