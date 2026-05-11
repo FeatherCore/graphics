@@ -12,6 +12,10 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 add_library(fgfx STATIC
   clang/src/core/fgfx_display_list.c
+  clang/src/core/fgfx_display_list_2d.c
+  clang/src/core/fgfx_display_list_3d.c
+  clang/src/core/fgfx_display_list_state.c
+  clang/src/core/fgfx_transform.c
   clang/src/core/fgfx_context.c
   clang/src/core/fgfx_encoder.c
   clang/src/core/fgfx_planner.c
