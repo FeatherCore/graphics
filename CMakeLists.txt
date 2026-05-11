@@ -18,7 +18,10 @@ add_library(fgfx STATIC
   clang/src/core/fgfx_transform.c
   clang/src/core/fgfx_context.c
   clang/src/core/fgfx_encoder.c
+  clang/src/core/fgfx_geometry.c
   clang/src/core/fgfx_planner.c
+  clang/src/core/fgfx_planner_dirty.c
+  clang/src/core/fgfx_planner_pass.c
   clang/src/core/fgfx_resource.c
   clang/src/backends/soft/fgfx_soft.c
   clang/src/backends/soft/fgfx_soft/common.c
