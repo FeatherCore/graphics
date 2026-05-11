@@ -17,8 +17,11 @@ add_library(fgfx STATIC
   clang/src/core/fgfx_display_list_state.c
   clang/src/core/fgfx_transform.c
   clang/src/core/fgfx_context.c
+  clang/src/core/fgfx_fallback_cache.c
   clang/src/core/fgfx_encoder.c
+  clang/src/core/fgfx_frame_graph.c
   clang/src/core/fgfx_geometry.c
+  clang/src/core/fgfx_planned_executor.c
   clang/src/core/fgfx_planner.c
   clang/src/core/fgfx_planner_dirty.c
   clang/src/core/fgfx_planner_pass.c
