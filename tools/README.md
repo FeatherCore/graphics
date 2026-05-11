@@ -31,9 +31,11 @@ python3 tools/fgfx_obj_to_vector.py /path/to/model.obj \
   --name 3d-obj-model
 ```
 
-OBJ Vector Adapter Sample v1 commits only the generated
-`3d-obj-truncated-icosahedron` vector/golden scene. The source OBJ and any
-temporary converter output remain outside the repository contract.
+OBJ Vector Adapter Fixture v1 commits the small source fixture at
+`tests/fixtures/obj/truncated_icosahedron.obj` plus a CTest regression that
+rebuilds a temporary vector from it and checks the converter/codegen contract.
+The generated `3d-obj-truncated-icosahedron` vector/golden scene remains the
+rendering contract; temporary converter output stays under `build/`.
 
 The v0 codegen path keeps JSON vectors as the only hand-written scene source.
 It generates Clang/C tests, Rust tests, and host-side scene catalogs used by

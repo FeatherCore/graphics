@@ -133,6 +133,13 @@ add_executable(fgfx_clang_api_contract clang/tests/test_api_contract.c)
 target_link_libraries(fgfx_clang_api_contract PRIVATE fgfx)
 add_test(NAME fgfx_clang_api_contract COMMAND fgfx_clang_api_contract)
 
+add_test(NAME fgfx_obj_vector_adapter
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_obj_to_vector.py"
+          --root "${CMAKE_CURRENT_SOURCE_DIR}"
+          --work-dir "${CMAKE_BINARY_DIR}/obj-vector-adapter-test"
+)
+
 add_executable(fgfx_vector_dump clang/tools/vector_dump.c)
 target_link_libraries(fgfx_vector_dump PRIVATE fgfx)
 target_include_directories(fgfx_vector_dump PRIVATE "${FGFX_GENERATED_DIR}")

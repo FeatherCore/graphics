@@ -62,8 +62,10 @@ for limited backends; it covers clip, opacity, transform, state restore, and
 layer workspace behavior without claiming native hardware shape support. The
 OBJ Vector Adapter Sample v1 adds a host-side OBJ-to-vector converter and a
 truncated-icosahedron 3D software-oracle sample using flat normals, a solid
-Lambert material, and generated smoke checks. The latest verified gate is C
-12/12, Rust workspace 222 tests, and `check-all` 103 scenes.
+Lambert material, and generated smoke checks. OBJ Vector Adapter Fixture v1
+adds the source OBJ as a small host-tool fixture plus a converter/codegen CTest.
+The latest verified gate is C 13/13, Rust workspace 222 tests, and `check-all`
+103 scenes.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
@@ -439,6 +441,8 @@ raises the committed corpus to 102 scenes.
 OBJ Vector Adapter Sample v1 adds a host-side OBJ-to-vector adapter plus a
 truncated-icosahedron vector/golden scene and raises the committed corpus to
 103 scenes.
+OBJ Vector Adapter Fixture v1 adds the source OBJ test fixture and a
+converter/codegen regression without changing the committed golden corpus.
 Ordered Frame Graph / Multi-Pass API v1 does not add scenes; it productizes the
 existing multi-pass behavior and keeps that corpus unchanged.
 The default renderer, vector dump, and SDL viewer remain on the full software
