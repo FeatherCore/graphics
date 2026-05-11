@@ -17,6 +17,9 @@ add_library(fgfx STATIC
   clang/src/core/fgfx_planner.c
   clang/src/core/fgfx_resource.c
   clang/src/backends/soft/fgfx_soft.c
+  clang/src/backends/soft/fgfx_soft/common.c
+  clang/src/backends/soft/fgfx_soft/ops2d.c
+  clang/src/backends/soft/fgfx_soft/ops3d.c
   clang/src/backends/blitter2d/fgfx_blitter2d.c
   clang/src/backends/nema/fgfx_nema.c
   clang/src/diagnostics/trace/fgfx_trace.c

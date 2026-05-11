@@ -1,4 +1,6 @@
-static fgfx_rect_t effective_viewport(const fgfx_surface_t *target,
+#include "fgfx_soft_internal.h"
+
+fgfx_rect_t effective_viewport(const fgfx_surface_t *target,
                                       const fgfx_3d_state_t *state)
 {
   fgfx_rect_t rect;
@@ -17,7 +19,7 @@ static fgfx_rect_t effective_viewport(const fgfx_surface_t *target,
   return clip_rect(rect, target);
 }
 
-static fgfx_rect_t effective_3d_clip(const fgfx_surface_t *target,
+fgfx_rect_t effective_3d_clip(const fgfx_surface_t *target,
                                      const soft_state_t *st,
                                      const fgfx_3d_state_t *state)
 {
@@ -31,7 +33,7 @@ static fgfx_rect_t effective_3d_clip(const fgfx_surface_t *target,
   return clip_rect(clip, target);
 }
 
-static const fgfx_3d_state_t *draw_cmd_state(const fgfx_command_t *cmd)
+const fgfx_3d_state_t *draw_cmd_state(const fgfx_command_t *cmd)
 {
   switch (cmd->kind)
     {
@@ -63,7 +65,7 @@ static const fgfx_3d_state_t *draw_cmd_state(const fgfx_command_t *cmd)
     }
 }
 
-static const float *draw_cmd_mvp(const fgfx_command_t *cmd)
+const float *draw_cmd_mvp(const fgfx_command_t *cmd)
 {
   switch (cmd->kind)
     {
@@ -95,7 +97,7 @@ static const float *draw_cmd_mvp(const fgfx_command_t *cmd)
     }
 }
 
-static const fgfx_transform3d_t *draw_cmd_transform(const fgfx_command_t *cmd)
+const fgfx_transform3d_t *draw_cmd_transform(const fgfx_command_t *cmd)
 {
   switch (cmd->kind)
     {
@@ -116,7 +118,7 @@ static const fgfx_transform3d_t *draw_cmd_transform(const fgfx_command_t *cmd)
     }
 }
 
-static fgfx_primitive_t draw_cmd_primitive(const fgfx_command_t *cmd)
+fgfx_primitive_t draw_cmd_primitive(const fgfx_command_t *cmd)
 {
   switch (cmd->kind)
     {
@@ -148,7 +150,7 @@ static fgfx_primitive_t draw_cmd_primitive(const fgfx_command_t *cmd)
     }
 }
 
-static const fgfx_vertex_t *draw_cmd_vertices(const fgfx_command_t *cmd)
+const fgfx_vertex_t *draw_cmd_vertices(const fgfx_command_t *cmd)
 {
   switch (cmd->kind)
     {
@@ -172,7 +174,7 @@ static const fgfx_vertex_t *draw_cmd_vertices(const fgfx_command_t *cmd)
     }
 }
 
-static size_t draw_cmd_vertex_count(const fgfx_command_t *cmd)
+size_t draw_cmd_vertex_count(const fgfx_command_t *cmd)
 {
   switch (cmd->kind)
     {
@@ -204,7 +206,7 @@ static size_t draw_cmd_vertex_count(const fgfx_command_t *cmd)
     }
 }
 
-static const fgfx_vertex_array_t *draw_cmd_vertex_array(
+const fgfx_vertex_array_t *draw_cmd_vertex_array(
                                       const fgfx_command_t *cmd)
 {
   switch (cmd->kind)
@@ -222,14 +224,14 @@ static const fgfx_vertex_array_t *draw_cmd_vertex_array(
     }
 }
 
-static float read_float_unaligned(const uint8_t *src)
+float read_float_unaligned(const uint8_t *src)
 {
   float value;
   memcpy(&value, src, sizeof(value));
   return value;
 }
 
-static uint8_t float_unorm_to_u8(float value)
+uint8_t float_unorm_to_u8(float value)
 {
   if (value <= 0.0f)
     {
@@ -243,7 +245,7 @@ static uint8_t float_unorm_to_u8(float value)
   return clamp_u8((int)lrintf(value * 255.0f));
 }
 
-static bool decode_vertex_array_vertex(const fgfx_vertex_array_t *array,
+bool decode_vertex_array_vertex(const fgfx_vertex_array_t *array,
                                        uint32_t index,
                                        fgfx_vertex_t *out)
 {
@@ -353,7 +355,7 @@ static bool decode_vertex_array_vertex(const fgfx_vertex_array_t *array,
   return true;
 }
 
-static bool draw_cmd_vertex_at(const fgfx_command_t *cmd, uint32_t index,
+bool draw_cmd_vertex_at(const fgfx_command_t *cmd, uint32_t index,
                                fgfx_vertex_t *out)
 {
   const fgfx_vertex_array_t *array = draw_cmd_vertex_array(cmd);
@@ -371,7 +373,7 @@ static bool draw_cmd_vertex_at(const fgfx_command_t *cmd, uint32_t index,
   return true;
 }
 
-static const fgfx_surface_t *draw_cmd_texture(const fgfx_command_t *cmd)
+const fgfx_surface_t *draw_cmd_texture(const fgfx_command_t *cmd)
 {
   const fgfx_material_t *material;
 
@@ -417,7 +419,7 @@ static const fgfx_surface_t *draw_cmd_texture(const fgfx_command_t *cmd)
     }
 }
 
-static const fgfx_material_t *draw_cmd_material(const fgfx_command_t *cmd)
+const fgfx_material_t *draw_cmd_material(const fgfx_command_t *cmd)
 {
   switch (cmd->kind)
     {
@@ -438,13 +440,13 @@ static const fgfx_material_t *draw_cmd_material(const fgfx_command_t *cmd)
     }
 }
 
-static const fgfx_sampler_state_t *draw_cmd_sampler(const fgfx_command_t *cmd)
+const fgfx_sampler_state_t *draw_cmd_sampler(const fgfx_command_t *cmd)
 {
   const fgfx_material_t *material = draw_cmd_material(cmd);
   return material == NULL ? &draw_cmd_state(cmd)->sampler : &material->sampler;
 }
 
-static void normalize3(float *x, float *y, float *z)
+void normalize3(float *x, float *y, float *z)
 {
   float len = sqrtf((*x) * (*x) + (*y) * (*y) + (*z) * (*z));
   if (len <= 0.000001f)
@@ -460,7 +462,7 @@ static void normalize3(float *x, float *y, float *z)
   *z /= len;
 }
 
-static fgfx_color_t vertex_light_color(const fgfx_command_t *cmd,
+fgfx_color_t vertex_light_color(const fgfx_command_t *cmd,
                                        const fgfx_vertex_t *src)
 {
   const fgfx_material_t *material = draw_cmd_material(cmd);
@@ -588,7 +590,7 @@ static fgfx_color_t vertex_light_color(const fgfx_command_t *cmd,
   };
 }
 
-static size_t draw_cmd_index_count(const fgfx_command_t *cmd)
+size_t draw_cmd_index_count(const fgfx_command_t *cmd)
 {
   if (cmd->kind == FGFX_CMD_DRAW_MESH)
     {
@@ -647,7 +649,7 @@ static size_t draw_cmd_index_count(const fgfx_command_t *cmd)
          cmd->u.draw_vertices.vertex_count : cmd->u.draw_vertices.index_count;
 }
 
-static clip_vertex_t make_clip_vertex(const fgfx_command_t *cmd,
+clip_vertex_t make_clip_vertex(const fgfx_command_t *cmd,
                                       const fgfx_vertex_t *src)
 {
   const float *m = draw_cmd_mvp(cmd);
@@ -668,7 +670,7 @@ static clip_vertex_t make_clip_vertex(const fgfx_command_t *cmd,
   return out;
 }
 
-static clip_vertex_t lerp_clip_vertex(clip_vertex_t a, clip_vertex_t b,
+clip_vertex_t lerp_clip_vertex(clip_vertex_t a, clip_vertex_t b,
                                       float t)
 {
   clip_vertex_t out;
@@ -704,7 +706,7 @@ static clip_vertex_t lerp_clip_vertex(clip_vertex_t a, clip_vertex_t b,
   return out;
 }
 
-static float clip_plane_distance(clip_vertex_t v, clip_plane_t plane)
+float clip_plane_distance(clip_vertex_t v, clip_plane_t plane)
 {
   switch (plane)
     {
@@ -726,12 +728,12 @@ static float clip_plane_distance(clip_vertex_t v, clip_plane_t plane)
     }
 }
 
-static bool clip_vertex_projectable(clip_vertex_t v)
+bool clip_vertex_projectable(clip_vertex_t v)
 {
   return v.w >= FGFX_NEAR_CLIP_EPSILON;
 }
 
-static bool clip_vertex_inside_plane(clip_vertex_t v, clip_plane_t plane)
+bool clip_vertex_inside_plane(clip_vertex_t v, clip_plane_t plane)
 {
   if (plane == FGFX_CLIP_PLANE_W_MIN)
     {
@@ -741,7 +743,7 @@ static bool clip_vertex_inside_plane(clip_vertex_t v, clip_plane_t plane)
   return clip_plane_distance(v, plane) >= -FGFX_CLIP_DISTANCE_EPSILON;
 }
 
-static bool clip_plane_enabled(clip_plane_t plane, fgfx_depth_clip_mode_t mode)
+bool clip_plane_enabled(clip_plane_t plane, fgfx_depth_clip_mode_t mode)
 {
   if ((plane == FGFX_CLIP_PLANE_NEAR_Z ||
        plane == FGFX_CLIP_PLANE_FAR_Z) &&
@@ -753,7 +755,7 @@ static bool clip_plane_enabled(clip_plane_t plane, fgfx_depth_clip_mode_t mode)
   return true;
 }
 
-static bool clip_vertex_inside_frustum(clip_vertex_t v,
+bool clip_vertex_inside_frustum(clip_vertex_t v,
                                        fgfx_depth_clip_mode_t mode)
 {
   int plane;
@@ -774,7 +776,7 @@ static bool clip_vertex_inside_frustum(clip_vertex_t v,
   return true;
 }
 
-static bool project_clip_vertex(const clip_vertex_t *src,
+bool project_clip_vertex(const clip_vertex_t *src,
                                 const fgfx_surface_t *target,
                                 const fgfx_3d_state_t *state,
                                 soft_vertex_t *dst)
@@ -817,7 +819,7 @@ static bool project_clip_vertex(const clip_vertex_t *src,
   return true;
 }
 
-static bool transform_vertex(const fgfx_command_t *cmd,
+bool transform_vertex(const fgfx_command_t *cmd,
                              const fgfx_vertex_t *src,
                              const fgfx_surface_t *target,
                              soft_vertex_t *dst)
@@ -834,7 +836,7 @@ static bool transform_vertex(const fgfx_command_t *cmd,
   return project_clip_vertex(&clip, target, state, dst);
 }
 
-static bool clip_segment_plane(clip_vertex_t *a, clip_vertex_t *b,
+bool clip_segment_plane(clip_vertex_t *a, clip_vertex_t *b,
                                clip_plane_t plane)
 {
   bool a_in = clip_vertex_inside_plane(*a, plane);
@@ -884,7 +886,7 @@ static bool clip_segment_plane(clip_vertex_t *a, clip_vertex_t *b,
   return true;
 }
 
-static bool clip_line_frustum(clip_vertex_t a, clip_vertex_t b,
+bool clip_line_frustum(clip_vertex_t a, clip_vertex_t b,
                               fgfx_depth_clip_mode_t mode,
                               clip_vertex_t *out_a, clip_vertex_t *out_b)
 {
@@ -908,7 +910,7 @@ static bool clip_line_frustum(clip_vertex_t a, clip_vertex_t b,
   return true;
 }
 
-static size_t clip_polygon_plane(const clip_vertex_t *in, size_t in_count,
+size_t clip_polygon_plane(const clip_vertex_t *in, size_t in_count,
                                  clip_vertex_t *out, clip_plane_t plane)
 {
   size_t count = 0;
@@ -980,7 +982,7 @@ static size_t clip_polygon_plane(const clip_vertex_t *in, size_t in_count,
   return count;
 }
 
-static size_t clip_triangle_frustum(const clip_vertex_t in[3],
+size_t clip_triangle_frustum(const clip_vertex_t in[3],
                                     fgfx_depth_clip_mode_t mode,
                                     clip_vertex_t out[FGFX_CLIP_POLY_MAX])
 {
@@ -1034,12 +1036,12 @@ static size_t clip_triangle_frustum(const clip_vertex_t in[3],
   return count;
 }
 
-static float edge(float ax, float ay, float bx, float by, float px, float py)
+float edge(float ax, float ay, float bx, float by, float px, float py)
 {
   return (px - ax) * (by - ay) - (py - ay) * (bx - ax);
 }
 
-static bool depth_pass(fgfx_surface_t *target, int32_t x, int32_t y,
+bool depth_pass(fgfx_surface_t *target, int32_t x, int32_t y,
                        float z, fgfx_depth_func_t func)
 {
   float current;
@@ -1070,7 +1072,7 @@ static bool depth_pass(fgfx_surface_t *target, int32_t x, int32_t y,
     }
 }
 
-static void depth_write(fgfx_surface_t *target, int32_t x, int32_t y, float z)
+void depth_write(fgfx_surface_t *target, int32_t x, int32_t y, float z)
 {
   if (target->depth != NULL)
     {
@@ -1078,7 +1080,7 @@ static void depth_write(fgfx_surface_t *target, int32_t x, int32_t y, float z)
     }
 }
 
-static bool compare_u8(uint8_t left, uint8_t right,
+bool compare_u8(uint8_t left, uint8_t right,
                        fgfx_compare_func_t func)
 {
   switch (func)
@@ -1101,7 +1103,7 @@ static bool compare_u8(uint8_t left, uint8_t right,
     }
 }
 
-static uint8_t stencil_read(const fgfx_surface_t *target, int32_t x,
+uint8_t stencil_read(const fgfx_surface_t *target, int32_t x,
                             int32_t y)
 {
   if (target->stencil == NULL)
@@ -1113,7 +1115,7 @@ static uint8_t stencil_read(const fgfx_surface_t *target, int32_t x,
                          (uint32_t)x];
 }
 
-static bool stencil_pass(const fgfx_surface_t *target, int32_t x, int32_t y,
+bool stencil_pass(const fgfx_surface_t *target, int32_t x, int32_t y,
                          const fgfx_stencil_state_t *state)
 {
   uint8_t current;
@@ -1129,7 +1131,7 @@ static bool stencil_pass(const fgfx_surface_t *target, int32_t x, int32_t y,
   return compare_u8(reference, current, state->func);
 }
 
-static uint8_t stencil_apply_op(uint8_t current, uint8_t reference,
+uint8_t stencil_apply_op(uint8_t current, uint8_t reference,
                                 uint8_t write_mask, fgfx_stencil_op_t op)
 {
   uint8_t value;
@@ -1161,7 +1163,7 @@ static uint8_t stencil_apply_op(uint8_t current, uint8_t reference,
                    (value & write_mask));
 }
 
-static void stencil_update(fgfx_surface_t *target, int32_t x, int32_t y,
+void stencil_update(fgfx_surface_t *target, int32_t x, int32_t y,
                            const fgfx_stencil_state_t *state,
                            fgfx_stencil_op_t op)
 {
@@ -1177,7 +1179,7 @@ static void stencil_update(fgfx_surface_t *target, int32_t x, int32_t y,
   *slot = stencil_apply_op(*slot, state->reference, state->write_mask, op);
 }
 
-static fgfx_color_t shade_triangle(const fgfx_command_t *cmd,
+fgfx_color_t shade_triangle(const fgfx_command_t *cmd,
                                    const soft_vertex_t v[3],
                                    float w0, float w1, float w2)
 {
@@ -1255,7 +1257,7 @@ static fgfx_color_t shade_triangle(const fgfx_command_t *cmd,
   return color;
 }
 
-static fgfx_color_t shade_soft_vertex(const fgfx_command_t *cmd,
+fgfx_color_t shade_soft_vertex(const fgfx_command_t *cmd,
                                       const soft_vertex_t *v)
 {
   const fgfx_material_t *material = draw_cmd_material(cmd);
@@ -1289,7 +1291,7 @@ static fgfx_color_t shade_soft_vertex(const fgfx_command_t *cmd,
   return color;
 }
 
-static void raster_triangle(fgfx_surface_t *target, const soft_state_t *st,
+void raster_triangle(fgfx_surface_t *target, const soft_state_t *st,
                             const fgfx_command_t *cmd,
                             const soft_vertex_t v[3],
                             fgfx_diagnostics_t *diag)
@@ -1395,7 +1397,7 @@ static void raster_triangle(fgfx_surface_t *target, const soft_state_t *st,
     }
 }
 
-static void draw_triangle(fgfx_surface_t *target, const soft_state_t *st,
+void draw_triangle(fgfx_surface_t *target, const soft_state_t *st,
                           const fgfx_command_t *cmd,
                           uint32_t i0, uint32_t i1, uint32_t i2,
                           fgfx_diagnostics_t *diag)
@@ -1447,7 +1449,7 @@ static void draw_triangle(fgfx_surface_t *target, const soft_state_t *st,
     }
 }
 
-static uint32_t fetch_index(const fgfx_command_t *cmd, size_t i)
+uint32_t fetch_index(const fgfx_command_t *cmd, size_t i)
 {
   if (cmd->kind == FGFX_CMD_DRAW_MESH ||
       cmd->kind == FGFX_CMD_DRAW_MESH_MATERIAL ||
@@ -1531,7 +1533,7 @@ static uint32_t fetch_index(const fgfx_command_t *cmd, size_t i)
   return (uint32_t)i;
 }
 
-static void op_draw_vertices(fgfx_surface_t *target, const soft_state_t *st,
+void op_draw_vertices(fgfx_surface_t *target, const soft_state_t *st,
                              const fgfx_command_t *cmd,
                              fgfx_diagnostics_t *diag)
 {

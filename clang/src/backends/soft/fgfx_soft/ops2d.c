@@ -1,4 +1,6 @@
-static void op_clear(fgfx_surface_t *target, fgfx_color_t color,
+#include "fgfx_soft_internal.h"
+
+void op_clear(fgfx_surface_t *target, fgfx_color_t color,
                      fgfx_diagnostics_t *diag)
 {
   uint32_t x;
@@ -36,7 +38,7 @@ static void op_clear(fgfx_surface_t *target, fgfx_color_t color,
   diag->pixels_touched += (uint64_t)target->width * target->height;
 }
 
-static void op_fill_rect(fgfx_surface_t *target, const soft_state_t *st,
+void op_fill_rect(fgfx_surface_t *target, const soft_state_t *st,
                          fgfx_rect_t rect, fgfx_color_t color,
                          fgfx_blend_t blend, fgfx_diagnostics_t *diag)
 {
@@ -74,7 +76,7 @@ static void op_fill_rect(fgfx_surface_t *target, const soft_state_t *st,
   diag->pixels_touched += (uint64_t)dst.w * (uint64_t)dst.h;
 }
 
-static void op_line(fgfx_surface_t *target, const soft_state_t *st,
+void op_line(fgfx_surface_t *target, const soft_state_t *st,
                     int32_t x0, int32_t y0,
                     int32_t x1, int32_t y1, fgfx_color_t color,
                     fgfx_blend_t blend, fgfx_diagnostics_t *diag)
@@ -113,7 +115,7 @@ static void op_line(fgfx_surface_t *target, const soft_state_t *st,
     }
 }
 
-static void op_line_3d(fgfx_surface_t *target, const soft_state_t *st,
+void op_line_3d(fgfx_surface_t *target, const soft_state_t *st,
                        int32_t x0, int32_t y0,
                        int32_t x1, int32_t y1, fgfx_color_t color,
                        fgfx_blend_t blend, uint8_t mask,
@@ -152,7 +154,7 @@ static void op_line_3d(fgfx_surface_t *target, const soft_state_t *st,
     }
 }
 
-static fgfx_color_t lerp_color(fgfx_color_t a, fgfx_color_t b, int32_t num,
+fgfx_color_t lerp_color(fgfx_color_t a, fgfx_color_t b, int32_t num,
                                int32_t den)
 {
   fgfx_color_t out;
@@ -169,7 +171,7 @@ static fgfx_color_t lerp_color(fgfx_color_t a, fgfx_color_t b, int32_t num,
   return out;
 }
 
-static fgfx_color_t sample_nearest(const fgfx_surface_t *surface, float u,
+fgfx_color_t sample_nearest(const fgfx_surface_t *surface, float u,
                                    float v)
 {
   int32_t x = (int32_t)floorf(u + 0.5f);
@@ -196,7 +198,7 @@ static fgfx_color_t sample_nearest(const fgfx_surface_t *surface, float u,
   return read_pixel(surface, x, y);
 }
 
-static fgfx_color_t sample_bilinear(const fgfx_surface_t *surface, float u,
+fgfx_color_t sample_bilinear(const fgfx_surface_t *surface, float u,
                                     float v)
 {
   int32_t x0 = (int32_t)floorf(u);
@@ -226,14 +228,14 @@ static fgfx_color_t sample_bilinear(const fgfx_surface_t *surface, float u,
   return out;
 }
 
-static fgfx_color_t sample_surface(const fgfx_surface_t *surface, float u,
+fgfx_color_t sample_surface(const fgfx_surface_t *surface, float u,
                                    float v, fgfx_filter_t filter)
 {
   return filter == FGFX_FILTER_BILINEAR ?
          sample_bilinear(surface, u, v) : sample_nearest(surface, u, v);
 }
 
-static int32_t wrap_coord_i32(int32_t coord, int32_t size,
+int32_t wrap_coord_i32(int32_t coord, int32_t size,
                               fgfx_texture_wrap_t wrap)
 {
   if (size <= 0)
@@ -265,7 +267,7 @@ static int32_t wrap_coord_i32(int32_t coord, int32_t size,
   return coord;
 }
 
-static fgfx_color_t sample_nearest_sampler(const fgfx_surface_t *surface,
+fgfx_color_t sample_nearest_sampler(const fgfx_surface_t *surface,
                                            float u, float v,
                                            fgfx_texture_wrap_t wrap_u,
                                            fgfx_texture_wrap_t wrap_v)
@@ -277,7 +279,7 @@ static fgfx_color_t sample_nearest_sampler(const fgfx_surface_t *surface,
   return read_pixel(surface, x, y);
 }
 
-static fgfx_color_t sample_bilinear_sampler(const fgfx_surface_t *surface,
+fgfx_color_t sample_bilinear_sampler(const fgfx_surface_t *surface,
                                             float u, float v,
                                             fgfx_texture_wrap_t wrap_u,
                                             fgfx_texture_wrap_t wrap_v)
@@ -311,7 +313,7 @@ static fgfx_color_t sample_bilinear_sampler(const fgfx_surface_t *surface,
   return out;
 }
 
-static fgfx_color_t sample_surface_sampler(
+fgfx_color_t sample_surface_sampler(
                           const fgfx_surface_t *surface, float u, float v,
                           const fgfx_sampler_state_t *sampler)
 {
@@ -322,7 +324,7 @@ static fgfx_color_t sample_surface_sampler(
                                 sampler->wrap_v);
 }
 
-static bool center_inside_rect(int64_t sx_center, int64_t sy_center,
+bool center_inside_rect(int64_t sx_center, int64_t sy_center,
                                fgfx_rect_t rect)
 {
   int64_t min_x = (int64_t)rect.x << 16;
@@ -334,7 +336,7 @@ static bool center_inside_rect(int64_t sx_center, int64_t sy_center,
          sy_center >= min_y && sy_center < max_y;
 }
 
-static int32_t clamp_shape_radius(fgfx_rect_t rect, int32_t radius)
+int32_t clamp_shape_radius(fgfx_rect_t rect, int32_t radius)
 {
   int32_t max_radius;
 
@@ -348,7 +350,7 @@ static int32_t clamp_shape_radius(fgfx_rect_t rect, int32_t radius)
   return radius > max_radius ? max_radius : radius;
 }
 
-static fgfx_corner_radii_t clamp_corner_radii(fgfx_rect_t rect,
+fgfx_corner_radii_t clamp_corner_radii(fgfx_rect_t rect,
                                               fgfx_corner_radii_t radii)
 {
   rect = fgfx_rect_normalize(rect);
@@ -359,7 +361,7 @@ static fgfx_corner_radii_t clamp_corner_radii(fgfx_rect_t rect,
   return radii;
 }
 
-static bool center_inside_rounded_rect(int64_t sx_center, int64_t sy_center,
+bool center_inside_rounded_rect(int64_t sx_center, int64_t sy_center,
                                        fgfx_rect_t rect, int32_t radius)
 {
   int64_t left_inner;
@@ -404,7 +406,7 @@ static bool center_inside_rounded_rect(int64_t sx_center, int64_t sy_center,
   return dx * dx + dy * dy <= rfixed * rfixed;
 }
 
-static bool center_inside_rounded_rect_radii(int64_t sx_center,
+bool center_inside_rounded_rect_radii(int64_t sx_center,
                                              int64_t sy_center,
                                              fgfx_rect_t rect,
                                              fgfx_corner_radii_t radii)
@@ -484,7 +486,7 @@ static bool center_inside_rounded_rect_radii(int64_t sx_center,
   return dx * dx + dy * dy <= rfixed * rfixed;
 }
 
-static bool center_inside_ellipse(int64_t sx_center, int64_t sy_center,
+bool center_inside_ellipse(int64_t sx_center, int64_t sy_center,
                                   fgfx_rect_t rect)
 {
   double x;
@@ -519,7 +521,7 @@ static bool center_inside_ellipse(int64_t sx_center, int64_t sy_center,
   return dx * dx + dy * dy <= 1.0;
 }
 
-static fgfx_rect_t inset_rect(fgfx_rect_t rect, int32_t inset)
+fgfx_rect_t inset_rect(fgfx_rect_t rect, int32_t inset)
 {
   rect = fgfx_rect_normalize(rect);
   rect.x += inset;
@@ -529,7 +531,7 @@ static fgfx_rect_t inset_rect(fgfx_rect_t rect, int32_t inset)
   return fgfx_rect_normalize(rect);
 }
 
-static void op_rounded_rect(fgfx_surface_t *target, const soft_state_t *st,
+void op_rounded_rect(fgfx_surface_t *target, const soft_state_t *st,
                             fgfx_rect_t rect, int32_t radius,
                             int32_t thickness, bool stroke,
                             fgfx_color_t color, fgfx_blend_t blend,
@@ -591,7 +593,7 @@ static void op_rounded_rect(fgfx_surface_t *target, const soft_state_t *st,
   diag->pixels_touched += (uint64_t)dst.w * (uint64_t)dst.h;
 }
 
-static fgfx_corner_radii_t inset_radii(fgfx_corner_radii_t radii,
+fgfx_corner_radii_t inset_radii(fgfx_corner_radii_t radii,
                                        int32_t inset)
 {
   radii.top_left = radii.top_left > inset ? radii.top_left - inset : 0;
@@ -603,7 +605,7 @@ static fgfx_corner_radii_t inset_radii(fgfx_corner_radii_t radii,
   return radii;
 }
 
-static void op_rounded_rect_radii(fgfx_surface_t *target,
+void op_rounded_rect_radii(fgfx_surface_t *target,
                                   const soft_state_t *st,
                                   fgfx_rect_t rect,
                                   fgfx_corner_radii_t radii,
@@ -664,7 +666,7 @@ static void op_rounded_rect_radii(fgfx_surface_t *target,
   diag->pixels_touched += (uint64_t)dst.w * (uint64_t)dst.h;
 }
 
-static void op_ellipse(fgfx_surface_t *target, const soft_state_t *st,
+void op_ellipse(fgfx_surface_t *target, const soft_state_t *st,
                        fgfx_rect_t rect, int32_t thickness, bool stroke,
                        fgfx_color_t color, fgfx_blend_t blend,
                        fgfx_diagnostics_t *diag)
@@ -715,7 +717,7 @@ static void op_ellipse(fgfx_surface_t *target, const soft_state_t *st,
   diag->pixels_touched += (uint64_t)dst.w * (uint64_t)dst.h;
 }
 
-static void op_blit(fgfx_surface_t *target, const soft_state_t *st,
+void op_blit(fgfx_surface_t *target, const soft_state_t *st,
                     const fgfx_command_t *cmd, fgfx_diagnostics_t *diag)
 {
   fgfx_rect_t dst;
@@ -786,7 +788,7 @@ static void op_blit(fgfx_surface_t *target, const soft_state_t *st,
   diag->pixels_touched += (uint64_t)dst.w * (uint64_t)dst.h;
 }
 
-static void op_blit_affine(fgfx_surface_t *target, const soft_state_t *st,
+void op_blit_affine(fgfx_surface_t *target, const soft_state_t *st,
                            const fgfx_command_t *cmd,
                            fgfx_diagnostics_t *diag)
 {
@@ -858,7 +860,7 @@ static void op_blit_affine(fgfx_surface_t *target, const soft_state_t *st,
   diag->pixels_touched += (uint64_t)dst.w * (uint64_t)dst.h;
 }
 
-static void op_mask_blend(fgfx_surface_t *target, const soft_state_t *st,
+void op_mask_blend(fgfx_surface_t *target, const soft_state_t *st,
                           const fgfx_command_t *cmd, fgfx_diagnostics_t *diag)
 {
   fgfx_rect_t dst;
@@ -932,7 +934,7 @@ static void op_mask_blend(fgfx_surface_t *target, const soft_state_t *st,
   diag->pixels_touched += (uint64_t)dst.w * (uint64_t)dst.h;
 }
 
-static bool point_in_path(const fgfx_point_t *points, size_t count,
+bool point_in_path(const fgfx_point_t *points, size_t count,
                           int32_t x, int32_t y)
 {
   bool inside = false;
@@ -958,7 +960,7 @@ static bool point_in_path(const fgfx_point_t *points, size_t count,
   return inside;
 }
 
-static fgfx_point_t transform_point(const soft_state_t *st, fgfx_point_t p)
+fgfx_point_t transform_point(const soft_state_t *st, fgfx_point_t p)
 {
   int64_t x;
   int64_t y;
@@ -980,7 +982,7 @@ static fgfx_point_t transform_point(const soft_state_t *st, fgfx_point_t p)
   return out;
 }
 
-static float stroke_style_pattern_length(const fgfx_stroke_style_t *style)
+float stroke_style_pattern_length(const fgfx_stroke_style_t *style)
 {
   float total = 0.0f;
   size_t i;
@@ -998,7 +1000,7 @@ static float stroke_style_pattern_length(const fgfx_stroke_style_t *style)
   return total;
 }
 
-static bool stroke_style_dash_on(const fgfx_stroke_style_t *style,
+bool stroke_style_dash_on(const fgfx_stroke_style_t *style,
                                  float distance)
 {
   float total;
@@ -1034,7 +1036,7 @@ static bool stroke_style_dash_on(const fgfx_stroke_style_t *style,
   return false;
 }
 
-static bool stroke_segment_covers(float px, float py, fgfx_point_t p0,
+bool stroke_segment_covers(float px, float py, fgfx_point_t p0,
                                   fgfx_point_t p1,
                                   const fgfx_stroke_style_t *style,
                                   float cumulative)
@@ -1117,14 +1119,14 @@ static bool stroke_segment_covers(float px, float py, fgfx_point_t p0,
   return stroke_style_dash_on(style, cumulative + t);
 }
 
-static float stroke_segment_length(fgfx_point_t a, fgfx_point_t b)
+float stroke_segment_length(fgfx_point_t a, fgfx_point_t b)
 {
   float dx = (float)(b.x - a.x);
   float dy = (float)(b.y - a.y);
   return sqrtf(dx * dx + dy * dy);
 }
 
-static void op_stroke_polyline(fgfx_surface_t *target,
+void op_stroke_polyline(fgfx_surface_t *target,
                                const soft_state_t *st,
                                const fgfx_point_t *points, size_t count,
                                bool closed,
@@ -1245,7 +1247,7 @@ static void op_stroke_polyline(fgfx_surface_t *target,
   diag->pixels_touched += (uint64_t)bounds.w * (uint64_t)bounds.h;
 }
 
-static void transform_points_if_needed(const soft_state_t *st,
+void transform_points_if_needed(const soft_state_t *st,
                                        const fgfx_point_t *src,
                                        fgfx_point_t *dst,
                                        size_t count)
@@ -1258,7 +1260,7 @@ static void transform_points_if_needed(const soft_state_t *st,
     }
 }
 
-static void op_line_styled(fgfx_surface_t *target, const soft_state_t *st,
+void op_line_styled(fgfx_surface_t *target, const soft_state_t *st,
                            int32_t x0, int32_t y0, int32_t x1, int32_t y1,
                            const fgfx_stroke_style_t *style,
                            fgfx_color_t color, fgfx_blend_t blend,
@@ -1278,7 +1280,7 @@ static void op_line_styled(fgfx_surface_t *target, const soft_state_t *st,
   op_stroke_polyline(target, st, points, 2, false, style, color, blend, diag);
 }
 
-static void op_stroke_path_styled(fgfx_surface_t *target,
+void op_stroke_path_styled(fgfx_surface_t *target,
                                   const soft_state_t *st,
                                   const fgfx_point_t *src, size_t count,
                                   bool closed,
@@ -1303,7 +1305,7 @@ static void op_stroke_path_styled(fgfx_surface_t *target,
                      diag);
 }
 
-static void op_stroke_rect_styled(fgfx_surface_t *target,
+void op_stroke_rect_styled(fgfx_surface_t *target,
                                   const soft_state_t *st,
                                   fgfx_rect_t rect,
                                   const fgfx_stroke_style_t *style,
@@ -1326,7 +1328,7 @@ static void op_stroke_rect_styled(fgfx_surface_t *target,
                         diag);
 }
 
-static size_t append_point_unique(fgfx_point_t *points, size_t count,
+size_t append_point_unique(fgfx_point_t *points, size_t count,
                                   size_t capacity, fgfx_point_t point)
 {
   if (count > 0 &&
@@ -1343,7 +1345,7 @@ static size_t append_point_unique(fgfx_point_t *points, size_t count,
   return count;
 }
 
-static size_t append_arc(fgfx_point_t *points, size_t count, size_t capacity,
+size_t append_arc(fgfx_point_t *points, size_t count, size_t capacity,
                          float cx, float cy, float radius,
                          float start, float end, int steps)
 {
@@ -1368,7 +1370,7 @@ static size_t append_arc(fgfx_point_t *points, size_t count, size_t capacity,
   return count;
 }
 
-static size_t rounded_rect_radii_points(fgfx_rect_t rect,
+size_t rounded_rect_radii_points(fgfx_rect_t rect,
                                         fgfx_corner_radii_t radii,
                                         fgfx_point_t *points,
                                         size_t capacity)
@@ -1414,7 +1416,7 @@ static size_t rounded_rect_radii_points(fgfx_rect_t rect,
   return count;
 }
 
-static void op_stroke_rounded_rect_radii_styled(
+void op_stroke_rounded_rect_radii_styled(
                                   fgfx_surface_t *target,
                                   const soft_state_t *st,
                                   fgfx_rect_t rect,
@@ -1437,7 +1439,7 @@ static void op_stroke_rounded_rect_radii_styled(
                         diag);
 }
 
-static void op_stroke_ellipse_styled(fgfx_surface_t *target,
+void op_stroke_ellipse_styled(fgfx_surface_t *target,
                                      const soft_state_t *st,
                                      fgfx_rect_t rect,
                                      const fgfx_stroke_style_t *style,
@@ -1480,7 +1482,7 @@ static void op_stroke_ellipse_styled(fgfx_surface_t *target,
                         diag);
 }
 
-static void op_fill_path_points(fgfx_surface_t *target, const soft_state_t *st,
+void op_fill_path_points(fgfx_surface_t *target, const soft_state_t *st,
                                 const fgfx_point_t *points, size_t count,
                                 fgfx_color_t color, fgfx_blend_t blend,
                                 fgfx_diagnostics_t *diag)
@@ -1537,7 +1539,7 @@ static void op_fill_path_points(fgfx_surface_t *target, const soft_state_t *st,
     }
 }
 
-static void op_fill_path(fgfx_surface_t *target, const soft_state_t *st,
+void op_fill_path(fgfx_surface_t *target, const soft_state_t *st,
                          const fgfx_command_t *cmd, fgfx_diagnostics_t *diag)
 {
   const fgfx_point_t *points = cmd->u.fill_path.points;
@@ -1574,7 +1576,7 @@ static void op_fill_path(fgfx_surface_t *target, const soft_state_t *st,
                       cmd->u.fill_path.blend, diag);
 }
 
-static void op_stroke_path(fgfx_surface_t *target, const soft_state_t *st,
+void op_stroke_path(fgfx_surface_t *target, const soft_state_t *st,
                            const fgfx_command_t *cmd, fgfx_diagnostics_t *diag)
 {
   const fgfx_point_t *points = cmd->u.stroke_path.points;

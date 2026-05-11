@@ -1,69 +1,6 @@
-#define FGFX_NEAR_CLIP_EPSILON 0.000001f
-#define FGFX_CLIP_DISTANCE_EPSILON 0.000001f
-#define FGFX_CLIP_POLY_MAX 16
+#include "fgfx_soft_internal.h"
 
-typedef enum
-{
-  FGFX_CLIP_PLANE_W_MIN = 0,
-  FGFX_CLIP_PLANE_LEFT,
-  FGFX_CLIP_PLANE_RIGHT,
-  FGFX_CLIP_PLANE_BOTTOM,
-  FGFX_CLIP_PLANE_TOP,
-  FGFX_CLIP_PLANE_NEAR_Z,
-  FGFX_CLIP_PLANE_FAR_Z,
-  FGFX_CLIP_PLANE_COUNT
-} clip_plane_t;
-
-typedef struct
-{
-  float x;
-  float y;
-  float z;
-  float w;
-  float u;
-  float v;
-  fgfx_color_t color;
-  fgfx_color_t light;
-} clip_vertex_t;
-
-typedef struct
-{
-  float x;
-  float y;
-  float z;
-  float z01;
-  float inv_w;
-  float u;
-  float v;
-  fgfx_color_t color;
-  fgfx_color_t light;
-} soft_vertex_t;
-
-typedef struct
-{
-  fgfx_2d_state_t state;
-  fgfx_transform2d_t inverse;
-  bool invertible;
-} soft_state_t;
-
-typedef struct
-{
-  fgfx_surface_t surface;
-  fgfx_surface_t *parent;
-  soft_state_t parent_state;
-  size_t parent_state_depth;
-  fgfx_rect_t bounds;
-  uint8_t opacity;
-  fgfx_blend_t blend;
-  size_t arena_mark;
-  size_t arena_bytes;
-  bool active;
-} soft_layer_t;
-
-static bool center_inside_rect(int64_t sx_center, int64_t sy_center,
-                               fgfx_rect_t rect);
-
-static uint8_t clamp_u8(int value)
+uint8_t clamp_u8(int value)
 {
   if (value < 0)
     {
@@ -78,7 +15,7 @@ static uint8_t clamp_u8(int value)
   return (uint8_t)value;
 }
 
-static int bytes_per_pixel(fgfx_format_t format)
+int bytes_per_pixel(fgfx_format_t format)
 {
   switch (format)
     {
@@ -94,7 +31,7 @@ static int bytes_per_pixel(fgfx_format_t format)
     }
 }
 
-static bool valid_surface(const fgfx_surface_t *surface)
+bool valid_surface(const fgfx_surface_t *surface)
 {
   uint32_t min_stride;
   int bpp;
@@ -115,7 +52,7 @@ static bool valid_surface(const fgfx_surface_t *surface)
   return surface->stride >= min_stride;
 }
 
-static fgfx_color_t read_pixel(const fgfx_surface_t *surface, int32_t x,
+fgfx_color_t read_pixel(const fgfx_surface_t *surface, int32_t x,
                                int32_t y)
 {
   const uint8_t *p;
@@ -166,7 +103,7 @@ static fgfx_color_t read_pixel(const fgfx_surface_t *surface, int32_t x,
   return color;
 }
 
-static void write_pixel_raw(fgfx_surface_t *surface, int32_t x, int32_t y,
+void write_pixel_raw(fgfx_surface_t *surface, int32_t x, int32_t y,
                             fgfx_color_t color)
 {
   uint8_t *p;
@@ -211,7 +148,7 @@ static void write_pixel_raw(fgfx_surface_t *surface, int32_t x, int32_t y,
     }
 }
 
-static fgfx_color_t blend_pixel(fgfx_color_t src, fgfx_color_t dst,
+fgfx_color_t blend_pixel(fgfx_color_t src, fgfx_color_t dst,
                                 fgfx_blend_t blend,
                                 fgfx_alpha_mode_t alpha_mode)
 {
@@ -253,7 +190,7 @@ static fgfx_color_t blend_pixel(fgfx_color_t src, fgfx_color_t dst,
     }
 }
 
-static fgfx_color_t apply_opacity(fgfx_color_t color, uint8_t opacity,
+fgfx_color_t apply_opacity(fgfx_color_t color, uint8_t opacity,
                                   fgfx_blend_t blend,
                                   fgfx_alpha_mode_t alpha_mode)
 {
@@ -273,7 +210,7 @@ static fgfx_color_t apply_opacity(fgfx_color_t color, uint8_t opacity,
   return color;
 }
 
-static void write_pixel(fgfx_surface_t *surface, int32_t x, int32_t y,
+void write_pixel(fgfx_surface_t *surface, int32_t x, int32_t y,
                         fgfx_color_t color, fgfx_blend_t blend,
                         fgfx_alpha_mode_t alpha_mode)
 {
@@ -289,13 +226,13 @@ static void write_pixel(fgfx_surface_t *surface, int32_t x, int32_t y,
   write_pixel_raw(surface, x, y, blend_pixel(color, dst, blend, alpha_mode));
 }
 
-static bool point_in_rect_i32(int32_t x, int32_t y, fgfx_rect_t rect)
+bool point_in_rect_i32(int32_t x, int32_t y, fgfx_rect_t rect)
 {
   return x >= rect.x && y >= rect.y &&
          x < rect.x + rect.w && y < rect.y + rect.h;
 }
 
-static void write_pixel_state(fgfx_surface_t *surface, const soft_state_t *st,
+void write_pixel_state(fgfx_surface_t *surface, const soft_state_t *st,
                               int32_t x, int32_t y, fgfx_color_t color,
                               fgfx_blend_t blend,
                               fgfx_alpha_mode_t alpha_mode)
@@ -313,7 +250,7 @@ static void write_pixel_state(fgfx_surface_t *surface, const soft_state_t *st,
   write_pixel(surface, x, y, color, blend, alpha_mode);
 }
 
-static void write_pixel_masked(fgfx_surface_t *surface, int32_t x, int32_t y,
+void write_pixel_masked(fgfx_surface_t *surface, int32_t x, int32_t y,
                                fgfx_color_t color, fgfx_blend_t blend,
                                uint8_t mask)
 {
@@ -349,7 +286,7 @@ static void write_pixel_masked(fgfx_surface_t *surface, int32_t x, int32_t y,
   write_pixel_raw(surface, x, y, out);
 }
 
-static fgfx_rect_t clip_rect(fgfx_rect_t rect, const fgfx_surface_t *target)
+fgfx_rect_t clip_rect(fgfx_rect_t rect, const fgfx_surface_t *target)
 {
   int32_t x0 = rect.x < 0 ? 0 : rect.x;
   int32_t y0 = rect.y < 0 ? 0 : rect.y;
@@ -383,7 +320,7 @@ static fgfx_rect_t clip_rect(fgfx_rect_t rect, const fgfx_surface_t *target)
   return rect;
 }
 
-static fgfx_rect_t clip_rect_state(fgfx_rect_t rect,
+fgfx_rect_t clip_rect_state(fgfx_rect_t rect,
                                    const fgfx_surface_t *target,
                                    const soft_state_t *st)
 {
@@ -396,7 +333,7 @@ static fgfx_rect_t clip_rect_state(fgfx_rect_t rect,
   return rect;
 }
 
-static void soft_state_init(soft_state_t *st, const fgfx_surface_t *target)
+void soft_state_init(soft_state_t *st, const fgfx_surface_t *target)
 {
   st->state = fgfx_2d_state_default();
   st->state.clip = clip_rect((fgfx_rect_t){0, 0, (int32_t)target->width,
@@ -408,13 +345,13 @@ static void soft_state_init(soft_state_t *st, const fgfx_surface_t *target)
   st->invertible = true;
 }
 
-static void soft_state_update_inverse(soft_state_t *st)
+void soft_state_update_inverse(soft_state_t *st)
 {
   st->invertible = fgfx_transform2d_invert(st->state.transform,
                                            &st->inverse);
 }
 
-static fgfx_status_t soft_apply_state_command(const fgfx_command_t *cmd,
+fgfx_status_t soft_apply_state_command(const fgfx_command_t *cmd,
                                               const fgfx_surface_t *target,
                                               soft_state_t *st,
                                               soft_state_t *stack,
@@ -475,12 +412,12 @@ static fgfx_status_t soft_apply_state_command(const fgfx_command_t *cmd,
     }
 }
 
-static bool soft_is_state_command(const fgfx_command_t *cmd)
+bool soft_is_state_command(const fgfx_command_t *cmd)
 {
   return cmd != NULL && cmd->kind >= FGFX_CMD_PUSH_STATE;
 }
 
-static fgfx_transform2d_t soft_translation_transform(int32_t x, int32_t y)
+fgfx_transform2d_t soft_translation_transform(int32_t x, int32_t y)
 {
   fgfx_transform2d_t transform = fgfx_transform2d_identity();
 
@@ -489,7 +426,7 @@ static fgfx_transform2d_t soft_translation_transform(int32_t x, int32_t y)
   return transform;
 }
 
-static void soft_state_shift_to_layer(soft_state_t *state,
+void soft_state_shift_to_layer(soft_state_t *state,
                                       fgfx_rect_t bounds)
 {
   fgfx_transform2d_t shift =
@@ -504,7 +441,7 @@ static void soft_state_shift_to_layer(soft_state_t *state,
   soft_state_update_inverse(state);
 }
 
-static fgfx_status_t soft_layer_alloc(fgfx_layer_workspace_t *workspace,
+fgfx_status_t soft_layer_alloc(fgfx_layer_workspace_t *workspace,
                                       size_t bytes,
                                       uint8_t **pixels,
                                       size_t *mark)
@@ -533,7 +470,7 @@ static fgfx_status_t soft_layer_alloc(fgfx_layer_workspace_t *workspace,
   return FGFX_OK;
 }
 
-static fgfx_status_t soft_begin_layer(const fgfx_command_t *cmd,
+fgfx_status_t soft_begin_layer(const fgfx_command_t *cmd,
                                       fgfx_surface_t **current_target,
                                       soft_state_t *state,
                                       soft_layer_t *layers,
@@ -612,7 +549,7 @@ static fgfx_status_t soft_begin_layer(const fgfx_command_t *cmd,
   return FGFX_OK;
 }
 
-static void soft_composite_layer(fgfx_surface_t *parent,
+void soft_composite_layer(fgfx_surface_t *parent,
                                  const soft_layer_t *layer,
                                  fgfx_diagnostics_t *diag)
 {
@@ -654,7 +591,7 @@ static void soft_composite_layer(fgfx_surface_t *parent,
     }
 }
 
-static fgfx_status_t soft_end_layer(fgfx_surface_t **current_target,
+fgfx_status_t soft_end_layer(fgfx_surface_t **current_target,
                                     soft_state_t *state,
                                     soft_layer_t *layers,
                                     size_t *layer_depth,
@@ -693,7 +630,7 @@ static fgfx_status_t soft_end_layer(fgfx_surface_t **current_target,
   return FGFX_OK;
 }
 
-static int64_t fixed_center_x(const fgfx_transform2d_t *transform,
+int64_t fixed_center_x(const fgfx_transform2d_t *transform,
                               int32_t x, int32_t y)
 {
   int64_t px = ((int64_t)x << 16) + 0x8000;
@@ -704,7 +641,7 @@ static int64_t fixed_center_x(const fgfx_transform2d_t *transform,
          transform->m02;
 }
 
-static int64_t fixed_center_y(const fgfx_transform2d_t *transform,
+int64_t fixed_center_y(const fgfx_transform2d_t *transform,
                               int32_t x, int32_t y)
 {
   int64_t px = ((int64_t)x << 16) + 0x8000;
@@ -715,7 +652,7 @@ static int64_t fixed_center_y(const fgfx_transform2d_t *transform,
          transform->m12;
 }
 
-static int32_t fixed_center_to_pixel(int64_t value)
+int32_t fixed_center_to_pixel(int64_t value)
 {
   return (int32_t)((value - 0x8000) >> 16);
 }
