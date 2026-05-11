@@ -1,0 +1,173 @@
+{
+  "name": "3d-mesh-texture-normal-layer-feedback",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "resources": {
+    "mesh_texels": {
+      "format": "RGBA8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [230, 70, 55, 255],
+        [70, 220, 120, 255],
+        [75, 95, 240, 255],
+        [245, 220, 80, 255]
+      ]
+    }
+  },
+  "render_targets": {
+    "mesh_tex_rt": {
+      "width": 12,
+      "height": 12,
+      "format": "RGBA8888",
+      "depth": true
+    }
+  },
+  "meshes": {
+    "textured_normal_tri": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.64, -0.60, 0.30, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.70710677, 0.0, 0.70710677]],
+        [0.64, -0.60, 0.30, 1.0, 1.0, 0.0, [255, 255, 255, 255], [0.70710677, 0.0, 0.70710677]],
+        [0.00, 0.72, 0.30, 1.0, 0.5, 1.0, [255, 255, 255, 255], [0.70710677, 0.0, 0.70710677]]
+      ]
+    },
+    "feedback_tri": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.74, -0.70, 0.34, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.74, -0.70, 0.34, 1.0, 1.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.00, 0.76, 0.34, 1.0, 0.5, 1.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    }
+  },
+  "passes": [
+    {
+      "target": "mesh_tex_rt",
+      "textures": {
+        "mesh_tex": {
+          "surface": "mesh_texels"
+        }
+      },
+      "materials": {
+        "textured_lit": {
+          "mode": "textured",
+          "base_color": [235, 235, 255, 235],
+          "texture": "mesh_tex",
+          "texture_filter": "bilinear",
+          "shading": "lambert"
+        }
+      },
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 255],
+          "depth": 1.0
+        },
+        {
+          "op": "draw_mesh_material",
+          "mesh": "textured_normal_tri",
+          "material": "textured_lit",
+          "model": [
+            1.35, 0.0, 0.0, 0.0,
+            0.0, 0.78, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            0.0, 0.0, 0.0, 1.0
+          ],
+          "view": "identity",
+          "projection": "identity",
+          "normal_matrix": [
+            0.7407407, 0.0, 0.0,
+            0.0, 1.2820513, 0.0,
+            0.0, 0.0, 1.0
+          ],
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "src_over",
+          "ambient_light": [28, 28, 28, 255],
+          "lights": [
+            {
+              "type": "directional",
+              "direction": [0.0, 0.0, 1.0],
+              "color": [235, 235, 235, 255]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": "final",
+      "textures": {
+        "feedback_tex": {
+          "render_target": "mesh_tex_rt"
+        }
+      },
+      "materials": {
+        "feedback": {
+          "mode": "textured",
+          "base_color": [235, 235, 255, 220],
+          "texture": "feedback_tex",
+          "texture_filter": "nearest"
+        }
+      },
+      "commands": [
+        {
+          "op": "clear",
+          "color": [6, 8, 12, 255],
+          "depth": 1.0
+        },
+        {
+          "op": "clip_rect",
+          "rect": [4, 4, 24, 24]
+        },
+        {
+          "op": "begin_layer",
+          "bounds": [5, 5, 22, 22],
+          "opacity": 218,
+          "blend": "src_over"
+        },
+        {
+          "op": "draw_mesh_material",
+          "mesh": "feedback_tri",
+          "material": "feedback",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "src_over",
+          "ambient_light": [32, 32, 32, 255],
+          "lights": [
+            {
+              "type": "directional",
+              "direction": [0.0, 0.0, 1.0],
+              "color": [220, 220, 220, 255]
+            }
+          ]
+        },
+        {
+          "op": "end_layer"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [6, 8, 12, 255]
+    },
+    {
+      "pixel_not": [16, 16],
+      "rgba": [6, 8, 12, 255]
+    },
+    {
+      "pixel": [30, 30],
+      "rgba": [6, 8, 12, 255]
+    }
+  ]
+}

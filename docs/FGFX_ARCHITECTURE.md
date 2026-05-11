@@ -1256,6 +1256,11 @@ correctness:
   adds 2D layer/mask/affine and RGB565/A8 state feedback plus 3D
   RGB565-texture vertex-array, alpha/stencil mesh layer, and
   vertex-array-to-mesh feedback vectors; check-all validates 145 scenes;
+  Matrix-Guided Software Oracle Coverage v4 adds resource-atlas layer feedback,
+  nested-layer mask reset feedback, RGB565 path/shape affine feedback,
+  texture-atlas vertex-array depth feedback, textured normal-matrix mesh
+  feedback, and stencil/alpha mesh feedback vectors; check-all validates 151
+  scenes;
   Fallback Diagnostics
   Ergonomics v1 names trace flag semantics for plan overflow, pass fallback
   class, layer fallback, fallback-surface cache hints, and stable cache keys
@@ -1832,6 +1837,11 @@ layer. It adds three more 2D layer/resource/state/frame-graph feedback scenes
 and three more 3D resource/material/frame-graph feedback scenes, raising the
 committed golden corpus to 145 scenes.
 
+Matrix-Guided Software Oracle Coverage v4 continues the same matrix-guided
+route. It adds three more 2D resource/state/layer/frame-graph feedback scenes
+and three more 3D texture/material/mesh/frame-graph feedback scenes, raising
+the committed golden corpus to 151 scenes.
+
 Fallback Diagnostics Ergonomics v1 does not add golden scenes and tightens the
 diagnostic artifact contract. Trace plan summaries now use named overflow flag
 bits, pass-begin events classify native, software, unsupported, ordered direct
@@ -1894,6 +1904,10 @@ Matrix-Guided Software Oracle Coverage v3 continues the same route with
 path/stroke/resource layer feedback, RGB565-textured vertex-array layer
 feedback, alpha/stencil mesh layer feedback, and vertex-array-to-mesh
 multipass feedback.
+Matrix-Guided Software Oracle Coverage v4 adds resource-atlas layer feedback,
+nested-layer mask reset feedback, RGB565 path/shape affine feedback,
+texture-atlas vertex-array depth feedback, textured normal-matrix mesh
+feedback, and stencil/alpha mesh feedback.
 ```
 
 ## Roadmap Snapshot
@@ -1927,6 +1941,7 @@ current correctness baseline:
   matrix-guided software oracle coverage v1 covered by shared 2D/3D vectors
   matrix-guided software oracle coverage v2 covered by shared 2D/3D vectors
   matrix-guided software oracle coverage v3 covered by shared 2D/3D vectors
+  matrix-guided software oracle coverage v4 covered by shared 2D/3D vectors
   generated vector catalog covers every committed shared vector scene
   host-side conformance profiles cover all committed shared vector scenes
   host-side conformance matrix covers tier/capability group counts
@@ -1934,9 +1949,9 @@ current correctness baseline:
   diagnostic artifact dumps covered by C/Rust normalized check-all --diag
   diagnostic compare summaries and mismatch diffs covered by a host-tool CTest
   backend-neutral planner/fallback contract covered by C/Rust table tests
-  145 committed golden scenes
-  C 17/17, Rust workspace 267 tests, check-all 145 scenes
-  check-all --diag 145 normalized diagnostic artifacts
+  151 committed golden scenes
+  C 17/17, Rust workspace 273 tests, check-all 151 scenes
+  check-all --diag 151 normalized diagnostic artifacts
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and
@@ -1991,7 +2006,7 @@ Near-term execution order:
    - require check-all artifacts for every correctness-changing stage
 
 6. Conformance profile evolution
-   - v1 complete: host-side profile checks group the existing 145 scenes into
+   - v1 complete: host-side profile checks group the existing 151 scenes into
      2D, 3D, resource/material, and frame-graph feedback coverage tiers
    - matrix v1 complete: capability groups expose current corpus thickness for
      future software-oracle vector planning
@@ -2002,6 +2017,10 @@ Near-term execution order:
      shared oracle vectors
    - matrix-guided coverage v3 complete: layer/mask/resource and 3D
      material/feedback groups now have six additional shared oracle vectors
+   - matrix-guided coverage v4 complete: atlas/resource, nested-layer mask,
+     RGB565 path/shape affine, texture-atlas vertex-array, textured mesh, and
+     stencil/alpha feedback groups now have six additional shared oracle
+     vectors
    - keep profile checks outside the runtime ABI until a versioned profile API
      is explicitly planned
    - use derived tiers to guide future vector coverage without touching frozen

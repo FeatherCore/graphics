@@ -118,9 +118,12 @@ resource/material/frame-graph feedback vectors, raising the corpus to 139
 scenes. Matrix-Guided Software Oracle Coverage v3 adds six more focused
 2D layer/mask/affine and RGB565/A8 state feedback vectors plus 3D
 RGB565-texture vertex-array, alpha/stencil mesh layer, and vertex-array-to-mesh
-feedback vectors, raising the corpus to 145 scenes.
-The latest verified gate is C 17/17, Rust workspace 267 tests, `check-all`
-145 scenes, and `check-all --diag` 145 normalized diagnostic artifacts.
+feedback vectors, raising the corpus to 145 scenes. Matrix-Guided Software
+Oracle Coverage v4 adds six focused atlas/resource, nested-layer mask, RGB565
+path/shape affine, texture-atlas vertex-array, textured normal-matrix mesh, and
+stencil/alpha mesh feedback vectors, raising the corpus to 151 scenes.
+The latest verified gate is C 17/17, Rust workspace 273 tests, `check-all`
+151 scenes, and `check-all --diag` 151 normalized diagnostic artifacts.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
@@ -543,6 +546,11 @@ layer/mask affine clip feedback, RGB565/A8 layer state feedback,
 path/stroke/resource layer feedback, RGB565-textured vertex-array feedback,
 alpha/stencil mesh layer feedback, and vertex-array-to-mesh multipass
 feedback, raising the committed corpus to 145 scenes.
+Matrix-Guided Software Oracle Coverage v4 adds six more matrix-guided vectors
+for resource-atlas layer feedback, nested-layer mask reset feedback,
+path/shape RGB565 affine feedback, vertex-array texture-atlas depth feedback,
+textured normal-matrix mesh feedback, and stencil/alpha mesh feedback, raising
+the committed corpus to 151 scenes.
 Fallback Diagnostics Ergonomics v1 does not add scenes; it fixes the trace flag
 contract for planner overflow, pass fallback classification, layer fallback,
 fallback-surface cache hints, stable cache keys, and synthetic composite fields

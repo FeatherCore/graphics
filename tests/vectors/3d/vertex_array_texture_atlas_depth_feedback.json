@@ -1,0 +1,195 @@
+{
+  "name": "3d-vertex-array-texture-atlas-depth-feedback",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "resources": {
+    "atlas_texels": {
+      "format": "RGBA8888",
+      "width": 4,
+      "height": 4,
+      "pixels": [
+        [220, 50, 45, 255],
+        [245, 180, 55, 255],
+        [50, 200, 235, 255],
+        [120, 80, 235, 255],
+        [70, 220, 130, 255],
+        [235, 210, 75, 255],
+        [240, 80, 95, 255],
+        [55, 120, 245, 255],
+        [70, 85, 240, 255],
+        [230, 70, 190, 255],
+        [95, 230, 175, 255],
+        [245, 225, 80, 255],
+        [35, 55, 85, 255],
+        [190, 230, 70, 255],
+        [70, 210, 225, 255],
+        [230, 90, 80, 255]
+      ]
+    }
+  },
+  "render_targets": {
+    "atlas_va_rt": {
+      "width": 12,
+      "height": 12,
+      "format": "RGBA8888",
+      "depth": true
+    }
+  },
+  "vertex_arrays": {
+    "atlas_va": {
+      "primitive": "triangles",
+      "vertex_count": 3,
+      "streams": [
+        {
+          "stride": 32,
+          "f32": [
+            -0.84, -0.78, 0.28, 0.25, 0.25, 0.0, 0.0, 1.0,
+             0.84, -0.78, 0.28, 0.75, 0.25, 0.0, 0.0, 1.0,
+             0.00,  0.84, 0.28, 0.50, 0.75, 0.0, 0.0, 1.0
+          ]
+        }
+      ],
+      "attributes": [
+        {"attribute": "position", "format": "float3", "stream": 0, "offset": 0},
+        {"attribute": "texcoord0", "format": "float2", "stream": 0, "offset": 12},
+        {"attribute": "normal", "format": "float3", "stream": 0, "offset": 20}
+      ]
+    },
+    "feedback_va": {
+      "primitive": "triangles",
+      "vertex_count": 3,
+      "streams": [
+        {
+          "stride": 32,
+          "f32": [
+            -0.76, -0.72, 0.34, 0.0, 0.0, 0.0, 0.0, 1.0,
+             0.76, -0.72, 0.34, 1.0, 0.0, 0.0, 0.0, 1.0,
+             0.00,  0.78, 0.34, 0.5, 1.0, 0.0, 0.0, 1.0
+          ]
+        }
+      ],
+      "attributes": [
+        {"attribute": "position", "format": "float3", "stream": 0, "offset": 0},
+        {"attribute": "texcoord0", "format": "float2", "stream": 0, "offset": 12},
+        {"attribute": "normal", "format": "float3", "stream": 0, "offset": 20}
+      ]
+    }
+  },
+  "passes": [
+    {
+      "target": "atlas_va_rt",
+      "textures": {
+        "atlas_tex": {
+          "surface": "atlas_texels"
+        }
+      },
+      "materials": {
+        "atlas_mat": {
+          "mode": "textured",
+          "base_color": [235, 235, 255, 255],
+          "texture": "atlas_tex",
+          "texture_filter": "bilinear",
+          "shading": "lambert"
+        },
+        "depth_fail": {
+          "mode": "solid_color",
+          "base_color": [255, 35, 35, 255]
+        }
+      },
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 255],
+          "depth": 1.0
+        },
+        {
+          "op": "draw_vertex_array_material",
+          "vertex_array": "atlas_va",
+          "material": "atlas_mat",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "replace",
+          "ambient_light": [28, 28, 28, 255],
+          "lights": [
+            {
+              "type": "directional",
+              "direction": [0.0, 0.0, 1.0],
+              "color": [255, 255, 255, 255]
+            }
+          ]
+        },
+        {
+          "op": "draw_vertex_array_material",
+          "vertex_array": "atlas_va",
+          "material": "depth_fail",
+          "mvp": "identity",
+          "cull": "back",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "replace"
+        }
+      ]
+    },
+    {
+      "target": "final",
+      "textures": {
+        "feedback_tex": {
+          "render_target": "atlas_va_rt"
+        }
+      },
+      "materials": {
+        "feedback_mat": {
+          "mode": "textured",
+          "base_color": [235, 235, 255, 225],
+          "texture": "feedback_tex",
+          "texture_filter": "nearest"
+        }
+      },
+      "commands": [
+        {
+          "op": "clear",
+          "color": [5, 6, 11, 255],
+          "depth": 1.0
+        },
+        {
+          "op": "clip_rect",
+          "rect": [4, 4, 24, 24]
+        },
+        {
+          "op": "draw_vertex_array_material",
+          "vertex_array": "feedback_va",
+          "material": "feedback_mat",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "src_over"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [5, 6, 11, 255]
+    },
+    {
+      "pixel_not": [16, 16],
+      "rgba": [5, 6, 11, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 1.0]
+    },
+    {
+      "pixel": [30, 30],
+      "rgba": [5, 6, 11, 255]
+    }
+  ]
+}
