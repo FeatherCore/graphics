@@ -183,11 +183,70 @@ static void test_trace_backend_records_plan(void)
   {
     const fgfx_trace_event_t *summary =
       find_event(&trace, FGFX_TRACE_PLAN_SUMMARY);
+    const fgfx_trace_event_t *native_pass = NULL;
+    const fgfx_trace_event_t *fallback_pass = NULL;
+    const fgfx_trace_event_t *fallback_surface = NULL;
+    const fgfx_trace_event_t *composite = NULL;
+    size_t i;
+
     assert(summary != NULL);
     assert(summary->count == plan.passes->count);
     assert(summary->backend_kind == (uint32_t)plan.backend_kind);
     assert(memcmp(&summary->cost, &plan.cost, sizeof(summary->cost)) == 0);
     assert(summary->flags == 0u);
+
+    for (i = 0; i < trace.count; i++)
+      {
+        const fgfx_trace_event_t *event = &trace.events[i];
+
+        if (event->kind == FGFX_TRACE_PASS_BEGIN &&
+            event->pass_kind == FGFX_RENDER_PASS_NATIVE)
+          {
+            native_pass = event;
+          }
+        else if (event->kind == FGFX_TRACE_PASS_BEGIN &&
+                 event->fallback == FGFX_FALLBACK_INDEPENDENT_PRERENDER)
+          {
+            fallback_pass = event;
+          }
+        else if (event->kind == FGFX_TRACE_FALLBACK_SURFACE)
+          {
+            fallback_surface = event;
+          }
+        else if (event->kind == FGFX_TRACE_SYNTHETIC_COMPOSITE)
+          {
+            composite = event;
+          }
+      }
+
+    assert(native_pass != NULL);
+    assert(native_pass->flags == FGFX_TRACE_PASS_FLAG_NATIVE);
+
+    assert(fallback_pass != NULL);
+    assert((fallback_pass->flags & FGFX_TRACE_PASS_FLAG_SOFTWARE) != 0u);
+    assert((fallback_pass->flags &
+            FGFX_TRACE_PASS_FLAG_INDEPENDENT_PRERENDER) != 0u);
+    assert((fallback_pass->flags &
+            FGFX_TRACE_PASS_FLAG_ORDERED_DIRECT_SOFTWARE) == 0u);
+
+    assert(fallback_surface != NULL);
+    assert(fallback_surface->pass_index ==
+           plan.fallback_surfaces->surfaces[0].producer_pass_index);
+    assert(fallback_surface->op_index == plan.fallback_surfaces->surfaces[0].id);
+    assert(fallback_surface->count ==
+           plan.fallback_surfaces->surfaces[0].estimated_bytes);
+    assert((fallback_surface->flags & FGFX_TRACE_FALLBACK_CACHE_HINT_MASK) ==
+           (uint32_t)plan.fallback_surfaces->surfaces[0].cache_hint);
+    assert(((fallback_surface->flags &
+             FGFX_TRACE_FALLBACK_CACHE_KEY_STABLE) != 0u) ==
+           plan.fallback_surfaces->surfaces[0].cache_key_stable);
+
+    assert(composite != NULL);
+    assert(composite->op_index == plan.composites->composites[0].insert_after_op);
+    assert(composite->count ==
+           plan.composites->composites[0].source_surface_id);
+    assert(composite->backend_kind ==
+           (uint32_t)plan.composites->composites[0].eligible_backend);
   }
 
   fgfx_display_list_deinit(&list);
@@ -259,11 +318,76 @@ static void test_trace_unsupported_and_overflow(void)
   {
     const fgfx_trace_event_t *summary =
       find_event(&trace, FGFX_TRACE_PLAN_SUMMARY);
+    const fgfx_trace_event_t *pass =
+      find_event(&trace, FGFX_TRACE_PASS_BEGIN);
     assert(summary != NULL);
-    assert(summary->flags == 0x3fu);
+    assert(summary->flags ==
+           (FGFX_TRACE_PLAN_FLAG_DIRTY_OVERFLOW |
+            FGFX_TRACE_PLAN_FLAG_TILE_OVERFLOW |
+            FGFX_TRACE_PLAN_FLAG_BARRIER_OVERFLOW |
+            FGFX_TRACE_PLAN_FLAG_PASS_OVERFLOW |
+            FGFX_TRACE_PLAN_FLAG_FALLBACK_SURFACE_OVERFLOW |
+            FGFX_TRACE_PLAN_FLAG_SYNTHETIC_COMPOSITE_OVERFLOW));
     assert(summary->backend_kind == FGFX_PLAN_BACKEND_NATIVE);
     assert(summary->cost.gpu_cycles == 7u);
+    assert(pass != NULL);
+    assert((pass->flags & FGFX_TRACE_PASS_FLAG_UNSUPPORTED) != 0u);
   }
+
+  fgfx_display_list_deinit(&list);
+}
+
+static void test_trace_backend_records_layer_fallback_pass_flag(void)
+{
+  uint8_t pixels[32u * 32u * 4u];
+  fgfx_surface_t target = target_surface(pixels);
+  fgfx_display_list_t list;
+  fgfx_frame_plan_t plan;
+  fgfx_region_t dirty;
+  fgfx_region_t tiles;
+  fgfx_barrier_plan_t barriers;
+  fgfx_render_pass_plan_t passes;
+  fgfx_fallback_surface_plan_t surfaces;
+  fgfx_composite_plan_t composites;
+  fgfx_trace_event_t events[32];
+  fgfx_trace_buffer_t trace;
+  fgfx_trace_backend_t trace_backend;
+  const fgfx_trace_event_t *layer_pass = NULL;
+  size_t i;
+
+  assert(fgfx_display_list_init(&list, 4) == FGFX_OK);
+  assert(fgfx_dl_begin_layer(&list, (fgfx_rect_t){4, 4, 16, 16},
+                             192, FGFX_BLEND_SRC_OVER) == FGFX_OK);
+  assert(fgfx_dl_fill_rect(&list, (fgfx_rect_t){5, 5, 6, 6},
+                           (fgfx_color_t){255, 0, 0, 255},
+                           FGFX_BLEND_REPLACE) == FGFX_OK);
+  assert(fgfx_dl_end_layer(&list) == FGFX_OK);
+
+  init_full_plan(&plan, &dirty, &tiles, &barriers, &passes, &surfaces,
+                 &composites);
+  fgfx_trace_buffer_init(&trace, events, sizeof(events) / sizeof(events[0]));
+  fgfx_trace_backend_init(&trace_backend, &trace, trace_caps());
+  assert(fgfx_frame_plan_build(&plan, &list, &target,
+                               fgfx_trace_backend_as_backend(&trace_backend),
+                               NULL) == FGFX_OK);
+  assert(plan.stats.layer_pass_count == 1u);
+  assert(plan.stats.layer_fallback_count == 1u);
+
+  assert(fgfx_trace_encode_plan(&trace_backend, &list, &target, &plan) ==
+         FGFX_OK);
+  for (i = 0; i < trace.count; i++)
+    {
+      if (trace.events[i].kind == FGFX_TRACE_PASS_BEGIN &&
+          (trace.events[i].flags & FGFX_TRACE_PASS_FLAG_LAYER_FALLBACK) != 0u)
+        {
+          layer_pass = &trace.events[i];
+        }
+    }
+
+  assert(layer_pass != NULL);
+  assert((layer_pass->flags & FGFX_TRACE_PASS_FLAG_SOFTWARE) != 0u);
+  assert((layer_pass->flags &
+          FGFX_TRACE_PASS_FLAG_ORDERED_DIRECT_SOFTWARE) != 0u);
 
   fgfx_display_list_deinit(&list);
 }
@@ -458,6 +582,7 @@ int main(void)
 {
   test_trace_backend_records_plan();
   test_trace_unsupported_and_overflow();
+  test_trace_backend_records_layer_fallback_pass_flag();
   test_trace_backend_records_frame_graph_plan();
   return 0;
 }

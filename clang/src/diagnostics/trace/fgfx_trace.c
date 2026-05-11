@@ -24,6 +24,78 @@ static uint64_t trace_region_area(const fgfx_region_t *region)
   return area;
 }
 
+static uint32_t trace_plan_flags(const fgfx_frame_plan_t *plan)
+{
+  if (plan == NULL)
+    {
+      return 0u;
+    }
+
+  return (plan->stats.dirty_overflow ?
+          FGFX_TRACE_PLAN_FLAG_DIRTY_OVERFLOW : 0u) |
+         (plan->stats.tile_overflow ?
+          FGFX_TRACE_PLAN_FLAG_TILE_OVERFLOW : 0u) |
+         (plan->stats.barrier_overflow ?
+          FGFX_TRACE_PLAN_FLAG_BARRIER_OVERFLOW : 0u) |
+         (plan->stats.pass_overflow ?
+          FGFX_TRACE_PLAN_FLAG_PASS_OVERFLOW : 0u) |
+         (plan->stats.fallback_surface_overflow ?
+          FGFX_TRACE_PLAN_FLAG_FALLBACK_SURFACE_OVERFLOW : 0u) |
+         (plan->stats.synthetic_composite_overflow ?
+          FGFX_TRACE_PLAN_FLAG_SYNTHETIC_COMPOSITE_OVERFLOW : 0u);
+}
+
+static uint32_t trace_pass_flags(const fgfx_render_pass_t *pass,
+                                 const fgfx_frame_plan_t *plan)
+{
+  uint32_t flags = 0u;
+
+  if (pass == NULL)
+    {
+      return 0u;
+    }
+
+  switch (pass->kind)
+    {
+      case FGFX_RENDER_PASS_NATIVE:
+        flags |= FGFX_TRACE_PASS_FLAG_NATIVE;
+        break;
+
+      case FGFX_RENDER_PASS_SOFTWARE:
+        flags |= FGFX_TRACE_PASS_FLAG_SOFTWARE;
+        break;
+
+      case FGFX_RENDER_PASS_UNSUPPORTED:
+      default:
+        flags |= FGFX_TRACE_PASS_FLAG_UNSUPPORTED;
+        break;
+    }
+
+  switch (pass->fallback)
+    {
+      case FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE:
+        flags |= FGFX_TRACE_PASS_FLAG_ORDERED_DIRECT_SOFTWARE;
+        break;
+
+      case FGFX_FALLBACK_INDEPENDENT_PRERENDER:
+        flags |= FGFX_TRACE_PASS_FLAG_INDEPENDENT_PRERENDER;
+        break;
+
+      case FGFX_FALLBACK_READBACK_REQUIRED:
+      case FGFX_FALLBACK_NONE:
+      default:
+        break;
+    }
+
+  if (plan != NULL && plan->stats.layer_fallback_count > 0 &&
+      pass->kind == FGFX_RENDER_PASS_SOFTWARE)
+    {
+      flags |= FGFX_TRACE_PASS_FLAG_LAYER_FALLBACK;
+    }
+
+  return flags;
+}
+
 static void trace_mark_overflow(fgfx_trace_buffer_t *buffer)
 {
   fgfx_trace_event_t event;
@@ -267,12 +339,7 @@ static fgfx_encode_result_t trace_plan_summary(fgfx_plan_encoder_t *encoder,
   event.count = plan->stats.pass_count;
   event.backend_kind = (uint32_t)plan->backend_kind;
   event.cost = plan->cost;
-  event.flags = (plan->stats.dirty_overflow ? 1u : 0u) |
-                (plan->stats.tile_overflow ? 2u : 0u) |
-                (plan->stats.barrier_overflow ? 4u : 0u) |
-                (plan->stats.pass_overflow ? 8u : 0u) |
-                (plan->stats.fallback_surface_overflow ? 16u : 0u) |
-                (plan->stats.synthetic_composite_overflow ? 32u : 0u);
+  event.flags = trace_plan_flags(plan);
   trace_push(adapter == NULL ? NULL : adapter->buffer, &event);
   return FGFX_ENCODE_CONTINUE;
 }
@@ -323,6 +390,7 @@ static fgfx_encode_result_t trace_pass_begin(fgfx_plan_encoder_t *encoder,
   event.outcome = pass->outcome;
   event.fallback = (uint32_t)pass->fallback;
   event.cost = pass->cost;
+  event.flags = trace_pass_flags(pass, plan);
   trace_push(adapter == NULL ? NULL : adapter->buffer, &event);
   return FGFX_ENCODE_CONTINUE;
 }
@@ -399,8 +467,10 @@ static fgfx_encode_result_t trace_fallback_surface(
   event.op_index = surface->id;
   event.count = surface->estimated_bytes;
   event.bounds = surface->bounds;
-  event.flags = (uint32_t)surface->cache_hint |
-                (surface->cache_key_stable ? 0x100u : 0u);
+  event.flags = ((uint32_t)surface->cache_hint &
+                 FGFX_TRACE_FALLBACK_CACHE_HINT_MASK) |
+                (surface->cache_key_stable ?
+                 FGFX_TRACE_FALLBACK_CACHE_KEY_STABLE : 0u);
   trace_push(adapter == NULL ? NULL : adapter->buffer, &event);
   return FGFX_ENCODE_CONTINUE;
 }

@@ -2,7 +2,15 @@
 
 pub mod trace;
 
-pub use trace::{TraceBackend, TraceEvent, TraceEventKind, TraceLog};
+pub use trace::{
+    TraceBackend, TraceEvent, TraceEventKind, TraceLog, TRACE_FALLBACK_CACHE_HINT_MASK,
+    TRACE_FALLBACK_CACHE_KEY_STABLE, TRACE_PASS_FLAG_INDEPENDENT_PRERENDER,
+    TRACE_PASS_FLAG_LAYER_FALLBACK, TRACE_PASS_FLAG_NATIVE,
+    TRACE_PASS_FLAG_ORDERED_DIRECT_SOFTWARE, TRACE_PASS_FLAG_SOFTWARE, TRACE_PASS_FLAG_UNSUPPORTED,
+    TRACE_PLAN_FLAG_BARRIER_OVERFLOW, TRACE_PLAN_FLAG_DIRTY_OVERFLOW,
+    TRACE_PLAN_FLAG_FALLBACK_SURFACE_OVERFLOW, TRACE_PLAN_FLAG_PASS_OVERFLOW,
+    TRACE_PLAN_FLAG_SYNTHETIC_COMPOSITE_OVERFLOW, TRACE_PLAN_FLAG_TILE_OVERFLOW,
+};
 
 #[cfg(test)]
 mod tests {
@@ -98,6 +106,67 @@ mod tests {
         assert_eq!(summary.backend_kind, plan.backend_kind);
         assert_eq!(summary.cost, plan.cost);
         assert_eq!(summary.flags, 0);
+
+        let native_pass = trace
+            .events
+            .iter()
+            .find(|event| {
+                event.kind == TraceEventKind::PassBegin
+                    && event.pass_kind == Some(RenderPassKind::Native)
+            })
+            .unwrap();
+        assert_eq!(native_pass.flags, TRACE_PASS_FLAG_NATIVE);
+
+        let fallback_pass = trace
+            .events
+            .iter()
+            .find(|event| {
+                event.kind == TraceEventKind::PassBegin
+                    && event.fallback == Some(FallbackKind::IndependentPrerender)
+            })
+            .unwrap();
+        assert_ne!(fallback_pass.flags & TRACE_PASS_FLAG_SOFTWARE, 0);
+        assert_ne!(
+            fallback_pass.flags & TRACE_PASS_FLAG_INDEPENDENT_PRERENDER,
+            0
+        );
+        assert_eq!(
+            fallback_pass.flags & TRACE_PASS_FLAG_ORDERED_DIRECT_SOFTWARE,
+            0
+        );
+
+        let fallback_surface = first_event(&trace, TraceEventKind::FallbackSurface);
+        assert_eq!(
+            fallback_surface.pass_index,
+            plan.fallback_surfaces[0].producer_pass_index
+        );
+        assert_eq!(fallback_surface.op_index, plan.fallback_surfaces[0].id);
+        assert_eq!(
+            fallback_surface.count,
+            plan.fallback_surfaces[0].estimated_bytes
+        );
+        assert_eq!(
+            fallback_surface.flags & TRACE_FALLBACK_CACHE_HINT_MASK,
+            plan.fallback_surfaces[0].cache_hint as u32
+        );
+        assert_eq!(
+            (fallback_surface.flags & TRACE_FALLBACK_CACHE_KEY_STABLE) != 0,
+            plan.fallback_surfaces[0].cache_key_stable
+        );
+
+        let composite = first_event(&trace, TraceEventKind::SyntheticComposite);
+        assert_eq!(
+            composite.op_index,
+            plan.synthetic_composites[0].insert_after_op
+        );
+        assert_eq!(
+            composite.count,
+            plan.synthetic_composites[0].source_surface_id
+        );
+        assert_eq!(
+            composite.backend_kind,
+            plan.synthetic_composites[0].eligible_backend
+        );
     }
 
     #[test]
@@ -160,9 +229,72 @@ mod tests {
             .iter()
             .any(|event| event.kind == TraceEventKind::UnsupportedOp));
         let summary = first_event(&trace, TraceEventKind::PlanSummary);
-        assert_eq!(summary.flags, 0x3f);
+        assert_eq!(
+            summary.flags,
+            TRACE_PLAN_FLAG_DIRTY_OVERFLOW
+                | TRACE_PLAN_FLAG_TILE_OVERFLOW
+                | TRACE_PLAN_FLAG_BARRIER_OVERFLOW
+                | TRACE_PLAN_FLAG_PASS_OVERFLOW
+                | TRACE_PLAN_FLAG_FALLBACK_SURFACE_OVERFLOW
+                | TRACE_PLAN_FLAG_SYNTHETIC_COMPOSITE_OVERFLOW
+        );
         assert_eq!(summary.backend_kind, PlannedBackend::Native);
         assert_eq!(summary.cost.gpu_cycles, 7);
+        let pass = first_event(&trace, TraceEventKind::PassBegin);
+        assert_ne!(pass.flags & TRACE_PASS_FLAG_UNSUPPORTED, 0);
+    }
+
+    #[test]
+    fn trace_backend_records_layer_fallback_pass_flag() {
+        let mut list = DisplayList::default();
+        list.begin_layer(Rect::new(4, 4, 16, 16), 192, Blend::SrcOver)
+            .unwrap();
+        list.fill_rect(Rect::new(5, 5, 6, 6), rgba(255, 0, 0, 255), Blend::Replace);
+        list.end_layer().unwrap();
+
+        let target = Surface::new(32, 32, Format::Rgba8888);
+        let backend = TraceBackend::new(Caps {
+            profile_2d: true,
+            surface_formats: Caps::format_bit(Format::Rgba8888),
+            texture_formats: Caps::format_bit(Format::Rgba8888),
+            blend_modes: Caps::all_blends(),
+            fill_rect: true,
+            command_list: true,
+            ..Caps::default()
+        });
+        let plan = list.plan_for_backend(
+            &target,
+            &backend,
+            Default::default(),
+            FramePlanLimits {
+                dirty_capacity: 8,
+                tile_capacity: 32,
+                barrier_capacity: 16,
+                pass_capacity: 8,
+                fallback_surface_capacity: 4,
+                composite_capacity: 4,
+            },
+        );
+        assert_eq!(plan.stats.layer_pass_count, 1);
+        assert_eq!(plan.stats.layer_fallback_count, 1);
+
+        let mut trace = TraceLog::new(32);
+        backend
+            .encode_plan(&list, &target, &plan, &mut trace)
+            .unwrap();
+        let layer_pass = trace
+            .events
+            .iter()
+            .find(|event| {
+                event.kind == TraceEventKind::PassBegin
+                    && event.flags & TRACE_PASS_FLAG_LAYER_FALLBACK != 0
+            })
+            .unwrap();
+        assert_ne!(layer_pass.flags & TRACE_PASS_FLAG_SOFTWARE, 0);
+        assert_ne!(
+            layer_pass.flags & TRACE_PASS_FLAG_ORDERED_DIRECT_SOFTWARE,
+            0
+        );
     }
 
     #[test]

@@ -1,6 +1,23 @@
 use fgfx_backends::{FrameGraph, FrameGraphAccessKind, FrameGraphHazardKind, FrameGraphPlan};
 use fgfx_core::*;
 
+pub const TRACE_PLAN_FLAG_DIRTY_OVERFLOW: u32 = 1 << 0;
+pub const TRACE_PLAN_FLAG_TILE_OVERFLOW: u32 = 1 << 1;
+pub const TRACE_PLAN_FLAG_BARRIER_OVERFLOW: u32 = 1 << 2;
+pub const TRACE_PLAN_FLAG_PASS_OVERFLOW: u32 = 1 << 3;
+pub const TRACE_PLAN_FLAG_FALLBACK_SURFACE_OVERFLOW: u32 = 1 << 4;
+pub const TRACE_PLAN_FLAG_SYNTHETIC_COMPOSITE_OVERFLOW: u32 = 1 << 5;
+
+pub const TRACE_PASS_FLAG_NATIVE: u32 = 1 << 0;
+pub const TRACE_PASS_FLAG_SOFTWARE: u32 = 1 << 1;
+pub const TRACE_PASS_FLAG_UNSUPPORTED: u32 = 1 << 2;
+pub const TRACE_PASS_FLAG_ORDERED_DIRECT_SOFTWARE: u32 = 1 << 3;
+pub const TRACE_PASS_FLAG_INDEPENDENT_PRERENDER: u32 = 1 << 4;
+pub const TRACE_PASS_FLAG_LAYER_FALLBACK: u32 = 1 << 5;
+
+pub const TRACE_FALLBACK_CACHE_HINT_MASK: u32 = 0xff;
+pub const TRACE_FALLBACK_CACHE_KEY_STABLE: u32 = 1 << 8;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TraceEventKind {
     FrameBegin,
@@ -159,12 +176,7 @@ impl PlanEncoder for TracePlanEncoder<'_> {
         event.count = plan.passes.len() as u32;
         event.backend_kind = plan.backend_kind;
         event.cost = plan.cost.clone();
-        event.flags = u32::from(plan.stats.dirty_overflow)
-            | (u32::from(plan.stats.tile_overflow) << 1)
-            | (u32::from(plan.stats.barrier_overflow) << 2)
-            | (u32::from(plan.stats.pass_overflow) << 3)
-            | (u32::from(plan.stats.fallback_surface_overflow) << 4)
-            | (u32::from(plan.stats.synthetic_composite_overflow) << 5);
+        event.flags = plan_flags(plan);
         self.trace.push(event);
         PlanEncodeResult::Continue
     }
@@ -192,7 +204,7 @@ impl PlanEncoder for TracePlanEncoder<'_> {
         pass: &RenderPass,
         _list: &DisplayList,
         _target: &Surface,
-        _plan: &FramePlan,
+        plan: &FramePlan,
     ) -> PlanEncodeResult {
         let mut event = TraceEvent::new(TraceEventKind::PassBegin);
         event.pass_index = pass_index as u32;
@@ -203,6 +215,7 @@ impl PlanEncoder for TracePlanEncoder<'_> {
         event.outcome = Some(pass.outcome);
         event.fallback = Some(pass.fallback);
         event.cost = pass.cost.clone();
+        event.flags = pass_flags(pass, plan);
         self.trace.push(event);
         PlanEncodeResult::Continue
     }
@@ -259,7 +272,12 @@ impl PlanEncoder for TracePlanEncoder<'_> {
         event.op_index = surface.id;
         event.count = surface.estimated_bytes;
         event.bounds = surface.bounds;
-        event.flags = surface.cache_hint as u32 | if surface.cache_key_stable { 0x100 } else { 0 };
+        event.flags = (surface.cache_hint as u32 & TRACE_FALLBACK_CACHE_HINT_MASK)
+            | if surface.cache_key_stable {
+                TRACE_FALLBACK_CACHE_KEY_STABLE
+            } else {
+                0
+            };
         self.trace.push(event);
         PlanEncodeResult::Continue
     }
@@ -373,6 +391,38 @@ impl TraceBackend {
             Ok(())
         }
     }
+}
+
+fn plan_flags(plan: &FramePlan) -> u32 {
+    u32::from(plan.stats.dirty_overflow) * TRACE_PLAN_FLAG_DIRTY_OVERFLOW
+        | u32::from(plan.stats.tile_overflow) * TRACE_PLAN_FLAG_TILE_OVERFLOW
+        | u32::from(plan.stats.barrier_overflow) * TRACE_PLAN_FLAG_BARRIER_OVERFLOW
+        | u32::from(plan.stats.pass_overflow) * TRACE_PLAN_FLAG_PASS_OVERFLOW
+        | u32::from(plan.stats.fallback_surface_overflow)
+            * TRACE_PLAN_FLAG_FALLBACK_SURFACE_OVERFLOW
+        | u32::from(plan.stats.synthetic_composite_overflow)
+            * TRACE_PLAN_FLAG_SYNTHETIC_COMPOSITE_OVERFLOW
+}
+
+fn pass_flags(pass: &RenderPass, plan: &FramePlan) -> u32 {
+    let kind_flags = match pass.kind {
+        RenderPassKind::Native => TRACE_PASS_FLAG_NATIVE,
+        RenderPassKind::Software => TRACE_PASS_FLAG_SOFTWARE,
+        RenderPassKind::Unsupported => TRACE_PASS_FLAG_UNSUPPORTED,
+    };
+    let fallback_flags = match pass.fallback {
+        FallbackKind::OrderedDirectSoftware => TRACE_PASS_FLAG_ORDERED_DIRECT_SOFTWARE,
+        FallbackKind::IndependentPrerender => TRACE_PASS_FLAG_INDEPENDENT_PRERENDER,
+        FallbackKind::ReadbackRequired | FallbackKind::None => 0,
+    };
+    let layer_flags =
+        if plan.stats.layer_fallback_count > 0 && pass.kind == RenderPassKind::Software {
+            TRACE_PASS_FLAG_LAYER_FALLBACK
+        } else {
+            0
+        };
+
+    kind_flags | fallback_flags | layer_flags
 }
 
 fn trace_access_kind_flag(kind: FrameGraphAccessKind) -> u32 {

@@ -67,8 +67,11 @@ adds the source OBJ as a small host-tool fixture plus a converter/codegen CTest.
 Software Oracle Vector Coverage v4 adds six more focused 2D/3D vectors for
 transform reset, line/stroke clipping, mask/gradient state stacks, vertex-array
 material attributes, alpha/depth blending, and 3D layer material edges. The
-latest verified gate is C 13/13, Rust workspace 228 tests, and `check-all`
-109 scenes.
+Fallback Diagnostics Ergonomics v1 makes planned fallback diagnostics easier
+to audit by naming C/Rust trace flag bits for plan overflow, pass fallback
+kind, layer fallback, fallback-surface cache hints, and stable cache keys; tests
+also assert cache, downgrade, unsupported, and layer workspace stats. The latest
+verified gate is C 13/13, Rust workspace 229 tests, and `check-all` 109 scenes.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
@@ -450,6 +453,10 @@ Software Oracle Vector Coverage v4 adds six targeted vectors for transform
 reset, line/stroke clipping, mask/gradient state stacks, mixed vertex-array
 material attributes, alpha/depth blending, and 3D layer material edges, raising
 the committed corpus to 109 scenes.
+Fallback Diagnostics Ergonomics v1 does not add scenes; it fixes the trace flag
+contract for planner overflow, pass fallback classification, layer fallback,
+fallback-surface cache hints, stable cache keys, and synthetic composite fields
+while keeping the software oracle corpus unchanged.
 Ordered Frame Graph / Multi-Pass API v1 does not add scenes; it productizes the
 existing multi-pass behavior and keeps that corpus unchanged.
 The default renderer, vector dump, and SDL viewer remain on the full software

@@ -2057,6 +2057,10 @@ fn planned_shape_layer_matches_soft_workspace_and_shortage_fails() {
         .unwrap_err();
     assert_eq!(err.status(), FgfxStatus::NoMem);
     assert_eq!(err.message(), "layer workspace too small");
+    assert_eq!(err.stats.layer_passes, 1);
+    assert_eq!(err.stats.layer_fallback_passes, 1);
+    assert_eq!(err.stats.ordered_direct_passes, 1);
+    assert_eq!(err.stats.independent_fallback_passes, 0);
 }
 
 #[test]
@@ -2084,6 +2088,9 @@ fn planned_layer_workspace_shortage_fails() {
         .unwrap_err();
     assert_eq!(err.status(), FgfxStatus::NoMem);
     assert_eq!(err.message(), "layer workspace too small");
+    assert_eq!(err.stats.layer_passes, 1);
+    assert_eq!(err.stats.layer_fallback_passes, 1);
+    assert_eq!(err.stats.ordered_direct_passes, 1);
 }
 
 #[test]

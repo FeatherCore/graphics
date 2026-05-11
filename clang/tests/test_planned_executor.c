@@ -1954,6 +1954,10 @@ static void test_shape_layer_matches_soft_workspace_and_shortage_fails(void)
   fgfx_executor_workspace_set_layer_workspace(&workspace, &tiny_layer);
   assert(fgfx_context_render_planned(&ctx, &list, &planned, &plan,
                                      &workspace) == FGFX_ERR_NOMEM);
+  assert(workspace.layer_passes == 1);
+  assert(workspace.layer_fallback_passes == 1);
+  assert(workspace.ordered_direct_passes == 1);
+  assert(workspace.independent_fallback_passes == 0);
 
   fgfx_display_list_deinit(&list);
 }
@@ -2001,6 +2005,9 @@ static void test_layer_planned_workspace_shortage_fails(void)
   fgfx_executor_workspace_set_layer_workspace(&workspace, &tiny_layer);
   assert(fgfx_context_render_planned(&ctx, &list, &target, &plan,
                                      &workspace) == FGFX_ERR_NOMEM);
+  assert(workspace.layer_passes == 1);
+  assert(workspace.layer_fallback_passes == 1);
+  assert(workspace.ordered_direct_passes == 1);
 
   fgfx_display_list_deinit(&list);
 }

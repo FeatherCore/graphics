@@ -1226,7 +1226,9 @@ correctness:
   103 scenes; OBJ Vector Adapter Fixture v1 covers source OBJ conversion;
   Software Oracle Vector Coverage v4 adds transform reset, line/stroke,
   mask/gradient stack, vertex-array material, alpha/depth blend, and 3D layer
-  material edge vectors; check-all validates 109 scenes
+  material edge vectors; check-all validates 109 scenes; Fallback Diagnostics
+  Ergonomics v1 names trace flag semantics for plan overflow, pass fallback
+  class, layer fallback, fallback-surface cache hints, and stable cache keys
   NemaGFX-like Affine Blit v2 vector and golden baseline
   BlitAffine rotate/shear vector and golden baseline
 
@@ -1755,6 +1757,14 @@ line/stroke clipping under opacity and transform, mask/gradient state-stack
 interactions, mixed vertex-array material attributes, alpha/depth material
 blending, and material point/line/triangle draws inside a 3D layer. The
 committed golden corpus now contains 109 scenes.
+
+Fallback Diagnostics Ergonomics v1 keeps that corpus unchanged and tightens the
+diagnostic artifact contract. Trace plan summaries now use named overflow flag
+bits, pass-begin events classify native, software, unsupported, ordered direct
+software, independent prerender, and layer fallback outcomes, and fallback
+surface events expose cache hint plus stable cache-key bits. C/Rust tests also
+assert synthetic composite fields and executor stats for cache hit/miss/store
+failure, downgrade, unsupported, and layer workspace paths.
 ```
 
 ## Roadmap Snapshot
@@ -1781,8 +1791,9 @@ current correctness baseline:
   OBJ adapter sample covered by a shared 3D vector
   OBJ source fixture covered by a host-tool converter/codegen CTest
   software oracle vector coverage v4 covered by shared 2D/3D vectors
+  fallback diagnostics ergonomics covered by C/Rust trace and stats tests
   109 committed golden scenes
-  C 13/13, Rust workspace 228 tests, check-all 109 scenes
+  C 13/13, Rust workspace 229 tests, check-all 109 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and
@@ -1813,27 +1824,19 @@ Near-term execution order:
    - keep Rust typed status categories aligned with C status values
    - keep generated vectors using public APIs rather than private shortcuts
 
-3. Fallback diagnostics ergonomics
-   - make full-soft, ordered direct software, independent prerender, cache
-     hit/miss/store failure, downgrade, and unsupported outcomes obvious in
-     plan stats and trace artifacts
-   - keep downgrade reasons grouped as unsafe state, insufficient workspace or
-     scratch, missing composite, unstable cache key, and unsupported blend or
-     format
-
-4. Diagnostic artifact ergonomics
+3. Diagnostic artifact ergonomics
    - make trace/plan/cost/hazard/barrier outputs easier to inspect beside
      golden pixel artifacts
    - keep graph hazard and graph barrier plans declarative and auditable
    - preserve ordered graph semantics until a scheduler is explicitly added
 
-5. Backend contract hardening follow-up
+4. Backend contract hardening follow-up
    - use Trace, Blitter2D, and Nema-like encoders as protocol validation tools
    - keep unsupported work explicit, not silent success
    - defer real hardware and register-emulator work until the software oracle
      and planner contract remain stable under broader vectors
 
-6. Golden/vector coverage expansion for remaining edge cases
+5. Golden/vector coverage expansion for remaining edge cases
    - add targeted vectors for uncovered public state and command combinations
    - keep strict PPM/RGBA hash comparison
    - require check-all artifacts for every correctness-changing stage
