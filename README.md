@@ -109,9 +109,12 @@ frame-graph feedback scenes without changing runtime APIs. Conformance Profile
 Matrix v1 extends that host-side contract with capability group counts for 2D
 state/raster/resources/layers, 3D primitives/depth-stencil/resources-materials,
 and frame-graph feedback, so future vector work can target thin coverage areas
-without making backend-native support claims.
-The latest verified gate is C 17/17, Rust workspace 249 tests, `check-all`
-127 scenes, and `check-all --diag` 127 normalized diagnostic artifacts.
+without making backend-native support claims. Matrix-Guided Software Oracle
+Coverage v1 uses that matrix to add six targeted 2D/3D layer, resource,
+material, and render-target feedback vectors, raising the corpus to 133
+scenes.
+The latest verified gate is C 17/17, Rust workspace 255 tests, `check-all`
+133 scenes, and `check-all --diag` 133 normalized diagnostic artifacts.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
@@ -519,6 +522,11 @@ path/stroke render-target feedback, A8 stroke mask feedback, RGB565 stroke
 affine layer feedback, indexed vertex-array material cull/depth edges,
 normal-matrix alpha layer material draws, and multipass stencil texture
 feedback, raising the committed corpus to 127 scenes.
+Matrix-Guided Software Oracle Coverage v1 adds six targeted vectors from the
+conformance matrix thin spots: 2D layer/resource stack feedback, A8/RGB565
+mask/layer feedback, affine resource layer feedback, vertex-array texture
+feedback with depth, mesh material normal-matrix layer feedback, and stencil
+material texture feedback, raising the committed corpus to 133 scenes.
 Fallback Diagnostics Ergonomics v1 does not add scenes; it fixes the trace flag
 contract for planner overflow, pass fallback classification, layer fallback,
 fallback-surface cache hints, stable cache keys, and synthetic composite fields

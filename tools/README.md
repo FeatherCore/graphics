@@ -21,6 +21,9 @@ for committed vectors. It keeps top-level vector profiles restricted to
 commands/resources/passes, checks those tiers against the golden manifest, and
 can write a generated summary JSON under `build/` for review. It also derives
 capability groups and can generate/check `docs/FGFX_CONFORMANCE_MATRIX.md`.
+Matrix-Guided Software Oracle Coverage v1 uses that matrix as the review aid
+for the current 133-scene corpus; the matrix is generated documentation, not a
+runtime capability promise.
 
 Example:
 

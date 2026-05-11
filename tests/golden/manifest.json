@@ -22,6 +22,15 @@
       "rgba8888_sha256": "20f9e2e8157f64c18a8a96ddb90b562f43db32fa3f818cc0096b70fad19b66f1"
     },
     {
+      "name": "2d-a8-rgb565-mask-layer-feedback",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-a8-rgb565-mask-layer-feedback.ppm",
+      "ppm_sha256": "ed463f3738a956a205922da559639b2fafbed125682ff512248cfe952cf80ad4",
+      "rgba8888_sha256": "f43ad2a1fa2c39e2459a0b6d4baa37b2959dde27d792eb041e9b52aa37c20db2"
+    },
+    {
       "name": "2d-affine-blit",
       "profile": "fgfx-2d",
       "width": 32,
@@ -38,6 +47,15 @@
       "ppm": "2d-affine-blit-rotate.ppm",
       "ppm_sha256": "21a50f5d9ffbaa366ca6ad1949aa1bfc10f5202fcf773e3cabfe2bf8ea6ed29d",
       "rgba8888_sha256": "056a2b4e18a13db4f194b5f41cfa4a5cecad20a06794da0adc18c3fbd616b8da"
+    },
+    {
+      "name": "2d-affine-resource-layer-blend-feedback",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-affine-resource-layer-blend-feedback.ppm",
+      "ppm_sha256": "bc4e8fbb87d3043de729c9a665a3631fcd5a53f91f8dc6dc007aae0110ac71a4",
+      "rgba8888_sha256": "6a2231b48b91054eb1ea510532eeaa648ab226d8199b7c80e5c799fdad0bbfab"
     },
     {
       "name": "2d-affine-state-alpha-edges",
@@ -209,6 +227,15 @@
       "ppm": "2d-layer-nested-path-mask.ppm",
       "ppm_sha256": "ff9f0bf841b028ed422a8dc3da3641775f0fa0f3500685e27261e10f7f374204",
       "rgba8888_sha256": "2eb34c60bb004d11f7c4c9fb6c6858b1515aa04df1b0687005b9d590f4aee3b1"
+    },
+    {
+      "name": "2d-layer-resource-stack-feedback",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-layer-resource-stack-feedback.ppm",
+      "ppm_sha256": "d670d85d399be5a24a6420378dc95029c921cd065d7e75ca1b2a0e87d380de0c",
+      "rgba8888_sha256": "99571b862052587ea6cef23d2d404ec8055f275efe108c55b5e3f1f314be4095"
     },
     {
       "name": "2d-layer-state-stack-interlock",
@@ -787,6 +814,15 @@
       "rgba8888_sha256": "390df83f1b7b99116993aae4395bbec0336f57f7cf3a6ba5005428b92123ec8f"
     },
     {
+      "name": "3d-mesh-material-normal-layer-feedback",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-mesh-material-normal-layer-feedback.ppm",
+      "ppm_sha256": "6a938eb4ead08735618adeea072e7f2f1ee329cabf20e1d2275b66943e8e4244",
+      "rgba8888_sha256": "f6851575dd4b29b9d8c452cf29ca9530f372a86914d4bd73d32edde980eb9f52"
+    },
+    {
       "name": "3d-mesh-material-normal-matrix-alpha-layer-edges",
       "profile": "fgfx-3d",
       "width": 32,
@@ -976,6 +1012,15 @@
       "rgba8888_sha256": "47f0237bfd41475266e9351f2882fb0cff49515ba063131454bd32f2a358e3ec"
     },
     {
+      "name": "3d-stencil-material-texture-feedback",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-stencil-material-texture-feedback.ppm",
+      "ppm_sha256": "59b3600c6ddf8da95cf224e11e14f7fdcac6be9b63826ced8b8f3efac0aca787",
+      "rgba8888_sha256": "60f71a6e6fcffc00b563b506df48bd332ef39f58351fa45c28be6c78afd14ff0"
+    },
+    {
       "name": "3d-stencil-ops-matrix",
       "profile": "fgfx-3d",
       "width": 32,
@@ -1091,6 +1136,15 @@
       "ppm": "3d-vertex-array-material-texture-stream-edges.ppm",
       "ppm_sha256": "bcb4ea29ee7193c6fcd5f1061697b9a84bdee8e9e755022a50fde95803bf230d",
       "rgba8888_sha256": "bba4a64f224a2b49531113bbae79398d3e388b0c4e0be8cb7bad3445b9921494"
+    },
+    {
+      "name": "3d-vertex-array-texture-feedback-depth",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-vertex-array-texture-feedback-depth.ppm",
+      "ppm_sha256": "681d253802e471e131d18a8b038d72a5bda548d5c1c3b08d6d9214a1cb333c33",
+      "rgba8888_sha256": "5fc11b8d4a56dcf0d7605f4696cea6db93f06236be7f590a2fadd1e84d06a8bd"
     },
     {
       "name": "3d-vertex-layout-interleaved",

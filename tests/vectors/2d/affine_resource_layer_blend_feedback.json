@@ -1,0 +1,116 @@
+{
+  "name": "2d-affine-resource-layer-blend-feedback",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "rgba_patch": {
+      "format": "ARGB8888",
+      "width": 3,
+      "height": 3,
+      "pixels": [
+        [255, 60, 40, 220],
+        [255, 180, 40, 220],
+        [60, 220, 100, 200],
+        [80, 80, 240, 180],
+        [240, 240, 80, 255],
+        [80, 220, 240, 180],
+        [220, 60, 180, 200],
+        [120, 240, 90, 220],
+        [40, 80, 220, 220]
+      ]
+    }
+  },
+  "render_targets": {
+    "affine_rt": {
+      "width": 12,
+      "height": 12,
+      "format": "RGBA8888"
+    }
+  },
+  "passes": [
+    {
+      "target": "affine_rt",
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 0]
+        },
+        {
+          "op": "blit",
+          "src": "rgba_patch",
+          "src_rect": [0, 0, 3, 3],
+          "dst_rect": [1, 1, 10, 10],
+          "filter": "bilinear",
+          "blend": "src_over",
+          "alpha_mode": "straight"
+        },
+        {
+          "op": "fill_rect",
+          "rect": [4, 4, 4, 4],
+          "color": [255, 255, 255, 120],
+          "blend": "add"
+        }
+      ]
+    },
+    {
+      "target": "final",
+      "commands": [
+        {
+          "op": "clear",
+          "color": [9, 10, 15, 255]
+        },
+        {
+          "op": "begin_layer",
+          "bounds": [4, 3, 24, 18],
+          "opacity": 220,
+          "blend": "src_over"
+        },
+        {
+          "op": "blit_affine",
+          "src": "affine_rt",
+          "src_rect": [0, 0, 12, 12],
+          "dst_bounds": [7, 5, 12, 12],
+          "dst_to_src": [65536, 0, -458752, 0, 65536, -327680],
+          "filter": "bilinear",
+          "blend": "src_over",
+          "alpha_mode": "straight"
+        },
+        {
+          "op": "blit_affine",
+          "src": "affine_rt",
+          "src_rect": [0, 0, 12, 12],
+          "dst_bounds": [14, 7, 9, 9],
+          "dst_to_src": [87381, 0, -1223334, 0, 87381, -611667],
+          "filter": "nearest",
+          "blend": "add",
+          "alpha_mode": "straight"
+        },
+        {
+          "op": "end_layer"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [9, 10, 15, 255]
+    },
+    {
+      "pixel_not": [12, 10],
+      "rgba": [9, 10, 15, 255]
+    },
+    {
+      "pixel_not": [18, 12],
+      "rgba": [9, 10, 15, 255]
+    },
+    {
+      "pixel": [30, 22],
+      "rgba": [9, 10, 15, 255]
+    }
+  ]
+}

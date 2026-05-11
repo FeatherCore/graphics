@@ -27,6 +27,10 @@ depth/stencil, 3D resources/materials, and frame-graph feedback. The generated
 matrix lives in `docs/FGFX_CONFORMANCE_MATRIX.md` and is still host-side corpus
 coverage only; it is not a backend-native support promise.
 
+Matrix-Guided Software Oracle Coverage v1 uses those groups to grow the
+committed corpus to 133 scenes, with additional coverage in 2D
+layers/resources, 3D resources/materials, and frame-graph feedback.
+
 The checker enforces that every committed vector uses one of the allowed
 top-level profiles, maps to at least one derived tier, exists in the committed
 golden manifest, and that every derived tier has coverage. The optional summary
