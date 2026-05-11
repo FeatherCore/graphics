@@ -1209,7 +1209,10 @@ correctness:
   alpha blit, even-odd path edges, and dash-phase strokes; Software Oracle /
   Fallback Intervention v1 vectors for fallback cache timing, mask cache,
   path downgrade, layer workspace, depth/stencil, sampler, vertex-layout, and
-  clip/culling edges; check-all validates 82 scenes
+  clip/culling edges; Software Oracle Edge Closure v2 vectors for affine
+  state/alpha, layer format/blend, styled shape degenerates, vertex-layout
+  offset padding, depth/stencil/color-mask interlock, and material light/clip/
+  transform edges; check-all validates 88 scenes
   NemaGFX-like Affine Blit v2 vector and golden baseline
   BlitAffine rotate/shear vector and golden baseline
 
@@ -1670,6 +1673,17 @@ software, or explicit `Unsupported`. Safe bounded 2D fallback can independently
 prerender and composite; unsafe path/mask/affine cases, layers, 3D, readback
 risk, and workspace shortage remain ordered direct software. Eight shared
 vectors raise the committed golden corpus to 82 scenes.
+
+Software Oracle Edge Closure v2 keeps small vectors as the correctness
+contract and adds six more targeted scenes without extending public APIs or the
+JSON schema. The added scenes cover affine blit under clip/opacity/transform
+with straight and premultiplied alpha, layer format/blend interaction across
+ARGB/RGB565/A8 resources, styled degenerate shapes, padded vertex streams with
+non-zero attribute offsets, stencil/color-mask interlock, and lit material
+draws under transform plus clip. Targeted C/Rust tests also assert planned
+executor cache-store failure pixel equivalence and typed `Invalid` status for
+vertex-layout/material contract failures. The committed golden corpus now
+contains 88 scenes.
 ```
 
 ## Roadmap Snapshot
@@ -1690,8 +1704,9 @@ current correctness baseline:
   Rust typed error/status model aligned with C fgfx_status_t
   backend format/blend capability contract aligned across C and Rust
   planned fallback intervention rules covered by C/Rust contract tests
-  82 committed golden scenes
-  C 12/12, Rust workspace 195 tests, check-all 82 scenes
+  software oracle edge closure v2 covered by shared 2D/3D vectors
+  88 committed golden scenes
+  C 12/12, Rust workspace 202 tests, check-all 88 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and

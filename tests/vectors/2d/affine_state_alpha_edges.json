@@ -1,0 +1,133 @@
+{
+  "name": "2d-affine-state-alpha-edges",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "straight_src": {
+      "format": "RGBA8888",
+      "width": 4,
+      "height": 4,
+      "pixels": [
+        [255, 0, 0, 255],
+        [0, 255, 0, 192],
+        [0, 0, 255, 128],
+        [255, 255, 255, 64],
+        [255, 255, 0, 224],
+        [0, 255, 255, 160],
+        [255, 0, 255, 96],
+        [64, 64, 64, 32],
+        [128, 0, 0, 255],
+        [0, 128, 0, 192],
+        [0, 0, 128, 128],
+        [128, 128, 128, 64],
+        [255, 128, 0, 224],
+        [0, 128, 255, 160],
+        [128, 0, 255, 96],
+        [255, 255, 128, 32]
+      ]
+    },
+    "premul_src": {
+      "format": "RGBA8888",
+      "width": 4,
+      "height": 4,
+      "pixels": [
+        [128, 0, 0, 128],
+        [0, 128, 0, 128],
+        [0, 0, 128, 128],
+        [128, 128, 128, 128],
+        [96, 48, 0, 128],
+        [0, 96, 48, 128],
+        [48, 0, 96, 128],
+        [64, 64, 32, 128],
+        [64, 0, 0, 96],
+        [0, 64, 0, 96],
+        [0, 0, 64, 96],
+        [64, 64, 64, 96],
+        [32, 16, 0, 64],
+        [0, 32, 16, 64],
+        [16, 0, 32, 64],
+        [32, 32, 32, 64]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [18, 20, 24, 255]
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [4, 3, 24, 16]
+    },
+    {
+      "op": "set_opacity",
+      "opacity": 192
+    },
+    {
+      "op": "set_transform",
+      "transform": [65536, 0, 131072, 0, 65536, 65536]
+    },
+    {
+      "op": "blit_affine",
+      "src": "straight_src",
+      "src_rect": [0, 0, 4, 4],
+      "dst_bounds": [1, 1, 5, 5],
+      "dst_to_src": [65536, 0, -65536, 0, 65536, -65536],
+      "filter": "nearest",
+      "blend": "replace",
+      "alpha_mode": "straight"
+    },
+    {
+      "op": "blit_affine",
+      "src": "straight_src",
+      "src_rect": [0, 0, 4, 4],
+      "dst_bounds": [8, 1, 9, 9],
+      "dst_to_src": [32768, 0, -262144, 0, 32768, -32768],
+      "filter": "bilinear",
+      "blend": "src_over",
+      "alpha_mode": "straight"
+    },
+    {
+      "op": "blit_affine",
+      "src": "premul_src",
+      "src_rect": [0, 0, 4, 4],
+      "dst_bounds": [18, 6, 8, 8],
+      "dst_to_src": [32768, 0, -589824, 0, 32768, -196608],
+      "filter": "bilinear",
+      "blend": "add",
+      "alpha_mode": "premultiplied"
+    },
+    {
+      "op": "pop_state"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [18, 20, 24, 255]
+    },
+    {
+      "pixel_not": [5, 4],
+      "rgba": [18, 20, 24, 255]
+    },
+    {
+      "pixel_not": [13, 7],
+      "rgba": [18, 20, 24, 255]
+    },
+    {
+      "pixel_not": [24, 12],
+      "rgba": [18, 20, 24, 255]
+    },
+    {
+      "pixel": [29, 20],
+      "rgba": [18, 20, 24, 255]
+    }
+  ]
+}

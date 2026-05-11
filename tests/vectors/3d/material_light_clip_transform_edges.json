@@ -1,0 +1,91 @@
+{
+  "name": "3d-material-light-clip-transform-edges",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "materials": {
+    "lit": {
+      "mode": "solid_color",
+      "base_color": [210, 160, 80, 255],
+      "shading": "lambert"
+    }
+  },
+  "meshes": {
+    "wide_triangle": {
+      "primitive": "triangles",
+      "vertices": [
+        [-1.15, -0.75, 0.25, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.35, 0.0, 0.94]],
+        [0.95, -0.75, 0.25, 1.0, 1.0, 0.0, [255, 255, 255, 255], [0.35, 0.0, 0.94]],
+        [-0.10, 0.90, 0.25, 1.0, 0.5, 1.0, [255, 255, 255, 255], [0.35, 0.0, 0.94]]
+      ]
+    }
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [0, 0, 0, 255],
+      "depth": 1.0
+    },
+    {
+      "op": "push_state"
+    },
+    {
+      "op": "clip_rect",
+      "rect": [6, 5, 20, 21]
+    },
+    {
+      "op": "draw_mesh_material",
+      "mesh": "wide_triangle",
+      "material": "lit",
+      "model": [
+        1.1, 0.0, 0.0, 0.0,
+        0.0, 0.9, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0,
+        0.08, -0.04, 0.0, 1.0
+      ],
+      "view": "identity",
+      "projection": "identity",
+      "normal_matrix": [
+        0.90, 0.0, 0.0,
+        0.0, 1.10, 0.0,
+        0.0, 0.0, 1.0
+      ],
+      "cull": "none",
+      "depth_func": "less",
+      "depth_write": true,
+      "blend": "replace",
+      "ambient_light": [18, 18, 18, 255],
+      "lights": [
+        {
+          "type": "directional",
+          "direction": [0.0, 0.0, 1.0],
+          "color": [220, 220, 220, 255]
+        }
+      ]
+    },
+    {
+      "op": "pop_state"
+    }
+  ],
+  "checks": [
+    {
+      "pixel_not": [16, 17],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "depth_less_than": [16, 17, 1.0]
+    },
+    {
+      "pixel": [3, 16],
+      "rgba": [0, 0, 0, 255]
+    },
+    {
+      "pixel": [28, 16],
+      "rgba": [0, 0, 0, 255]
+    }
+  ]
+}

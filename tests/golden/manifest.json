@@ -22,6 +22,15 @@
       "rgba8888_sha256": "056a2b4e18a13db4f194b5f41cfa4a5cecad20a06794da0adc18c3fbd616b8da"
     },
     {
+      "name": "2d-affine-state-alpha-edges",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-affine-state-alpha-edges.ppm",
+      "ppm_sha256": "339f3e166ac45cef205a062c21ab83a5d71ba2492ffc62d597218324d4adffca",
+      "rgba8888_sha256": "bfc79ba5b27c35045a62203a60ee1e159fa9f88ba82f5150149ff1e166c40951"
+    },
+    {
       "name": "2d-basic-fill-gradient-mask",
       "profile": "fgfx-2d",
       "width": 32,
@@ -137,6 +146,15 @@
       "ppm": "2d-layer-fallback-workspace-edges.ppm",
       "ppm_sha256": "27cc764f517842f962a73eaa4292053438fec7b065be82595b95d39415db2a09",
       "rgba8888_sha256": "f53e929831cfcf37862d8afc6d3e7346ab8244ffa694126ec3f88faf5ed889b8"
+    },
+    {
+      "name": "2d-layer-format-blend-edges",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-layer-format-blend-edges.ppm",
+      "ppm_sha256": "f7a99fecead9d45550decdb718929cb548a30a036a584b0ab602533a0da8f6da",
+      "rgba8888_sha256": "ffbbc0e7f421b1a2d6a79eb4a6272f6724aa82da1c35e591067922c4b5c5e4fb"
     },
     {
       "name": "2d-layer-nested-clip-transform",
@@ -319,6 +337,15 @@
       "rgba8888_sha256": "52512ea67f974e81ab96f660ef050b515434e092ec87da59422c0d6a69adb807"
     },
     {
+      "name": "2d-styled-shape-degenerate-edges",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-styled-shape-degenerate-edges.ppm",
+      "ppm_sha256": "613c97d0c76c5879bdefed51c799926c2099aa4c8fbd3af1ad060e6718865034",
+      "rgba8888_sha256": "baef9a1021e0b81c72f074dbc9e2178106abba651a626efd1ede1a7d67aa188d"
+    },
+    {
       "name": "3d-camera-view-projection",
       "profile": "fgfx-3d",
       "width": 32,
@@ -362,6 +389,15 @@
       "ppm": "3d-depth-compare-matrix.ppm",
       "ppm_sha256": "b2fa88ecec14e289e68e03c3abba277761a04ac8a41a9ee070c9b0e659b2f65b",
       "rgba8888_sha256": "498fd0f8c937ca4c3600fe74cc1ef8e5a91601432ec56d5673a9c535bfa41fb7"
+    },
+    {
+      "name": "3d-depth-stencil-color-mask-interlock",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-depth-stencil-color-mask-interlock.ppm",
+      "ppm_sha256": "9f06e4881dedaaf642c2e0f458ce38de910006c5a389197cd0116d32bee7459f",
+      "rgba8888_sha256": "51e91a0697f442db9ef68e50e79c0a949f9912bfe3a5ef4372e9554f824b8a2c"
     },
     {
       "name": "3d-depth-stencil-edges",
@@ -461,6 +497,15 @@
       "ppm": "3d-material-directional-light.ppm",
       "ppm_sha256": "0f8c834703a15cb98b06087f38ae22eea5daeeebc175008035b5d2d71e47ae01",
       "rgba8888_sha256": "79123312d77450168b79f5a580e88336d8a93917c4b4b64f8f9b827df18043a8"
+    },
+    {
+      "name": "3d-material-light-clip-transform-edges",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-material-light-clip-transform-edges.ppm",
+      "ppm_sha256": "566d35cd364adfb87433704b80161cd8d1d7ff97b9e3883350eaf9034d514c2a",
+      "rgba8888_sha256": "014fcd2fbd8b11a2149f0d74610e72adf5e09635f8807fc264175c67f4af528d"
     },
     {
       "name": "3d-material-lighting-normals-mesh",
@@ -713,6 +758,15 @@
       "ppm": "3d-vertex-layout-material-transform.ppm",
       "ppm_sha256": "82b00f6ae5205ec7353422b8dec00604779cfdaec5c6d6e04520b44ffdb9e93e",
       "rgba8888_sha256": "28d7c357f650114ec0e2414d672eca09f7a958b6225e08044be043aae6aa56b2"
+    },
+    {
+      "name": "3d-vertex-layout-offset-padding",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-vertex-layout-offset-padding.ppm",
+      "ppm_sha256": "0a5dd24ea8cc05ec904f394503150f1571d67b12305a745364a7c5bff5d4a3c9",
+      "rgba8888_sha256": "3958e48bca1aeab154affd9c3999d039b6b2ec734ed747d5ca3e8cc46acfde3f"
     },
     {
       "name": "3d-vertex-layout-separate-streams",

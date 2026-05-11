@@ -1937,21 +1937,26 @@ fn material_draw_validation_and_planner_caps() {
     );
 
     let invalid = Material::new(MaterialMode::Textured, rgba(255, 255, 255, 255), None);
+    assert_eq!(invalid.validate().unwrap_err().status, FgfxStatus::Invalid);
     let mut bad_list = DisplayList::default();
-    assert!(bad_list
-        .draw_vertices_material(
-            Primitive::Triangles,
-            vec![
-                Vertex::new(-0.5, -0.5, 0.2, rgba(255, 255, 255, 255)),
-                Vertex::new(0.5, -0.5, 0.2, rgba(255, 255, 255, 255)),
-                Vertex::new(0.0, 0.5, 0.2, rgba(255, 255, 255, 255)),
-            ],
-            Vec::new(),
-            invalid,
-            IDENTITY_MVP,
-            RenderState3d::default(),
-        )
-        .is_err());
+    assert_eq!(
+        bad_list
+            .draw_vertices_material(
+                Primitive::Triangles,
+                vec![
+                    Vertex::new(-0.5, -0.5, 0.2, rgba(255, 255, 255, 255)),
+                    Vertex::new(0.5, -0.5, 0.2, rgba(255, 255, 255, 255)),
+                    Vertex::new(0.0, 0.5, 0.2, rgba(255, 255, 255, 255)),
+                ],
+                Vec::new(),
+                invalid,
+                IDENTITY_MVP,
+                RenderState3d::default(),
+            )
+            .unwrap_err()
+            .status,
+        FgfxStatus::Invalid
+    );
 }
 
 #[test]
@@ -2130,5 +2135,8 @@ fn vertex_array_validates_decodes_and_uses_caps() {
         3,
         None,
     );
-    assert!(missing_position.validate().is_err());
+    assert_eq!(
+        missing_position.validate().unwrap_err().status,
+        FgfxStatus::Invalid
+    );
 }

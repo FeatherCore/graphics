@@ -44,8 +44,10 @@ golden path on the full soft oracle, aligns Rust `Caps` format/blend fields
 with C `fgfx_caps_t`, and makes planned fallback intervention explicit:
 bounded safe 2D may prerender and composite, while unsafe state, layer, 3D,
 workspace-shortage, readback-risk, and unsupported cases remain ordered direct
-software or explicit `Unsupported`. The latest verified gate is C 12/12, Rust
-workspace 195 tests, and `check-all` 82 scenes.
+software or explicit `Unsupported`. Software Oracle Edge Closure v2 keeps that
+contract small-scene based and adds more 2D/3D oracle edge coverage without
+adding hardware work. The latest verified gate is C 12/12, Rust workspace 202
+tests, and `check-all` 88 scenes.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
@@ -71,8 +73,12 @@ blits, even-odd path edges, and dash-phase strokes, bringing the corpus to
 for fallback gradient/cache timing, mask resource cache behavior, path state
 downgrade, layer workspace edges, depth/stencil edges, sampler wrap/filter
 edges, degenerate vertex layouts, and clip/culling boundaries, bringing the
-corpus to 82 scenes. `check-all` is the recommended verification gate and
-leaves C/Rust PPM/RGBA artifacts under `build/golden-check/`.
+corpus to 82 scenes. Software Oracle Edge Closure v2 adds six scenes for
+affine state/alpha, layer format/blend, styled shape degenerates, vertex-layout
+offset padding, depth/stencil/color-mask interlock, and material light/clip/
+transform edges, bringing the corpus to 88 scenes. `check-all` is the
+recommended verification gate and leaves C/Rust PPM/RGBA artifacts under
+`build/golden-check/`.
 2D Shape/Stroke Oracle Completeness v1 adds rounded-rectangle and
 ellipse/circle fill/stroke commands to the software oracle, including clip,
 transform, opacity, and layer coverage. Hardware-shaped encoders do not claim
@@ -239,7 +245,10 @@ format, blend, filter, layer, scratch, workspace, and cache-safety conditions
 when deciding native, independent fallback, ordered direct software, or
 explicit unsupported outcomes. The soft backend declares the full current
 protocol capability set, while hardware-shaped backends remain contract test
-fixtures until real submit/register work resumes later.
+fixtures until real submit/register work resumes later. Software Oracle Edge
+Closure v2 keeps the same boundary and adds planned executor pixel-equivalence
+checks for cache store failure plus typed invalid-contract assertions for
+vertex layout and material edge cases.
 Glyph/Conversion Cache Users + Golden Artifact Manifest v1 adds the first
 user-facing helpers on top of that scaffold: glyph runs can expand atlas
 entries into ordinary `MaskBlend` commands, and same-size surface conversion
@@ -384,9 +393,11 @@ golden corpus reaches 70 scenes. 2D Golden/Vector Coverage v3 adds gradient
 state, bilinear alpha blit, even-odd path, and dash-phase stroke edge scenes;
 the committed golden corpus then reached 74 scenes. Software Oracle / Fallback
 Intervention v1 adds fallback/cache/workspace and 3D edge scenes for the
-software oracle and raises the committed corpus to 82 scenes. Ordered Frame
-Graph / Multi-Pass API v1 does not add scenes; it productizes the existing
-multi-pass behavior and keeps that corpus unchanged.
+software oracle and raises the committed corpus to 82 scenes. Software Oracle
+Edge Closure v2 adds six additional 2D/3D edge scenes and raises the committed
+corpus to 88 scenes. Ordered Frame Graph / Multi-Pass API v1 does not add
+scenes; it productizes the existing multi-pass behavior and keeps that corpus
+unchanged.
 The default renderer, vector dump, and SDL viewer remain on the full software
 oracle path.
 

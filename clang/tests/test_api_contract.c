@@ -112,11 +112,60 @@ static void test_trace_backend_unsupported_contract(void)
   fgfx_display_list_deinit(&list);
 }
 
+static void test_geometry_material_invalid_contracts(void)
+{
+  fgfx_display_list_t list;
+  fgfx_vertex_t vertices[3];
+  float positions[9];
+  uint8_t colors[12];
+  fgfx_vertex_stream_t streams[2];
+  fgfx_vertex_attribute_desc_t color_only_attr;
+  fgfx_vertex_array_t invalid_array;
+  fgfx_material_t invalid_material;
+
+  vertices[0] = (fgfx_vertex_t){-0.5f, -0.5f, 0.2f, 1.0f,
+                                0.0f, 0.0f, {255, 255, 255, 255}};
+  vertices[1] = (fgfx_vertex_t){0.5f, -0.5f, 0.2f, 1.0f,
+                                1.0f, 0.0f, {255, 255, 255, 255}};
+  vertices[2] = (fgfx_vertex_t){0.0f, 0.5f, 0.2f, 1.0f,
+                                0.5f, 1.0f, {255, 255, 255, 255}};
+  memcpy(positions,
+         (float[]){-0.5f, -0.5f, 0.2f,
+                   0.5f, -0.5f, 0.2f,
+                   0.0f, 0.5f, 0.2f},
+         sizeof(positions));
+  memset(colors, 255, sizeof(colors));
+  streams[0] = (fgfx_vertex_stream_t){positions, sizeof(float) * 3u};
+  streams[1] = (fgfx_vertex_stream_t){colors, 4u};
+  color_only_attr = (fgfx_vertex_attribute_desc_t)
+    {FGFX_VERTEX_ATTR_COLOR0, FGFX_VERTEX_FORMAT_U8X4_UNORM, 1u, 0u};
+  invalid_array = (fgfx_vertex_array_t)
+    {FGFX_PRIMITIVE_TRIANGLES, streams, 2u, &color_only_attr, 1u, 3u, NULL};
+  invalid_material = (fgfx_material_t)
+    {FGFX_MATERIAL_TEXTURED, rgba(255, 255, 255, 255), NULL,
+     {FGFX_FILTER_NEAREST, FGFX_TEXTURE_WRAP_CLAMP,
+      FGFX_TEXTURE_WRAP_CLAMP}, 0u, 0u, NULL,
+     FGFX_MATERIAL_SHADING_UNLIT};
+
+  assert(fgfx_display_list_init(&list, 2) == FGFX_OK);
+  assert(fgfx_dl_draw_vertex_array_ex(&list, &invalid_array, NULL, NULL,
+                                      NULL) == FGFX_ERR_INVALID);
+  assert(fgfx_dl_draw_vertices_material(&list, FGFX_PRIMITIVE_TRIANGLES,
+                                        vertices, 3u, NULL, 0u,
+                                        &invalid_material, NULL,
+                                        FGFX_CULL_NONE,
+                                        FGFX_DEPTH_ALWAYS, false,
+                                        FGFX_BLEND_REPLACE) ==
+         FGFX_ERR_INVALID);
+  fgfx_display_list_deinit(&list);
+}
+
 int main(void)
 {
   test_status_values_match_public_contract();
   test_display_list_invalid_and_overflow_contracts();
   test_resource_capacity_nomem_contract();
   test_trace_backend_unsupported_contract();
+  test_geometry_material_invalid_contracts();
   return 0;
 }

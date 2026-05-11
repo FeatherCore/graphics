@@ -1598,6 +1598,35 @@ fn planned_cache_store_failure_keeps_pixels_correct() {
 }
 
 #[test]
+fn planned_affine_cache_store_failure_keeps_pixels_correct() {
+    let target = Surface::new(16, 16, Format::Rgba8888);
+    let mut src = quad_source();
+    let mut registry = ResourceRegistry::new(1);
+    registry
+        .register_surface(&mut src, ResourceKind::Image, 0)
+        .unwrap();
+
+    let mut list = DisplayList::default();
+    list.blit_affine(
+        src,
+        Rect::new(0, 0, 4, 4),
+        Rect::new(4, 4, 4, 4),
+        affine_identity_to(4, 4),
+        Filter::Nearest,
+        Blend::SrcOver,
+        AlphaMode::Straight,
+    );
+
+    let mut cache = FallbackCache::new(8, 1);
+    let (reference, planned, stats) =
+        render_reference_and_planned_with_cache(&list, &target, 4096, &mut cache);
+    assert_eq!(reference.pixels, planned.pixels);
+    assert_eq!(stats.cache_misses, 1);
+    assert_eq!(stats.cache_stores, 0);
+    assert_eq!(stats.cache_store_failures, 1);
+}
+
+#[test]
 fn cache_policy_budget_reject_keeps_pixels_correct() {
     let target = Surface::new(32, 32, Format::Rgba8888);
     let mut list = DisplayList::default();
