@@ -55,9 +55,13 @@ adds Rust public DisplayList helpers for core 2D/3D commands without removing
 the existing command surface. Software Oracle Feedback Coverage v1 extends the
 same oracle contract through multi-pass render-target feedback: RGB565 and A8
 offscreen targets can feed later 2D blit/mask/layer/affine paths, and 3D
-offscreen color written under depth/stencil can feed later textured draws. The
-latest verified gate is C 12/12, Rust workspace 216 tests, and `check-all`
-100 scenes.
+offscreen color written under depth/stencil can feed later textured draws.
+Shape Fallback Oracle Closure v1 fixes rounded-rect, rounded-radii, ellipse,
+and styled shape fallback under the planned executor as ordered direct software
+for limited backends; it covers clip, opacity, transform, state restore, and
+layer workspace behavior without claiming native hardware shape support. The
+latest verified gate is C 12/12, Rust workspace 221 tests, and `check-all`
+102 scenes.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same
@@ -96,7 +100,9 @@ and point/line depth-stencil writes, bringing the corpus to 96 scenes.
 Software Oracle Feedback Coverage v1 adds four multi-pass render-target
 feedback scenes for RGB565 blit feedback, A8 mask feedback, affine/layer
 feedback, and 3D depth/stencil texture feedback, bringing the corpus to 100
-scenes.
+scenes. Shape Fallback Oracle Closure v1 adds two scenes for state-restored
+shape fallback and styled shape fallback inside layers, bringing the corpus to
+102 scenes.
 `check-all` is the
 recommended verification gate and leaves C/Rust PPM/RGBA artifacts under
 `build/golden-check/`.
@@ -423,6 +429,9 @@ Software Backend Completeness Closure v1 adds layer/state interlock and
 point/line depth-stencil write vectors and raises the committed corpus to
 96 scenes. Software Oracle Feedback Coverage v1 adds four focused multi-pass
 render-target feedback vectors and raises the committed corpus to 100 scenes.
+Shape Fallback Oracle Closure v1 adds rounded-rect, rounded-radii, ellipse,
+and styled shape fallback vectors for planned-executor state/layer edges and
+raises the committed corpus to 102 scenes.
 Ordered Frame Graph / Multi-Pass API v1 does not add scenes; it productizes the
 existing multi-pass behavior and keeps that corpus unchanged.
 The default renderer, vector dump, and SDL viewer remain on the full software

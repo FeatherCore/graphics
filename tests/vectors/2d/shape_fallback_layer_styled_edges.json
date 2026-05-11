@@ -1,0 +1,75 @@
+{
+  "name": "2d-shape-fallback-layer-styled-edges",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "commands": [
+    {
+      "op": "clear",
+      "color": [12, 14, 20, 255]
+    },
+    {
+      "op": "begin_layer",
+      "bounds": [4, 3, 22, 16],
+      "opacity": 192,
+      "blend": "src_over"
+    },
+    {
+      "op": "fill_rounded_rect_radii",
+      "rect": [6, 5, 10, 8],
+      "corner_radii": [2, 4, 3, 5],
+      "color": [220, 70, 80, 255],
+      "blend": "replace"
+    },
+    {
+      "op": "stroke_ellipse_styled",
+      "rect": [15, 8, 10, 6],
+      "stroke_style": {
+        "thickness": 3,
+        "cap": "round",
+        "join": "round",
+        "dash": [5, 2]
+      },
+      "color": [60, 210, 240, 255],
+      "blend": "src_over"
+    },
+    {
+      "op": "stroke_rounded_rect_radii",
+      "rect": [7, 12, 16, 5],
+      "corner_radii": [1, 6, 2, 4],
+      "stroke_style": {
+        "thickness": 2,
+        "cap": "square",
+        "join": "bevel",
+        "dash": [3, 2],
+        "dash_phase": 2
+      },
+      "color": [255, 220, 40, 255],
+      "blend": "add"
+    },
+    {
+      "op": "end_layer"
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [12, 14, 20, 255]
+    },
+    {
+      "pixel_not": [10, 8],
+      "rgba": [12, 14, 20, 255]
+    },
+    {
+      "pixel_not": [20, 8],
+      "rgba": [12, 14, 20, 255]
+    },
+    {
+      "pixel": [29, 21],
+      "rgba": [12, 14, 20, 255]
+    }
+  ]
+}

@@ -138,6 +138,20 @@ static void assert_same_pixels(const fgfx_surface_t *a,
                 (size_t)a->stride * a->height) == 0);
 }
 
+static void assert_pixel(const fgfx_surface_t *surface, uint32_t x,
+                         uint32_t y, fgfx_color_t expected)
+{
+  const uint8_t *pixel;
+
+  assert(x < surface->width);
+  assert(y < surface->height);
+  pixel = surface->pixels + (size_t)y * surface->stride + (size_t)x * 4u;
+  assert(pixel[0] == expected.r);
+  assert(pixel[1] == expected.g);
+  assert(pixel[2] == expected.b);
+  assert(pixel[3] == expected.a);
+}
+
 static void test_gradient_fallback_matches_soft(void)
 {
   uint8_t reference_pixels[32 * 32 * 4];
@@ -1706,6 +1720,244 @@ static void test_state_prefixed_layer_planned_matches_soft_workspace(void)
   fgfx_display_list_deinit(&list);
 }
 
+static void test_shape_fallback_is_ordered_direct(void)
+{
+  uint8_t reference_pixels[32 * 32 * 4];
+  uint8_t planned_pixels[32 * 32 * 4];
+  uint8_t scratch[32 * 32 * 4];
+  fgfx_surface_t reference = make_surface(32, 32, reference_pixels);
+  fgfx_surface_t planned = make_surface(32, 32, planned_pixels);
+  fgfx_display_list_t list;
+  fgfx_corner_radii_t radii = {1, 5, 3, 6};
+  fgfx_rect_t dirty_storage[8];
+  fgfx_rect_t tile_storage[16];
+  fgfx_barrier_op_t barrier_storage[8];
+  fgfx_render_pass_t pass_storage[8];
+  fgfx_fallback_surface_t surface_storage[4];
+  fgfx_composite_t composite_storage[4];
+  fgfx_region_t dirty;
+  fgfx_region_t tiles;
+  fgfx_barrier_plan_t barriers;
+  fgfx_render_pass_plan_t passes;
+  fgfx_fallback_surface_plan_t surfaces;
+  fgfx_composite_plan_t composites;
+  fgfx_frame_plan_t plan;
+  fgfx_executor_workspace_t workspace;
+
+  memset(reference_pixels, 0, sizeof(reference_pixels));
+  memset(planned_pixels, 0, sizeof(planned_pixels));
+  init_plan(&plan, &dirty, &tiles, &barriers, &passes, &surfaces,
+            &composites, dirty_storage, tile_storage, barrier_storage,
+            pass_storage, surface_storage, composite_storage);
+  assert(fgfx_display_list_init(&list, 8) == FGFX_OK);
+  assert(fgfx_dl_fill_rounded_rect(&list, (fgfx_rect_t){3, 3, 12, 10},
+                                   4, rgba(220, 50, 30, 255),
+                                   FGFX_BLEND_REPLACE) == FGFX_OK);
+  assert(fgfx_dl_fill_rounded_rect_radii(&list,
+                                         (fgfx_rect_t){16, 3, 12, 10},
+                                         radii, rgba(40, 180, 90, 255),
+                                         FGFX_BLEND_REPLACE) == FGFX_OK);
+  assert(fgfx_dl_stroke_rounded_rect(&list, (fgfx_rect_t){4, 18, 10, 8},
+                                     3, 2, rgba(40, 120, 240, 255),
+                                     FGFX_BLEND_SRC_OVER) == FGFX_OK);
+  assert(fgfx_dl_fill_ellipse(&list, (fgfx_rect_t){18, 17, 10, 8},
+                              rgba(240, 180, 30, 220),
+                              FGFX_BLEND_SRC_OVER) == FGFX_OK);
+  assert(fgfx_dl_stroke_ellipse(&list, (fgfx_rect_t){7, 8, 16, 14},
+                                2, rgba(200, 40, 200, 255),
+                                FGFX_BLEND_ADD) == FGFX_OK);
+
+  build_plan(&list, &planned, &plan);
+  assert(plan.stats.fallback_independent == 0);
+  assert(plan.stats.fallback_ordered_direct == 1);
+  assert(surfaces.count == 0);
+  assert(composites.count == 0);
+  fgfx_executor_workspace_init(&workspace, scratch, sizeof(scratch));
+  render_reference_and_planned(&list, &plan, &reference, &planned,
+                               &workspace);
+  assert(workspace.independent_fallback_passes == 0);
+  assert(workspace.ordered_direct_passes == 1);
+  assert(workspace.cache_hits == 0);
+  assert(workspace.cache_misses == 0);
+  assert(workspace.cache_stores == 0);
+  assert(workspace.scratch_downgrades == 0);
+  assert_same_pixels(&reference, &planned);
+
+  fgfx_display_list_deinit(&list);
+}
+
+static void test_styled_shape_state_restore_is_ordered_direct(void)
+{
+  uint8_t reference_pixels[32 * 24 * 4];
+  uint8_t planned_pixels[32 * 24 * 4];
+  uint8_t scratch[32 * 24 * 4];
+  fgfx_surface_t reference = make_surface(32, 24, reference_pixels);
+  fgfx_surface_t planned = make_surface(32, 24, planned_pixels);
+  fgfx_display_list_t list;
+  fgfx_stroke_style_t style =
+    {
+      3, FGFX_STROKE_CAP_ROUND, FGFX_STROKE_JOIN_ROUND, 4,
+      {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, 0u, 0
+    };
+  fgfx_corner_radii_t radii = {2, 5, 4, 1};
+  fgfx_transform2d_t transform =
+    {
+      65536, 0, 2 * 65536,
+      0, 65536, 1 * 65536
+    };
+  fgfx_rect_t dirty_storage[8];
+  fgfx_rect_t tile_storage[16];
+  fgfx_barrier_op_t barrier_storage[8];
+  fgfx_render_pass_t pass_storage[8];
+  fgfx_fallback_surface_t surface_storage[4];
+  fgfx_composite_t composite_storage[4];
+  fgfx_region_t dirty;
+  fgfx_region_t tiles;
+  fgfx_barrier_plan_t barriers;
+  fgfx_render_pass_plan_t passes;
+  fgfx_fallback_surface_plan_t surfaces;
+  fgfx_composite_plan_t composites;
+  fgfx_frame_plan_t plan;
+  fgfx_executor_workspace_t workspace;
+
+  memset(reference_pixels, 0, sizeof(reference_pixels));
+  memset(planned_pixels, 0, sizeof(planned_pixels));
+  init_plan(&plan, &dirty, &tiles, &barriers, &passes, &surfaces,
+            &composites, dirty_storage, tile_storage, barrier_storage,
+            pass_storage, surface_storage, composite_storage);
+  assert(fgfx_display_list_init(&list, 10) == FGFX_OK);
+  assert(fgfx_dl_clear(&list, rgba(7, 9, 13, 255)) == FGFX_OK);
+  assert(fgfx_dl_push_state(&list) == FGFX_OK);
+  assert(fgfx_dl_clip_rect(&list, (fgfx_rect_t){4, 3, 22, 16}) ==
+         FGFX_OK);
+  assert(fgfx_dl_set_opacity(&list, 176) == FGFX_OK);
+  assert(fgfx_dl_set_transform(&list, transform) == FGFX_OK);
+  assert(fgfx_dl_stroke_rounded_rect_radii(&list,
+                                           (fgfx_rect_t){5, 4, 12, 8},
+                                           radii, &style,
+                                           rgba(80, 160, 255, 255),
+                                           FGFX_BLEND_SRC_OVER) == FGFX_OK);
+  assert(fgfx_dl_stroke_ellipse_styled(&list,
+                                       (fgfx_rect_t){14, 8, 10, 6},
+                                       &style,
+                                       rgba(255, 220, 40, 255),
+                                       FGFX_BLEND_ADD) == FGFX_OK);
+  assert(fgfx_dl_pop_state(&list) == FGFX_OK);
+  assert(fgfx_dl_fill_rect(&list, (fgfx_rect_t){0, 0, 4, 4},
+                           rgba(30, 60, 220, 255),
+                           FGFX_BLEND_REPLACE) == FGFX_OK);
+
+  build_plan(&list, &planned, &plan);
+  assert(plan.stats.fallback_independent == 0);
+  assert(plan.stats.fallback_ordered_direct == 1);
+  assert(surfaces.count == 0);
+  assert(composites.count == 0);
+  fgfx_executor_workspace_init(&workspace, scratch, sizeof(scratch));
+  render_reference_and_planned(&list, &plan, &reference, &planned,
+                               &workspace);
+  assert(workspace.independent_fallback_passes == 0);
+  assert(workspace.ordered_direct_passes == 1);
+  assert(workspace.cache_hits == 0);
+  assert(workspace.cache_misses == 0);
+  assert(workspace.cache_stores == 0);
+  assert_pixel(&planned, 1, 1, rgba(30, 60, 220, 255));
+  assert_pixel(&planned, 30, 22, rgba(7, 9, 13, 255));
+  assert_same_pixels(&reference, &planned);
+
+  fgfx_display_list_deinit(&list);
+}
+
+static void test_shape_layer_matches_soft_workspace_and_shortage_fails(void)
+{
+  uint8_t reference_pixels[32 * 24 * 4];
+  uint8_t planned_pixels[32 * 24 * 4];
+  uint8_t reference_layer_pixels[32 * 24 * 4 * 2];
+  uint8_t planned_layer_pixels[32 * 24 * 4 * 2];
+  uint8_t tiny_layer_pixels[8];
+  uint8_t scratch[32 * 24 * 4];
+  fgfx_surface_t reference = make_surface(32, 24, reference_pixels);
+  fgfx_surface_t planned = make_surface(32, 24, planned_pixels);
+  fgfx_display_list_t list;
+  fgfx_stroke_style_t style =
+    {
+      3, FGFX_STROKE_CAP_ROUND, FGFX_STROKE_JOIN_ROUND, 4,
+      {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, 0u, 0
+    };
+  fgfx_corner_radii_t radii = {2, 4, 3, 5};
+  fgfx_rect_t dirty_storage[8];
+  fgfx_rect_t tile_storage[16];
+  fgfx_barrier_op_t barrier_storage[8];
+  fgfx_render_pass_t pass_storage[8];
+  fgfx_fallback_surface_t surface_storage[4];
+  fgfx_composite_t composite_storage[4];
+  fgfx_region_t dirty;
+  fgfx_region_t tiles;
+  fgfx_barrier_plan_t barriers;
+  fgfx_render_pass_plan_t passes;
+  fgfx_fallback_surface_plan_t surfaces;
+  fgfx_composite_plan_t composites;
+  fgfx_frame_plan_t plan;
+  fgfx_context_t ctx;
+  fgfx_executor_workspace_t workspace;
+  fgfx_layer_workspace_t reference_layer;
+  fgfx_layer_workspace_t planned_layer;
+  fgfx_layer_workspace_t tiny_layer;
+
+  memset(reference_pixels, 0, sizeof(reference_pixels));
+  memset(planned_pixels, 0, sizeof(planned_pixels));
+  init_plan(&plan, &dirty, &tiles, &barriers, &passes, &surfaces,
+            &composites, dirty_storage, tile_storage, barrier_storage,
+            pass_storage, surface_storage, composite_storage);
+  assert(fgfx_display_list_init(&list, 8) == FGFX_OK);
+  assert(fgfx_dl_clear(&list, rgba(12, 14, 20, 255)) == FGFX_OK);
+  assert(fgfx_dl_begin_layer(&list, (fgfx_rect_t){4, 3, 22, 16},
+                             192, FGFX_BLEND_SRC_OVER) == FGFX_OK);
+  assert(fgfx_dl_fill_rounded_rect_radii(&list,
+                                         (fgfx_rect_t){6, 5, 10, 8},
+                                         radii, rgba(220, 70, 80, 255),
+                                         FGFX_BLEND_REPLACE) == FGFX_OK);
+  assert(fgfx_dl_stroke_ellipse_styled(&list,
+                                       (fgfx_rect_t){15, 8, 10, 6},
+                                       &style,
+                                       rgba(60, 210, 240, 255),
+                                       FGFX_BLEND_SRC_OVER) == FGFX_OK);
+  assert(fgfx_dl_end_layer(&list) == FGFX_OK);
+  build_plan(&list, &planned, &plan);
+  assert(plan.stats.layer_pass_count == 1);
+  assert(plan.stats.layer_fallback_count == 1);
+  assert(plan.stats.fallback_independent == 0);
+  assert(surfaces.count == 0);
+
+  fgfx_context_init(&ctx);
+  fgfx_layer_workspace_init(&reference_layer, reference_layer_pixels,
+                            sizeof(reference_layer_pixels));
+  assert(fgfx_context_render_with_workspace(&ctx, &list, &reference,
+                                            &reference_layer) == FGFX_OK);
+
+  fgfx_context_init(&ctx);
+  fgfx_executor_workspace_init(&workspace, scratch, sizeof(scratch));
+  fgfx_layer_workspace_init(&planned_layer, planned_layer_pixels,
+                            sizeof(planned_layer_pixels));
+  fgfx_executor_workspace_set_layer_workspace(&workspace, &planned_layer);
+  assert(fgfx_context_render_planned(&ctx, &list, &planned, &plan,
+                                     &workspace) == FGFX_OK);
+  assert(workspace.layer_passes == 1);
+  assert(workspace.layer_fallback_passes == 1);
+  assert(workspace.ordered_direct_passes == 1);
+  assert(workspace.independent_fallback_passes == 0);
+  assert_same_pixels(&reference, &planned);
+
+  fgfx_context_init(&ctx);
+  fgfx_executor_workspace_init(&workspace, NULL, 0);
+  fgfx_layer_workspace_init(&tiny_layer, tiny_layer_pixels,
+                            sizeof(tiny_layer_pixels));
+  fgfx_executor_workspace_set_layer_workspace(&workspace, &tiny_layer);
+  assert(fgfx_context_render_planned(&ctx, &list, &planned, &plan,
+                                     &workspace) == FGFX_ERR_NOMEM);
+
+  fgfx_display_list_deinit(&list);
+}
+
 static void test_layer_planned_workspace_shortage_fails(void)
 {
   uint8_t pixels[16 * 16 * 4];
@@ -1778,6 +2030,9 @@ int main(void)
   test_layer_planned_requires_workspace();
   test_layer_planned_matches_soft_workspace();
   test_state_prefixed_layer_planned_matches_soft_workspace();
+  test_shape_fallback_is_ordered_direct();
+  test_styled_shape_state_restore_is_ordered_direct();
+  test_shape_layer_matches_soft_workspace_and_shortage_fails();
   test_layer_planned_workspace_shortage_fails();
   test_unsupported_pass_fails();
   puts("fgfx Clang/C planned executor tests passed");

@@ -310,6 +310,24 @@
       "rgba8888_sha256": "03b1b80937dfc41c37295b23c770054472cf16d05db21ce3fcb3fb8b9f4e43c1"
     },
     {
+      "name": "2d-shape-fallback-layer-styled-edges",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-shape-fallback-layer-styled-edges.ppm",
+      "ppm_sha256": "4e72beda23845d2021e6bc3ca4c18d16276ec17eff48ab6f41624d77ddf220b6",
+      "rgba8888_sha256": "b741ce597a56bc1f7f996c81606fdb41b95ca5a66a0d558be47f1ab3ad43ead0"
+    },
+    {
+      "name": "2d-shape-fallback-state-restore-edges",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-shape-fallback-state-restore-edges.ppm",
+      "ppm_sha256": "90fe58a02a2e6d375fae1883c7554ed91077b79da66da509dcdfa3a26a46b455",
+      "rgba8888_sha256": "f5f1d6c286caddd56c1938059d96f380698e9e82136ea6ac0622f0e00ec259fc"
+    },
+    {
       "name": "2d-shape-transform-layer",
       "profile": "fgfx-2d",
       "width": 32,

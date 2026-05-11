@@ -1220,7 +1220,9 @@ correctness:
   point/line depth-stencil writes; Software Oracle Feedback Coverage v1
   vectors for RGB565 render-target blit feedback, A8 render-target mask
   feedback, affine/layer render-target feedback, and 3D depth/stencil texture
-  feedback; check-all validates 100 scenes
+  feedback; Shape Fallback Oracle Closure v1 vectors for shape fallback state
+  restore and styled shape fallback inside layers; check-all validates 102
+  scenes
   NemaGFX-like Affine Blit v2 vector and golden baseline
   BlitAffine rotate/shear vector and golden baseline
 
@@ -1721,6 +1723,15 @@ offscreen blit feedback, A8 offscreen mask feedback, RGBA affine/layer replay
 feedback, and 3D offscreen color produced under depth/stencil before being
 sampled by a later textured draw. The committed golden corpus now contains
 100 scenes.
+
+Shape Fallback Oracle Closure v1 fixes the planned-executor contract for
+rounded rectangles, per-corner rounded rectangles, ellipses, and styled shape
+commands under limited backend capability. These shapes remain ordered direct
+software instead of entering independent prerender/cache fallback, and targeted
+C/Rust tests assert pixel equivalence, fallback stats, state restoration, layer
+workspace use, and typed `NoMem` behavior when layer workspace is insufficient.
+Two focused vectors cover shape fallback state-restore edges and styled shape
+fallback inside layers. The committed golden corpus now contains 102 scenes.
 ```
 
 ## Roadmap Snapshot
@@ -1743,8 +1754,9 @@ current correctness baseline:
   planned fallback intervention rules covered by C/Rust contract tests
   software backend completeness closure v1 covered by shared 2D/3D vectors
   render-target feedback coverage covered by shared 2D/3D vectors
-  100 committed golden scenes
-  C 12/12, Rust workspace 216 tests, check-all 100 scenes
+  shape fallback oracle closure covered by shared 2D vectors
+  102 committed golden scenes
+  C 12/12, Rust workspace 221 tests, check-all 102 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and

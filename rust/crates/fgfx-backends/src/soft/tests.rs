@@ -1867,6 +1867,199 @@ fn planned_state_prefixed_layer_matches_soft_workspace() {
 }
 
 #[test]
+fn planned_shape_fallback_is_ordered_direct() {
+    let target = Surface::new(32, 32, Format::Rgba8888);
+    let mut list = DisplayList::default();
+    list.fill_rounded_rect(
+        Rect::new(3, 3, 12, 10),
+        4,
+        Color::rgba(220, 50, 30, 255),
+        Blend::Replace,
+    );
+    list.fill_rounded_rect_radii(
+        Rect::new(16, 3, 12, 10),
+        CornerRadii {
+            top_left: 1,
+            top_right: 5,
+            bottom_right: 3,
+            bottom_left: 6,
+        },
+        Color::rgba(40, 180, 90, 255),
+        Blend::Replace,
+    );
+    list.stroke_rounded_rect(
+        Rect::new(4, 18, 10, 8),
+        3,
+        2,
+        Color::rgba(40, 120, 240, 255),
+        Blend::SrcOver,
+    );
+    list.fill_ellipse(
+        Rect::new(18, 17, 10, 8),
+        Color::rgba(240, 180, 30, 220),
+        Blend::SrcOver,
+    );
+    list.stroke_ellipse(
+        Rect::new(7, 8, 16, 14),
+        2,
+        Color::rgba(200, 40, 200, 255),
+        Blend::Add,
+    );
+
+    let plan = list.plan_for_backend(
+        &target,
+        &LimitedBackend,
+        Default::default(),
+        planned_limits(),
+    );
+    assert_eq!(plan.stats.fallback_independent, 0);
+    assert_eq!(plan.stats.fallback_ordered_direct, 1);
+    assert_eq!(plan.fallback_surfaces.len(), 0);
+    assert_eq!(plan.synthetic_composites.len(), 0);
+
+    let (reference, planned, stats) = render_reference_and_planned(&list, &target, 4096);
+    assert_eq!(reference.pixels, planned.pixels);
+    assert_eq!(stats.independent_fallback_passes, 0);
+    assert_eq!(stats.ordered_direct_passes, 1);
+    assert_eq!(stats.cache_hits, 0);
+    assert_eq!(stats.cache_misses, 0);
+    assert_eq!(stats.cache_stores, 0);
+    assert_eq!(stats.scratch_downgrades, 0);
+}
+
+#[test]
+fn planned_styled_shape_state_restore_is_ordered_direct() {
+    let target = Surface::new(32, 24, Format::Rgba8888);
+    let mut list = DisplayList::default();
+    let round_style = StrokeStyle {
+        thickness: 3,
+        cap: StrokeCap::Round,
+        join: StrokeJoin::Round,
+        ..StrokeStyle::solid(3)
+    };
+    list.clear(Color::rgba(7, 9, 13, 255));
+    list.push_state().unwrap();
+    list.clip_rect(Rect::new(4, 3, 22, 16));
+    list.set_opacity(176);
+    list.set_transform(Transform2d {
+        m00: 65_536,
+        m01: 0,
+        m02: 2 * 65_536,
+        m10: 0,
+        m11: 65_536,
+        m12: 1 * 65_536,
+    });
+    list.stroke_rounded_rect_radii(
+        Rect::new(5, 4, 12, 8),
+        CornerRadii {
+            top_left: 2,
+            top_right: 5,
+            bottom_right: 4,
+            bottom_left: 1,
+        },
+        round_style,
+        Color::rgba(80, 160, 255, 255),
+        Blend::SrcOver,
+    )
+    .unwrap();
+    list.stroke_ellipse_styled(
+        Rect::new(14, 8, 10, 6),
+        round_style,
+        Color::rgba(255, 220, 40, 255),
+        Blend::Add,
+    )
+    .unwrap();
+    list.pop_state().unwrap();
+    list.fill_rect(
+        Rect::new(0, 0, 4, 4),
+        Color::rgba(30, 60, 220, 255),
+        Blend::Replace,
+    );
+
+    let plan = list.plan_for_backend(
+        &target,
+        &LimitedBackend,
+        Default::default(),
+        planned_limits(),
+    );
+    assert_eq!(plan.stats.fallback_independent, 0);
+    assert_eq!(plan.stats.fallback_ordered_direct, 1);
+    assert_eq!(plan.fallback_surfaces.len(), 0);
+    assert_eq!(plan.synthetic_composites.len(), 0);
+
+    let (reference, planned, stats) = render_reference_and_planned(&list, &target, 4096);
+    assert_eq!(reference.pixels, planned.pixels);
+    assert_eq!(stats.independent_fallback_passes, 0);
+    assert_eq!(stats.ordered_direct_passes, 1);
+    assert_eq!(stats.cache_hits, 0);
+    assert_eq!(stats.cache_misses, 0);
+    assert_eq!(stats.cache_stores, 0);
+    assert_eq!(read_pixel(&planned, 1, 1), Color::rgba(30, 60, 220, 255));
+    assert_eq!(read_pixel(&planned, 30, 22), Color::rgba(7, 9, 13, 255));
+}
+
+#[test]
+fn planned_shape_layer_matches_soft_workspace_and_shortage_fails() {
+    let target = Surface::new(32, 24, Format::Rgba8888);
+    let mut list = DisplayList::default();
+    let style = StrokeStyle {
+        thickness: 3,
+        cap: StrokeCap::Round,
+        join: StrokeJoin::Round,
+        ..StrokeStyle::solid(3)
+    };
+    list.clear(Color::rgba(12, 14, 20, 255));
+    list.begin_layer(Rect::new(4, 3, 22, 16), 192, Blend::SrcOver)
+        .unwrap();
+    list.fill_rounded_rect_radii(
+        Rect::new(6, 5, 10, 8),
+        CornerRadii {
+            top_left: 2,
+            top_right: 4,
+            bottom_right: 3,
+            bottom_left: 5,
+        },
+        Color::rgba(220, 70, 80, 255),
+        Blend::Replace,
+    );
+    list.stroke_ellipse_styled(
+        Rect::new(15, 8, 10, 6),
+        style,
+        Color::rgba(60, 210, 240, 255),
+        Blend::SrcOver,
+    )
+    .unwrap();
+    list.end_layer().unwrap();
+
+    let plan = list.plan_for_backend(
+        &target,
+        &LimitedBackend,
+        Default::default(),
+        planned_limits(),
+    );
+    assert_eq!(plan.stats.layer_pass_count, 1);
+    assert_eq!(plan.stats.layer_fallback_count, 1);
+    assert_eq!(plan.stats.fallback_independent, 0);
+    assert_eq!(plan.fallback_surfaces.len(), 0);
+
+    let (reference, planned, stats) =
+        render_reference_and_planned_with_layer_workspace(&list, &target, 0);
+    assert_eq!(reference.pixels, planned.pixels);
+    assert_eq!(stats.layer_passes, 1);
+    assert_eq!(stats.layer_fallback_passes, 1);
+    assert_eq!(stats.ordered_direct_passes, 1);
+    assert_eq!(stats.independent_fallback_passes, 0);
+
+    let mut planned = target.clone();
+    let mut tiny_workspace = LayerWorkspace::new(8);
+    let err = SoftBackend
+        .render_planned_with_workspace(&list, &mut planned, &plan, 0, &mut tiny_workspace)
+        .unwrap_err();
+    assert_eq!(err.status(), FgfxStatus::NoMem);
+    assert_eq!(err.message(), "layer workspace too small");
+}
+
+#[test]
 fn planned_layer_workspace_shortage_fails() {
     let target = Surface::new(16, 16, Format::Rgba8888);
     let mut list = DisplayList::default();
