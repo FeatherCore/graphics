@@ -811,6 +811,24 @@ The v0 source layout is:
 clang/
   include/fgfx/             public Clang/C ABI
   src/core/                 display list, context, planner, resources, encoder walker
+    fgfx_display_list.c     display-list lifecycle and command storage
+    fgfx_display_list_state.c  state stack, clipping, opacity, transforms
+    fgfx_display_list_2d.c  2D display-list commands
+    fgfx_display_list_3d.c  3D display-list commands
+    fgfx_transform.c        transform helpers
+    fgfx_planner.c          high-level planner orchestration
+    fgfx_geometry.c         rect, region, tile, and geometry helpers
+    fgfx_planner_dirty.c    dirty analysis
+    fgfx_planner_pass.c     pass, fallback, and capability planning
+    fgfx_context.c          context init, default render, workspace entry points
+    fgfx_frame_graph.c      ordered frame-graph execution
+    fgfx_fallback_cache.c   planned fallback cache
+    fgfx_planned_executor.c planned executor
+    fgfx_resource.c         resource registry entry points
+    fgfx_resource_cache.c   resource cache
+    fgfx_text.c             glyph/text expansion helpers
+    fgfx_surface_state.c    surface ownership and barrier helpers
+    fgfx_*_internal.h       private core implementation contracts
   src/backends/soft/        Clang/C software correctness backend
     fgfx_soft.c             backend entry, caps, estimates, render dispatch
     fgfx_soft/common.c      shared pixel, state, layer, and clip helpers
@@ -822,7 +840,8 @@ clang/
   src/diagnostics/trace/    trace event recorder for planner/encoder diagnostics
   tests/                    Clang/C smoke, planner, encoder, and vector tests
 rust/
-  crates/fgfx-core/         Rust core model, planner, resources, encoder contract
+  crates/fgfx-core/         Rust core model, planner, resources, typed errors,
+                            and encoder contract
   crates/fgfx-backends/     Rust soft, DMA2D-like blitter, Nema-like encoders
     soft/mod.rs             facade and public re-exports
     soft/common.rs          shared pixel, state, layer, and clip helpers
@@ -1597,6 +1616,14 @@ state copies. It does not mutate real surfaces, call platform cache/fence APIs,
 submit hardware work, reorder passes, or change pixels. Trace can emit
 `ResourceTransition` plus graph-level barrier events, and this graph-planning
 stage leaves the golden corpus unchanged.
+
+Protocol Conformance / API Cleanup v1 aligns Rust public errors with the C
+status contract. Clang/C keeps the existing `fgfx_status_t` ABI and numeric
+values, while Rust exposes `FgfxStatus`, `FgfxError`, and `FgfxResult<T>`.
+Public Rust APIs, backend traits, frame graph callbacks, and image decode
+callbacks now return typed errors; tests assert status categories instead of
+string messages. A Clang/C API contract test fixes representative
+`Invalid`, `NoMem`, `Unsupported`, and `Overflow` public error paths.
 ```
 
 ## Roadmap Snapshot
@@ -1611,14 +1638,15 @@ The immediate baseline is:
 ```text
 current correctness baseline:
   local protocol stack baseline committed on main
-  local main is ahead of origin/main by six commits; no push has been performed
+  local main contains unpushed baseline and API contract cleanup commits
   Clang/C and Rust software oracles
   C/Rust implementation behavior aligned by shared vectors and golden gate
+  Rust typed error/status model aligned with C fgfx_status_t
   70 committed golden scenes
-  C 11/11, Rust workspace 178 tests, check-all 70 scenes
+  C 12/12, Rust workspace 180 tests, check-all 70 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
-  large prototype files split into maintainable C and Rust modules
+  large prototype files and C core responsibilities split into maintainable modules
 
 current hardware boundary:
   Trace diagnostics exists
@@ -1631,31 +1659,25 @@ current hardware boundary:
 Near-term execution order:
 
 ```text
-1. C core module split and internal header cleanup
-   - split the remaining large Clang/C core files by protocol responsibility
-   - keep internal symbols explicit through private headers
-   - preserve public ABI, CMake targets, vectors, and golden output
-
-2. Protocol conformance and API cleanup
-   - keep C and Rust public models aligned
-   - audit validation/error contracts for every public operation
-   - keep FFI/export boundaries explicit
-   - keep generated vectors using public APIs rather than private shortcuts
-
-3. Golden/vector coverage expansion
+1. Golden/vector coverage expansion
    - add targeted vectors for uncovered public state and command combinations
    - keep strict PPM/RGBA hash comparison
    - require check-all artifacts for every correctness-changing stage
 
-4. Planner/frame-graph diagnostics tightening
+2. Planner/frame-graph diagnostics tightening
    - ensure new commands participate in dirty/tile/pass/cost/outcome planning
    - keep graph hazard and graph barrier plans declarative and auditable
    - preserve ordered graph semantics until a scheduler is explicitly added
 
-5. Backend contract hardening
+3. Backend contract hardening
    - use Trace, Blitter2D, and Nema-like encoders as protocol validation tools
    - keep unsupported work as explicit software fallback, not silent success
    - defer real hardware and register-emulator work until the contract is stable
+
+4. Public API and FFI follow-up audit
+   - keep C ABI unchanged unless a versioned break is explicitly planned
+   - keep Rust typed status categories aligned with C status values
+   - keep generated vectors using public APIs rather than private shortcuts
 ```
 
 Active plan branches:
