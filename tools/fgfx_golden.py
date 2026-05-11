@@ -17,6 +17,38 @@ VECTOR_DIR = ROOT / "tests" / "vectors"
 GOLDEN_DIR = ROOT / "tests" / "golden"
 MANIFEST = GOLDEN_DIR / "manifest.json"
 DEFAULT_CHECK_DIR = ROOT / "build" / "golden-check"
+MAX_DIAGNOSTIC_DIFFS = 64
+DIAGNOSTIC_REQUIRED_TOP_LEVEL = {
+    "version": int,
+    "scene": str,
+    "profile": str,
+    "target": dict,
+    "implementation": str,
+    "plan": dict,
+    "events": list,
+}
+DIAGNOSTIC_REQUIRED_PLAN = {
+    "pass_count": int,
+    "backend_kind": int,
+    "cost": dict,
+    "stats": dict,
+    "graph_stats": (dict, type(None)),
+}
+DIAGNOSTIC_REQUIRED_EVENT = {
+    "kind": int,
+    "pass_index": int,
+    "op_index": int,
+    "count": int,
+    "command_kind": int,
+    "bounds": dict,
+    "pass_kind": int,
+    "outcome": int,
+    "fallback": int,
+    "barrier": int,
+    "backend_kind": int,
+    "cost": dict,
+    "flags": int,
+}
 
 
 def scene_file_name(name: str) -> str:
@@ -279,12 +311,180 @@ def normalize_diagnostics(diag: dict) -> dict:
     return normalized
 
 
+def diagnostics_sha256(diag: dict) -> str:
+    return hashlib.sha256(
+        json.dumps(diag, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+
+def _diagnostic_type_name(expected_type) -> str:
+    if isinstance(expected_type, tuple):
+        return " or ".join(typ.__name__ for typ in expected_type)
+    return expected_type.__name__
+
+
+def _diagnostic_type_matches(value, expected_type) -> bool:
+    return isinstance(value, expected_type)
+
+
+def validate_diagnostics(diag: dict, label: str) -> None:
+    for key, expected_type in DIAGNOSTIC_REQUIRED_TOP_LEVEL.items():
+        if key not in diag:
+            raise ValueError(f"{label}: missing diagnostics field {key}")
+        if not _diagnostic_type_matches(diag[key], expected_type):
+            actual_type = type(diag[key]).__name__
+            raise ValueError(
+                f"{label}: diagnostics field {key} must be "
+                f"{_diagnostic_type_name(expected_type)}, got {actual_type}"
+            )
+
+    plan = diag["plan"]
+    for key, expected_type in DIAGNOSTIC_REQUIRED_PLAN.items():
+        if key not in plan:
+            raise ValueError(f"{label}: missing diagnostics plan field {key}")
+        if not _diagnostic_type_matches(plan[key], expected_type):
+            actual_type = type(plan[key]).__name__
+            raise ValueError(
+                f"{label}: diagnostics plan field {key} must be "
+                f"{_diagnostic_type_name(expected_type)}, got {actual_type}"
+            )
+
+    for index, event in enumerate(diag["events"]):
+        if not isinstance(event, dict):
+            actual_type = type(event).__name__
+            raise ValueError(
+                f"{label}: diagnostics event {index} must be dict, "
+                f"got {actual_type}"
+            )
+        for key, expected_type in DIAGNOSTIC_REQUIRED_EVENT.items():
+            if key not in event:
+                raise ValueError(
+                    f"{label}: missing diagnostics event {index} field {key}"
+                )
+            if not _diagnostic_type_matches(event[key], expected_type):
+                actual_type = type(event[key]).__name__
+                raise ValueError(
+                    f"{label}: diagnostics event {index} field {key} must be "
+                    f"{_diagnostic_type_name(expected_type)}, got {actual_type}"
+                )
+
+
+def diagnostics_summary(scene: dict, normalized: dict,
+                        normalized_sha256: str) -> dict:
+    events = normalized.get("events", [])
+    event_kind_counts: dict[str, int] = {}
+    for event in events:
+        kind = str(event["kind"])
+        event_kind_counts[kind] = event_kind_counts.get(kind, 0) + 1
+
+    plan = normalized.get("plan", {})
+    return {
+        "name": scene["name"],
+        "profile": scene["profile"],
+        "target": normalized.get("target"),
+        "normalized_sha256": normalized_sha256,
+        "plan": {
+            "pass_count": plan.get("pass_count"),
+            "backend_kind": plan.get("backend_kind"),
+            "cost": plan.get("cost"),
+            "stats": plan.get("stats", {}),
+            "graph_stats": plan.get("graph_stats") or {},
+        },
+        "event_count": len(events),
+        "event_kind_counts": dict(sorted(event_kind_counts.items())),
+    }
+
+
+def _compact_diagnostic_value(value):
+    if isinstance(value, dict):
+        return {"type": "object", "keys": sorted(value.keys())}
+    if isinstance(value, list):
+        return {"type": "array", "len": len(value)}
+    return value
+
+
+def diff_diagnostics(clang_value, rust_value, path: str = "$",
+                     max_diffs: int = MAX_DIAGNOSTIC_DIFFS) -> list[dict]:
+    diffs: list[dict] = []
+
+    def walk(a, b, current_path: str) -> None:
+        if len(diffs) >= max_diffs:
+            return
+        if type(a) is not type(b):
+            diffs.append(
+                {
+                    "path": current_path,
+                    "clang": _compact_diagnostic_value(a),
+                    "rust": _compact_diagnostic_value(b),
+                }
+            )
+            return
+        if isinstance(a, dict):
+            keys = sorted(set(a.keys()) | set(b.keys()))
+            for key in keys:
+                child_path = f"{current_path}.{key}"
+                if key not in a:
+                    diffs.append(
+                        {"path": child_path, "clang": "<missing>", "rust": b[key]}
+                    )
+                elif key not in b:
+                    diffs.append(
+                        {"path": child_path, "clang": a[key], "rust": "<missing>"}
+                    )
+                else:
+                    walk(a[key], b[key], child_path)
+                if len(diffs) >= max_diffs:
+                    return
+            return
+        if isinstance(a, list):
+            length = max(len(a), len(b))
+            for index in range(length):
+                child_path = f"{current_path}[{index}]"
+                if index >= len(a):
+                    diffs.append(
+                        {"path": child_path, "clang": "<missing>", "rust": b[index]}
+                    )
+                elif index >= len(b):
+                    diffs.append(
+                        {"path": child_path, "clang": a[index], "rust": "<missing>"}
+                    )
+                else:
+                    walk(a[index], b[index], child_path)
+                if len(diffs) >= max_diffs:
+                    return
+            return
+        if a != b:
+            diffs.append({"path": current_path, "clang": a, "rust": b})
+
+    walk(clang_value, rust_value, path)
+    return diffs
+
+
+def write_diagnostic_diff(out_dir: Path, scene: dict, clang_normalized: dict,
+                          rust_normalized: dict) -> Path:
+    diff = {
+        "version": 1,
+        "format": "FGFX generated diagnostics normalized diff",
+        "strict": True,
+        "scene": scene["name"],
+        "profile": scene["profile"],
+        "clang_normalized_sha256": diagnostics_sha256(clang_normalized),
+        "rust_normalized_sha256": diagnostics_sha256(rust_normalized),
+        "max_diffs": MAX_DIAGNOSTIC_DIFFS,
+        "diffs": diff_diagnostics(clang_normalized, rust_normalized),
+    }
+    path = out_dir / "diagnostics.diff.json"
+    path.write_text(json.dumps(diff, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
 def check_diagnostics(c_dump: Path, rust_dump: Path, out_dir: Path) -> None:
     manifest = load_manifest()
     scenes = manifest.get("scenes", [])
     clang_dir = out_dir / "clang"
     rust_dir = out_dir / "rust"
     compare_scenes = []
+    summary_scenes = []
 
     clang_dir.mkdir(parents=True, exist_ok=True)
     rust_dir.mkdir(parents=True, exist_ok=True)
@@ -303,11 +503,23 @@ def check_diagnostics(c_dump: Path, rust_dump: Path, out_dir: Path) -> None:
         with r_diag.open("r", encoding="utf-8") as f:
             rust_json = json.load(f)
 
+        try:
+            validate_diagnostics(clang_json, f"{name} clang")
+            validate_diagnostics(rust_json, f"{name} rust")
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+
         clang_normalized = normalize_diagnostics(clang_json)
         rust_normalized = normalize_diagnostics(rust_json)
+        normalized_sha256 = diagnostics_sha256(clang_normalized)
         diagnostics_match = clang_normalized == rust_normalized
         if not diagnostics_match:
-            raise SystemExit(f"{name} diagnostics do not match")
+            diff_path = write_diagnostic_diff(
+                out_dir, scene, clang_normalized, rust_normalized
+            )
+            raise SystemExit(
+                f"{name} diagnostics do not match; diff: {diff_path}"
+            )
 
         compare_scenes.append(
             {
@@ -316,11 +528,12 @@ def check_diagnostics(c_dump: Path, rust_dump: Path, out_dir: Path) -> None:
                 "diag_json": diag_name,
                 "clang_diag_sha256": sha256_file(c_diag),
                 "rust_diag_sha256": sha256_file(r_diag),
-                "normalized_sha256": hashlib.sha256(
-                    json.dumps(clang_normalized, sort_keys=True).encode("utf-8")
-                ).hexdigest(),
+                "normalized_sha256": normalized_sha256,
                 "diagnostics_match": diagnostics_match,
             }
+        )
+        summary_scenes.append(
+            diagnostics_summary(scene, clang_normalized, normalized_sha256)
         )
 
     compare = {
@@ -337,8 +550,21 @@ def check_diagnostics(c_dump: Path, rust_dump: Path, out_dir: Path) -> None:
     compare_path.write_text(
         json.dumps(compare, indent=2) + "\n", encoding="utf-8"
     )
+    summary = {
+        "version": 1,
+        "format": "FGFX generated diagnostics summary",
+        "strict": True,
+        "scene_count": len(summary_scenes),
+        "diagnostics_match": compare["diagnostics_match"],
+        "scenes": summary_scenes,
+    }
+    summary_path = out_dir / "diagnostics.summary.json"
+    summary_path.write_text(
+        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+    )
     print(f"Diagnostics check passed for {len(compare_scenes)} scenes")
     print(f"Diagnostics compare manifest: {compare_path}")
+    print(f"Diagnostics summary: {summary_path}")
 
 
 def check_all(c_dump: Path, rust_dump: Path, out_dir: Path,

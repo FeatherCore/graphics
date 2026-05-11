@@ -218,8 +218,12 @@ Clang/C vs Rust vs committed-manifest comparison. Pass `--out-dir <dir>` to put
 the generated PPM/RGBA files somewhere else. With `--diag`, `check-all` also
 drives the C/Rust vector dump tools through `--diag-json`, writes generated
 `*.diag.json` files beside those artifacts, and writes
-`diagnostics.compare.json` after normalized comparison. Diagnostic JSON is an
-audit artifact and should stay under `build/`.
+`diagnostics.compare.json` after normalized comparison. It also writes
+`diagnostics.summary.json` with per-scene plan stats, graph stats, event counts,
+event-kind counts, target metadata, and normalized hashes. If a normalized
+C/Rust diagnostics mismatch occurs, `diagnostics.diff.json` records the first
+deterministic field-level differences before the command fails. Diagnostic JSON
+is an audit artifact and should stay under `build/`.
 
 Planner tests are normal unit tests, not separate tools. Dirty region and tile
 analysis should never change golden pixels; run the golden checks after planner

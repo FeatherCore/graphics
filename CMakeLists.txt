@@ -158,6 +158,11 @@ add_test(NAME fgfx_vector_codegen_audit
           --work-dir "${CMAKE_BINARY_DIR}/vector-codegen-audit"
 )
 
+add_test(NAME fgfx_golden_diagnostics_tools
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_golden_diagnostics.py"
+)
+
 add_executable(fgfx_vector_dump clang/tools/vector_dump.c)
 target_link_libraries(fgfx_vector_dump PRIVATE fgfx)
 target_include_directories(fgfx_vector_dump PRIVATE "${FGFX_GENERATED_DIR}")

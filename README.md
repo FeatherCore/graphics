@@ -78,7 +78,10 @@ kind, layer fallback, fallback-surface cache hints, and stable cache keys; tests
 also assert cache, downgrade, unsupported, and layer workspace stats.
 Diagnostic Artifact Ergonomics v1 adds opt-in C/Rust JSON dumps beside the
 golden check artifacts, so trace, plan, cost, barrier, and fallback data can be
-audited without changing the committed PPM/hash baseline. Software Oracle
+audited without changing the committed PPM/hash baseline. Diagnostic Compare
+Ergonomics v1 makes those generated diagnostics easier to review by adding a
+per-scene summary artifact, deterministic mismatch diff output, and a CTest for
+the host-side diagnostics helpers. Software Oracle
 Vector Coverage v5 adds six more small edge vectors for empty/negative clip
 bounds, nested layer alpha precision, transformed path/stroke miter behavior,
 vertex-array material defaults, mesh transform/cull/depth behavior, and 3D
@@ -94,7 +97,7 @@ further Blitter2D and Nema-like implementation, hardening, and capability
 expansion until a concrete chip/IP target is selected; the existing encoders
 remain historical protocol-validation scaffolds only, with no real submit,
 SDK dependency, register emulator, or chip-specific caps in the current track.
-The latest verified gate is C 15/15, Rust workspace 248 tests, `check-all`
+The latest verified gate is C 16/16, Rust workspace 248 tests, `check-all`
 127 scenes, and `check-all --diag` 127 normalized diagnostic artifacts.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
@@ -529,8 +532,11 @@ inspected after each run. Each directory contains `manifest.actual.json`, and
 Clang/C, Rust, and the committed manifest all agree. Use `--out-dir <dir>` to
 override that location. Add `--diag` to `check-all` to also emit
 `*.diag.json` files under the C/Rust artifact directories plus
-`build/golden-check/diagnostics.compare.json`; these diagnostics are generated
-audit artifacts and are not committed as golden files.
+`build/golden-check/diagnostics.compare.json` and
+`build/golden-check/diagnostics.summary.json`; these diagnostics are generated
+audit artifacts and are not committed as golden files. If normalized C/Rust
+diagnostics diverge, the tool writes `build/golden-check/diagnostics.diff.json`
+with the first deterministic field-level differences before failing.
 
 Optional SDL host vector viewer:
 

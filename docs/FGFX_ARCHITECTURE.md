@@ -1822,6 +1822,15 @@ Rust vector dump tools now accept `--diag-json` for a selected scene and
 `build/golden-check/diagnostics.compare.json` after normalized comparison, so
 trace event order, plan stats, costs, barrier fields, and fallback data can be
 audited without making diagnostics part of the committed pixel baseline.
+
+Diagnostic Compare Ergonomics v1 keeps the same generated diagnostics contract
+but makes the artifacts easier to audit. `check-all --diag` now also writes
+`build/golden-check/diagnostics.summary.json` with per-scene target metadata,
+plan stats, graph stats, event counts, event-kind counts, and normalized hashes.
+If normalized C/Rust diagnostics diverge, it writes
+`build/golden-check/diagnostics.diff.json` with deterministic field-level
+differences before failing. A host-tool CTest covers the diagnostics helper
+normalization, validation, summary, and diff behavior.
 ```
 
 ## Roadmap Snapshot
@@ -1855,8 +1864,9 @@ current correctness baseline:
   generated vector catalog covers every committed shared vector scene
   fallback diagnostics ergonomics covered by C/Rust trace and stats tests
   diagnostic artifact dumps covered by C/Rust normalized check-all --diag
+  diagnostic compare summaries and mismatch diffs covered by a host-tool CTest
   127 committed golden scenes
-  C 15/15, Rust workspace 248 tests, check-all 127 scenes
+  C 16/16, Rust workspace 248 tests, check-all 127 scenes
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and
@@ -1970,7 +1980,8 @@ frame graph evolution:
 
 diagnostic artifacts:
   trace/plan/cost/hazard/barrier JSON artifacts generated beside golden pixel
-  artifacts by check-all --diag
+  artifacts by check-all --diag, with generated compare, summary, and mismatch
+  diff reports for audit
 ```
 
 Long-term plan:
