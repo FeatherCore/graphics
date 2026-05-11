@@ -28,8 +28,18 @@ pub struct ExecutorStats {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlannedRenderError {
-    pub message: &'static str,
+    pub error: FgfxError,
     pub stats: ExecutorStats,
+}
+
+impl PlannedRenderError {
+    pub const fn status(&self) -> FgfxStatus {
+        self.error.status
+    }
+
+    pub const fn message(&self) -> &'static str {
+        self.error.message
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

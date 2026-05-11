@@ -4,11 +4,11 @@ use fgfx_core::{
     command_kind_id, AlphaMode, Backend, BarrierPlan, Blend, CacheClass, CachePolicy,
     CachePriority, Caps, Color, ColorWriteMask, Command, CompareFunc, CornerRadii, CostEstimate,
     Cull, DepthClipMode, DepthFunc, Diagnostics, DisplayList, FallbackCacheHint, FallbackKind,
-    FallbackSurface, Filter, Format, FramePlan, FramePlanLimits, LightType, Material, MaterialMode,
-    MaterialShading, PlanOutcomeCounts, Point, Primitive, Rect, RenderPass, RenderPassKind,
-    RenderState2d, RenderState3d, SamplerState, StencilOp, StencilState, StrokeCap, StrokeJoin,
-    StrokeStyle, Surface, SurfaceState, TextureWrap, TilePolicy, Transform2d, Transform3d, Vertex,
-    FGFX_LAYER_STACK_MAX, FGFX_STATE_STACK_MAX,
+    FallbackSurface, FgfxError, FgfxResult, FgfxStatus, Filter, Format, FramePlan, FramePlanLimits,
+    LightType, Material, MaterialMode, MaterialShading, PlanOutcomeCounts, Point, Primitive, Rect,
+    RenderPass, RenderPassKind, RenderState2d, RenderState3d, SamplerState, StencilOp,
+    StencilState, StrokeCap, StrokeJoin, StrokeStyle, Surface, SurfaceState, TextureWrap,
+    TilePolicy, Transform2d, Transform3d, Vertex, FGFX_LAYER_STACK_MAX, FGFX_STATE_STACK_MAX,
 };
 
 mod common;

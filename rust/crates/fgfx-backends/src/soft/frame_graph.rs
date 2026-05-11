@@ -19,7 +19,7 @@ impl<'a> FrameTarget<'a> {
 }
 
 pub type FrameGraphPassCallback<'a> =
-    Box<dyn FnMut(&mut FrameGraphPass<'a>) -> Result<(), &'static str> + 'a>;
+    Box<dyn FnMut(&mut FrameGraphPass<'a>) -> FgfxResult<()> + 'a>;
 
 pub struct FrameGraphPass<'a> {
     pub name: Option<&'a str>,
@@ -199,10 +199,12 @@ impl FrameGraphBarrierPlan {
         completed_access: SurfaceState,
         barrier_first: usize,
         barrier_count: usize,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         if self.transitions.len() == self.transition_capacity {
             self.transition_overflow = true;
-            return Err("frame graph transition storage overflow");
+            return Err(FgfxError::from_static(
+                "frame graph transition storage overflow",
+            ));
         }
 
         self.transitions.push(FrameGraphResourceTransition {
@@ -351,10 +353,10 @@ fn frame_graph_hazard_error<T>(
     report: &FrameGraphHazardReport,
     stats: &FrameGraphStats,
     err: &'static str,
-) -> Result<T, &'static str> {
+) -> FgfxResult<T> {
     let _ = report.hazards.len();
     let _ = stats.hazard_count;
-    Err(err)
+    Err(FgfxError::unsupported(err))
 }
 
 impl<'a> FrameGraph<'a> {
@@ -365,9 +367,9 @@ impl<'a> FrameGraph<'a> {
         }
     }
 
-    pub fn validate(&self) -> Result<(), &'static str> {
+    pub fn validate(&self) -> FgfxResult<()> {
         if self.passes.is_empty() {
-            return Err("frame graph has no passes");
+            return Err(FgfxError::from_static("frame graph has no passes"));
         }
 
         for index in 0..self.passes.len() {
@@ -376,20 +378,22 @@ impl<'a> FrameGraph<'a> {
         Ok(())
     }
 
-    pub(super) fn validate_pass(&self, index: usize) -> Result<(), &'static str> {
+    pub(super) fn validate_pass(&self, index: usize) -> FgfxResult<()> {
         let pass = self
             .passes
             .get(index)
-            .ok_or("frame graph pass out of range")?;
+            .ok_or_else(|| FgfxError::from_static("frame graph pass out of range"))?;
         let target = pass.target.surface_ref();
         if !target.is_valid() {
-            return Err("invalid frame graph target");
+            return Err(FgfxError::from_static("invalid frame graph target"));
         }
         if pass.list.commands.is_empty() {
-            return Err("empty frame graph pass");
+            return Err(FgfxError::from_static("empty frame graph pass"));
         }
         if display_list_has_layer(&pass.list) && pass.layer_workspace.is_none() {
-            return Err("frame graph pass requires layer workspace");
+            return Err(FgfxError::from_static(
+                "frame graph pass requires layer workspace",
+            ));
         }
         self.analyze_hazards_range(index, 1).map(|_| ())
     }
@@ -398,12 +402,12 @@ impl<'a> FrameGraph<'a> {
         &self,
         first_pass: usize,
         pass_count: usize,
-    ) -> Result<(FrameGraphHazardReport, FrameGraphStats), &'static str> {
+    ) -> FgfxResult<(FrameGraphHazardReport, FrameGraphStats)> {
         let end = first_pass
             .checked_add(pass_count)
-            .ok_or("frame graph pass range overflow")?;
+            .ok_or_else(|| FgfxError::from_static("frame graph pass range overflow"))?;
         if first_pass > self.passes.len() || end > self.passes.len() {
-            return Err("frame graph pass out of range");
+            return Err(FgfxError::from_static("frame graph pass out of range"));
         }
 
         let mut report = FrameGraphHazardReport::default();
@@ -538,9 +542,9 @@ impl<'a> FrameGraph<'a> {
         Ok((report, stats))
     }
 
-    pub fn analyze_hazards_prepared(&self) -> Result<FrameGraphHazardReport, &'static str> {
+    pub fn analyze_hazards_prepared(&self) -> FgfxResult<FrameGraphHazardReport> {
         if self.passes.is_empty() {
-            return Err("frame graph has no passes");
+            return Err(FgfxError::from_static("frame graph has no passes"));
         }
         let (report, _) = self.analyze_hazards_range(0, self.passes.len())?;
         Ok(report)
@@ -552,12 +556,14 @@ impl<'a> FrameGraph<'a> {
         hazards: &FrameGraphHazardReport,
         transition_capacity: usize,
         barrier_capacity: usize,
-    ) -> Result<FrameGraphBarrierPlan, &'static str> {
+    ) -> FgfxResult<FrameGraphBarrierPlan> {
         if !hazards.hazards.is_empty() || hazards.overflow {
-            return Err("frame graph hazards must be resolved before barrier planning");
+            return Err(FgfxError::from_static(
+                "frame graph hazards must be resolved before barrier planning",
+            ));
         }
         if pass_plans.len() < self.passes.len() {
-            return Err("missing frame graph pass plan");
+            return Err(FgfxError::from_static("missing frame graph pass plan"));
         }
 
         let mut plan = FrameGraphBarrierPlan::new(transition_capacity, barrier_capacity);
@@ -570,10 +576,9 @@ impl<'a> FrameGraph<'a> {
         for (access_index, access) in hazards.accesses.iter().enumerate() {
             match access.kind {
                 FrameGraphAccessKind::TargetWrite => {
-                    let target_index = access
-                        .target_pass_index
-                        .ok_or("invalid frame graph target write access")?
-                        as usize;
+                    let target_index = access.target_pass_index.ok_or_else(|| {
+                        FgfxError::from_static("invalid frame graph target write access")
+                    })? as usize;
                     let completed = pass_plans
                         .get(access.pass_index as usize)
                         .map(frame_graph_completed_access)
@@ -583,7 +588,9 @@ impl<'a> FrameGraph<'a> {
                             state.commit(completed);
                         }
                     } else {
-                        return Err("frame graph target access out of range");
+                        return Err(FgfxError::from_static(
+                            "frame graph target access out of range",
+                        ));
                     }
                     let first = plan.barriers.ops.len();
                     plan.push_transition(
@@ -600,17 +607,21 @@ impl<'a> FrameGraph<'a> {
                         continue;
                     };
                     if target_pass_index >= access.pass_index {
-                        return Err("invalid frame graph feedback access");
+                        return Err(FgfxError::from_static(
+                            "invalid frame graph feedback access",
+                        ));
                     }
                     let target_index = target_pass_index as usize;
                     let desired = frame_graph_desired_source_access(pass_plans, access);
-                    let state = states
-                        .get_mut(target_index)
-                        .ok_or("frame graph source access out of range")?;
+                    let state = states.get_mut(target_index).ok_or_else(|| {
+                        FgfxError::from_static("frame graph source access out of range")
+                    })?;
                     let first = plan.barriers.ops.len();
                     state.prepare(desired, &mut plan.barriers);
                     if plan.barriers.overflow {
-                        return Err("frame graph barrier storage overflow");
+                        return Err(FgfxError::from_static(
+                            "frame graph barrier storage overflow",
+                        ));
                     }
                     let count = plan.barriers.ops.len() - first;
                     plan.push_transition(
@@ -631,7 +642,7 @@ impl<'a> FrameGraph<'a> {
     pub fn build_barriers_prepared(
         &self,
         pass_plans: &[FrameGraphPassPlan],
-    ) -> Result<FrameGraphBarrierPlan, &'static str> {
+    ) -> FgfxResult<FrameGraphBarrierPlan> {
         let hazards = self.analyze_hazards_prepared()?;
         let transition_capacity = hazards.accesses.len();
         let barrier_capacity = hazards
@@ -652,7 +663,7 @@ impl<'a> FrameGraph<'a> {
         pass_plans: &[FrameGraphPassPlan],
         transition_capacity: usize,
         barrier_capacity: usize,
-    ) -> Result<FrameGraphBarrierPlan, &'static str> {
+    ) -> FgfxResult<FrameGraphBarrierPlan> {
         let hazards = self.analyze_hazards_prepared()?;
         self.build_barriers_from_hazards(
             pass_plans,
@@ -667,9 +678,9 @@ impl<'a> FrameGraph<'a> {
         backend: &B,
         policy: TilePolicy,
         limits: FramePlanLimits,
-    ) -> Result<FrameGraphPlan, &'static str> {
+    ) -> FgfxResult<FrameGraphPlan> {
         if self.passes.is_empty() {
-            return Err("frame graph has no passes");
+            return Err(FgfxError::from_static("frame graph has no passes"));
         }
 
         let mut graph_plan = FrameGraphPlan {

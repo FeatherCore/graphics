@@ -411,7 +411,7 @@ impl NemaBackend {
         target: &Surface,
         plan: &FramePlan,
         commands: &mut NemaCommandBuffer,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         let mut encoder = NemaPlanEncoder {
             backend: self,
             commands,
@@ -420,7 +420,7 @@ impl NemaBackend {
         encode_frame_plan(&mut encoder, list, target, plan)?;
 
         if commands.overflow {
-            Err("nema command buffer overflow")
+            Err(FgfxError::from_static("nema command buffer overflow"))
         } else {
             Ok(())
         }
@@ -488,15 +488,11 @@ impl Backend for NemaBackend {
         }
     }
 
-    fn render(
-        &self,
-        list: &DisplayList,
-        _target: &mut Surface,
-    ) -> Result<Diagnostics, &'static str> {
+    fn render(&self, list: &DisplayList, _target: &mut Surface) -> FgfxResult<Diagnostics> {
         Err(if list.commands.is_empty() {
-            "nema-like backend does not render"
+            FgfxError::unsupported("nema-like backend does not render")
         } else {
-            "nema-like backend encodes command lists only"
+            FgfxError::unsupported("nema-like backend encodes command lists only")
         })
     }
 }

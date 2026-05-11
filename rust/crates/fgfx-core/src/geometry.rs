@@ -1,3 +1,4 @@
+use super::error::*;
 use super::resources::*;
 use super::types::*;
 use crate::Command;
@@ -124,33 +125,35 @@ impl VertexArray {
         }
     }
 
-    pub fn validate(&self) -> Result<(), &'static str> {
+    pub fn validate(&self) -> FgfxResult<()> {
         if self.vertex_count == 0 {
-            return Err("vertex array is empty");
+            return Err(FgfxError::from_static("vertex array is empty"));
         }
         if self.streams.is_empty() || self.streams.len() > VERTEX_STREAM_MAX {
-            return Err("invalid vertex stream count");
+            return Err(FgfxError::from_static("invalid vertex stream count"));
         }
         if self.attributes.is_empty() || self.attributes.len() > VERTEX_ATTRIBUTE_MAX {
-            return Err("invalid vertex attribute count");
+            return Err(FgfxError::from_static("invalid vertex attribute count"));
         }
         for stream in &self.streams {
             if stream.data.is_empty() || stream.stride == 0 {
-                return Err("invalid vertex stream");
+                return Err(FgfxError::from_static("invalid vertex stream"));
             }
             if stream.data.len() < stream.stride.saturating_mul(self.vertex_count) {
-                return Err("vertex stream is too small");
+                return Err(FgfxError::from_static("vertex stream is too small"));
             }
         }
 
         let mut has_position = false;
         for attr in &self.attributes {
             if attr.stream_index >= self.streams.len() {
-                return Err("vertex attribute stream out of range");
+                return Err(FgfxError::from_static(
+                    "vertex attribute stream out of range",
+                ));
             }
             let stream = &self.streams[attr.stream_index];
             if attr.offset.saturating_add(attr.format.size()) > stream.stride {
-                return Err("vertex attribute exceeds stride");
+                return Err(FgfxError::from_static("vertex attribute exceeds stride"));
             }
             match attr.attribute {
                 VertexAttribute::Position => {
@@ -158,33 +161,33 @@ impl VertexArray {
                         attr.format,
                         VertexFormat::Float2 | VertexFormat::Float3 | VertexFormat::Float4
                     ) {
-                        return Err("position attribute must be float");
+                        return Err(FgfxError::from_static("position attribute must be float"));
                     }
                     has_position = true;
                 }
                 VertexAttribute::Texcoord0 => {
                     if attr.format != VertexFormat::Float2 {
-                        return Err("texcoord attribute must be float2");
+                        return Err(FgfxError::from_static("texcoord attribute must be float2"));
                     }
                 }
                 VertexAttribute::Color0 => {
                     if !matches!(attr.format, VertexFormat::Float4 | VertexFormat::U8x4Unorm) {
-                        return Err("color attribute has invalid format");
+                        return Err(FgfxError::from_static("color attribute has invalid format"));
                     }
                 }
                 VertexAttribute::Normal => {
                     if attr.format != VertexFormat::Float3 {
-                        return Err("normal attribute must be float3");
+                        return Err(FgfxError::from_static("normal attribute must be float3"));
                     }
                 }
             }
         }
         if !has_position {
-            return Err("vertex array missing position");
+            return Err(FgfxError::from_static("vertex array missing position"));
         }
         if let Some(indices) = &self.index_buffer {
             if indices.is_empty() {
-                return Err("vertex array index buffer is empty");
+                return Err(FgfxError::from_static("vertex array index buffer is empty"));
             }
             let out_of_range = match &indices.data {
                 IndexData::U16(values) => values
@@ -195,7 +198,7 @@ impl VertexArray {
                     .any(|index| usize::try_from(*index).map_or(true, |i| i >= self.vertex_count)),
             };
             if out_of_range {
-                return Err("vertex array index out of range");
+                return Err(FgfxError::from_static("vertex array index out of range"));
             }
         }
         Ok(())
@@ -281,12 +284,12 @@ impl VertexArray {
         Some(vertex)
     }
 
-    pub fn decode_vertices(&self) -> Result<Vec<Vertex>, &'static str> {
+    pub fn decode_vertices(&self) -> FgfxResult<Vec<Vertex>> {
         self.validate()?;
         (0..self.vertex_count)
             .map(|index| {
                 self.decode_vertex(index)
-                    .ok_or("failed to decode vertex array")
+                    .ok_or_else(|| FgfxError::from_static("failed to decode vertex array"))
             })
             .collect()
     }
@@ -482,13 +485,13 @@ impl Mesh {
         }
     }
 
-    pub fn validate(&self) -> Result<(), &'static str> {
+    pub fn validate(&self) -> FgfxResult<()> {
         if self.vertex_buffer.vertices.is_empty() {
-            return Err("mesh vertex buffer is empty");
+            return Err(FgfxError::from_static("mesh vertex buffer is empty"));
         }
         if let Some(buffer) = &self.index_buffer {
             if buffer.is_empty() {
-                return Err("mesh index buffer is empty");
+                return Err(FgfxError::from_static("mesh index buffer is empty"));
             }
             let vertex_count = self.vertex_buffer.vertices.len();
             let out_of_range = match &buffer.data {
@@ -500,7 +503,7 @@ impl Mesh {
                     .any(|index| usize::try_from(*index).map_or(true, |i| i >= vertex_count)),
             };
             if out_of_range {
-                return Err("mesh index out of range");
+                return Err(FgfxError::from_static("mesh index out of range"));
             }
         }
         Ok(())
@@ -579,9 +582,9 @@ impl Texture {
         }
     }
 
-    pub fn from_render_target(surface: &Surface) -> Result<Self, &'static str> {
+    pub fn from_render_target(surface: &Surface) -> FgfxResult<Self> {
         if !surface.is_valid() || !surface.has_resource_identity() {
-            return Err("invalid render target surface");
+            return Err(FgfxError::from_static("invalid render target surface"));
         }
 
         let mut texture = Self::new(surface.clone());
@@ -591,9 +594,9 @@ impl Texture {
         Ok(texture)
     }
 
-    pub fn refresh_from_render_target(&mut self, surface: &Surface) -> Result<(), &'static str> {
+    pub fn refresh_from_render_target(&mut self, surface: &Surface) -> FgfxResult<()> {
         if !surface.is_valid() || !surface.has_resource_identity() {
-            return Err("invalid render target surface");
+            return Err(FgfxError::from_static("invalid render target surface"));
         }
 
         self.surface = Some(surface.clone());
@@ -603,10 +606,10 @@ impl Texture {
         Ok(())
     }
 
-    pub fn validate(&self) -> Result<(), &'static str> {
+    pub fn validate(&self) -> FgfxResult<()> {
         match &self.surface {
             Some(surface) if surface.is_valid() => Ok(()),
-            _ => Err("invalid texture surface"),
+            _ => Err(FgfxError::from_static("invalid texture surface")),
         }
     }
 
@@ -714,7 +717,7 @@ impl Transform3d {
         }
     }
 
-    pub fn validate(&self) -> Result<(), &'static str> {
+    pub fn validate(&self) -> FgfxResult<()> {
         if !self.model.iter().all(|v| v.is_finite())
             || !self.view.iter().all(|v| v.is_finite())
             || !self.projection.iter().all(|v| v.is_finite())
@@ -723,7 +726,7 @@ impl Transform3d {
                 .as_ref()
                 .map_or(true, |matrix| matrix.iter().all(|v| v.is_finite()))
         {
-            return Err("invalid transform matrix");
+            return Err(FgfxError::from_static("invalid transform matrix"));
         }
         Ok(())
     }
@@ -732,10 +735,7 @@ impl Transform3d {
         matrix4_mul(&self.projection, &matrix4_mul(&self.view, &self.model))
     }
 
-    pub fn normal_matrix_for(
-        &self,
-        material: Option<&Material>,
-    ) -> Result<Option<[f32; 9]>, &'static str> {
+    pub fn normal_matrix_for(&self, material: Option<&Material>) -> FgfxResult<Option<[f32; 9]>> {
         if !matches!(material.map(|m| m.shading), Some(MaterialShading::Lambert)) {
             return Ok(self.normal_matrix);
         }
@@ -744,7 +744,7 @@ impl Transform3d {
         }
         inverse_transpose3_from_model(&self.model)
             .map(Some)
-            .ok_or("singular model matrix for Lambert material")
+            .ok_or_else(|| FgfxError::from_static("singular model matrix for Lambert material"))
     }
 }
 
@@ -774,7 +774,7 @@ impl Material {
         }
     }
 
-    pub fn validate(&self) -> Result<(), &'static str> {
+    pub fn validate(&self) -> FgfxResult<()> {
         match self.shading {
             MaterialShading::Unlit | MaterialShading::Lambert => {}
         }
@@ -784,7 +784,7 @@ impl Material {
             MaterialMode::Textured | MaterialMode::TexturedVertexColor => self
                 .texture
                 .as_ref()
-                .ok_or("textured material has no texture")
+                .ok_or_else(|| FgfxError::from_static("textured material has no texture"))
                 .and_then(Texture::validate),
         }
     }

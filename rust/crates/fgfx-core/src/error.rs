@@ -59,23 +59,27 @@ impl FgfxError {
     pub fn from_static(message: &'static str) -> Self {
         let lower = message.as_bytes();
 
-        if contains(lower, b"overflow") {
-            return Self::overflow(message);
-        }
-
-        if contains(lower, b"capacity") ||
-           contains(lower, b"too small") ||
-           contains(lower, b"full") ||
-           contains(lower, b"memory") ||
-           contains(lower, b"scratch")
+        if (contains(lower, b"workspace")
+            && (contains(lower, b"required")
+                || contains(lower, b"overflow")
+                || contains(lower, b"too small")))
+            || contains(lower, b"capacity")
+            || contains(lower, b"too small")
+            || contains(lower, b"full")
+            || contains(lower, b"memory")
+            || contains(lower, b"scratch")
         {
             return Self::no_mem(message);
         }
 
-        if contains(lower, b"unsupported") ||
-           contains(lower, b"hazard") ||
-           contains(lower, b"feedback") ||
-           contains(lower, b"aborted")
+        if contains(lower, b"overflow") {
+            return Self::overflow(message);
+        }
+
+        if contains(lower, b"unsupported")
+            || contains(lower, b"hazard")
+            || contains(lower, b"feedback")
+            || contains(lower, b"aborted")
         {
             return Self::unsupported(message);
         }

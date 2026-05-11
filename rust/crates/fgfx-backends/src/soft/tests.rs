@@ -1,7 +1,8 @@
 use super::*;
 use fgfx_core::{
-    FallbackCacheHint, FramePlanLimits, GlyphAtlas, GlyphInstance, IndexBuffer, Light, Mesh, Point,
-    Rect, RenderState3d, ResourceKind, ResourceRegistry, TextGlyph, TextLayout, IDENTITY_MVP,
+    FallbackCacheHint, FgfxStatus, FramePlanLimits, GlyphAtlas, GlyphInstance, IndexBuffer, Light,
+    Mesh, Point, Rect, RenderState3d, ResourceKind, ResourceRegistry, TextGlyph, TextLayout,
+    IDENTITY_MVP,
 };
 
 struct LimitedBackend;
@@ -25,11 +26,7 @@ impl Backend for LimitedBackend {
         }
     }
 
-    fn render(
-        &self,
-        list: &DisplayList,
-        target: &mut Surface,
-    ) -> Result<Diagnostics, &'static str> {
+    fn render(&self, list: &DisplayList, target: &mut Surface) -> FgfxResult<Diagnostics> {
         SoftBackend.render(list, target)
     }
 }
@@ -1748,7 +1745,8 @@ fn planned_layer_requires_workspace() {
     let err = SoftBackend
         .render_planned(&list, &mut planned, &plan, 0)
         .unwrap_err();
-    assert_eq!(err.message, "layer workspace required");
+    assert_eq!(err.status(), FgfxStatus::NoMem);
+    assert_eq!(err.message(), "layer workspace required");
     assert_eq!(err.stats.layer_passes, 1);
     assert_eq!(err.stats.layer_fallback_passes, 1);
 }
@@ -1859,7 +1857,8 @@ fn planned_layer_workspace_shortage_fails() {
     let err = SoftBackend
         .render_planned_with_workspace(&list, &mut planned, &plan, 0, &mut tiny_workspace)
         .unwrap_err();
-    assert_eq!(err.message, "layer workspace too small");
+    assert_eq!(err.status(), FgfxStatus::NoMem);
+    assert_eq!(err.message(), "layer workspace too small");
 }
 
 #[test]
@@ -1882,6 +1881,7 @@ fn planned_unsupported_pass_fails() {
     let err = SoftBackend
         .render_planned(&list, &mut planned, &plan, 0)
         .unwrap_err();
-    assert_eq!(err.message, "unsupported render pass");
+    assert_eq!(err.status(), FgfxStatus::Unsupported);
+    assert_eq!(err.message(), "unsupported render pass");
     assert_eq!(err.stats.unsupported_passes, 1);
 }

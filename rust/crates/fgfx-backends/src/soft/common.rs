@@ -24,15 +24,15 @@ impl LayerWorkspace {
         self.overflow = false;
     }
 
-    pub(super) fn reserve(&mut self, bytes: usize) -> Result<usize, &'static str> {
+    pub(super) fn reserve(&mut self, bytes: usize) -> FgfxResult<usize> {
         let mark = self.used;
         let Some(next) = self.used.checked_add(bytes) else {
             self.overflow = true;
-            return Err("layer workspace overflow");
+            return Err(FgfxError::from_static("layer workspace overflow"));
         };
         if next > self.byte_capacity {
             self.overflow = true;
-            return Err("layer workspace too small");
+            return Err(FgfxError::from_static("layer workspace too small"));
         }
         self.used = next;
         self.high_watermark = self.high_watermark.max(self.used);
@@ -69,17 +69,17 @@ impl SoftState {
         command: &Command,
         target: &Surface,
         stack: &mut Vec<SoftState>,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         match command {
             Command::PushState => {
                 if stack.len() >= FGFX_STATE_STACK_MAX {
-                    return Err("state stack overflow");
+                    return Err(FgfxError::from_static("state stack overflow"));
                 }
                 stack.push(*self);
             }
             Command::PopState => {
                 let Some(restored) = stack.pop() else {
-                    return Err("state stack underflow");
+                    return Err(FgfxError::from_static("state stack underflow"));
                 };
                 *self = restored;
             }
@@ -349,22 +349,19 @@ pub(super) fn composite_layer(
     }
 }
 
-pub(super) fn find_matching_layer_end(
-    commands: &[Command],
-    begin: usize,
-) -> Result<usize, &'static str> {
+pub(super) fn find_matching_layer_end(commands: &[Command], begin: usize) -> FgfxResult<usize> {
     let mut depth = 0usize;
     for (index, command) in commands.iter().enumerate().skip(begin) {
         match command {
             Command::BeginLayer { .. } => {
                 depth += 1;
                 if depth > FGFX_LAYER_STACK_MAX {
-                    return Err("layer stack overflow");
+                    return Err(FgfxError::from_static("layer stack overflow"));
                 }
             }
             Command::EndLayer => {
                 if depth == 0 {
-                    return Err("layer stack underflow");
+                    return Err(FgfxError::from_static("layer stack underflow"));
                 }
                 depth -= 1;
                 if depth == 0 {
@@ -374,7 +371,7 @@ pub(super) fn find_matching_layer_end(
             _ => {}
         }
     }
-    Err("unclosed layer")
+    Err(FgfxError::from_static("unclosed layer"))
 }
 
 pub(super) fn point_in_rect(x: i32, y: i32, rect: Rect) -> bool {

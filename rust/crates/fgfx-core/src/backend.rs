@@ -1,4 +1,5 @@
 use super::display_plan::*;
+use super::error::*;
 use super::geometry::*;
 use super::resources::*;
 use super::types::*;
@@ -132,8 +133,7 @@ pub trait Backend {
     fn estimate(&self, list: &DisplayList, target: &Surface, plan: &FramePlan) -> CostEstimate {
         CostEstimate::conservative(list, target, plan)
     }
-    fn render(&self, list: &DisplayList, target: &mut Surface)
-        -> Result<Diagnostics, &'static str>;
+    fn render(&self, list: &DisplayList, target: &mut Surface) -> FgfxResult<Diagnostics>;
 }
 
 pub const IDENTITY_MVP: [f32; 16] = [

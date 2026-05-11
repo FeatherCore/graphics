@@ -1,4 +1,5 @@
 use super::backend::*;
+use super::error::*;
 use super::geometry::*;
 use super::resources::*;
 use super::types::*;
@@ -243,19 +244,19 @@ pub struct DisplayList {
 }
 
 impl DisplayList {
-    fn layer_depth(&self) -> Result<usize, &'static str> {
+    fn layer_depth(&self) -> FgfxResult<usize> {
         let mut depth = 0usize;
         for command in &self.commands {
             match command {
                 Command::BeginLayer { .. } => {
                     if depth >= FGFX_LAYER_STACK_MAX {
-                        return Err("layer stack overflow");
+                        return Err(FgfxError::from_static("layer stack overflow"));
                     }
                     depth += 1;
                 }
                 Command::EndLayer => {
                     if depth == 0 {
-                        return Err("layer stack underflow");
+                        return Err(FgfxError::from_static("layer stack underflow"));
                     }
                     depth -= 1;
                 }
@@ -265,19 +266,19 @@ impl DisplayList {
         Ok(depth)
     }
 
-    fn state_depth(&self) -> Result<usize, &'static str> {
+    fn state_depth(&self) -> FgfxResult<usize> {
         let mut depth = 0usize;
         for command in &self.commands {
             match command {
                 Command::PushState => {
                     if depth >= FGFX_STATE_STACK_MAX {
-                        return Err("state stack overflow");
+                        return Err(FgfxError::from_static("state stack overflow"));
                     }
                     depth += 1;
                 }
                 Command::PopState => {
                     if depth == 0 {
-                        return Err("state stack underflow");
+                        return Err(FgfxError::from_static("state stack underflow"));
                     }
                     depth -= 1;
                 }
@@ -287,17 +288,17 @@ impl DisplayList {
         Ok(depth)
     }
 
-    pub fn push_state(&mut self) -> Result<(), &'static str> {
+    pub fn push_state(&mut self) -> FgfxResult<()> {
         if self.state_depth()? >= FGFX_STATE_STACK_MAX {
-            return Err("state stack overflow");
+            return Err(FgfxError::from_static("state stack overflow"));
         }
         self.commands.push(Command::PushState);
         Ok(())
     }
 
-    pub fn pop_state(&mut self) -> Result<(), &'static str> {
+    pub fn pop_state(&mut self) -> FgfxResult<()> {
         if self.state_depth()? == 0 {
-            return Err("state stack underflow");
+            return Err(FgfxError::from_static("state stack underflow"));
         }
         self.commands.push(Command::PopState);
         Ok(())
@@ -323,14 +324,9 @@ impl DisplayList {
         self.commands.push(Command::SetOpacity { opacity });
     }
 
-    pub fn begin_layer(
-        &mut self,
-        bounds: Rect,
-        opacity: u8,
-        blend: Blend,
-    ) -> Result<(), &'static str> {
+    pub fn begin_layer(&mut self, bounds: Rect, opacity: u8, blend: Blend) -> FgfxResult<()> {
         if self.layer_depth()? >= FGFX_LAYER_STACK_MAX {
-            return Err("layer stack overflow");
+            return Err(FgfxError::from_static("layer stack overflow"));
         }
         self.commands.push(Command::BeginLayer {
             bounds,
@@ -340,9 +336,9 @@ impl DisplayList {
         Ok(())
     }
 
-    pub fn end_layer(&mut self) -> Result<(), &'static str> {
+    pub fn end_layer(&mut self) -> FgfxResult<()> {
         if self.layer_depth()? == 0 {
-            return Err("layer stack underflow");
+            return Err(FgfxError::from_static("layer stack underflow"));
         }
         self.commands.push(Command::EndLayer);
         Ok(())
@@ -371,7 +367,7 @@ impl DisplayList {
         style: StrokeStyle,
         color: Color,
         blend: Blend,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         let style = style.validate()?;
         if rect.is_empty() {
             return Ok(());
@@ -447,7 +443,7 @@ impl DisplayList {
         style: StrokeStyle,
         color: Color,
         blend: Blend,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         let style = style.validate()?;
         if rect.is_empty() {
             return Ok(());
@@ -495,7 +491,7 @@ impl DisplayList {
         style: StrokeStyle,
         color: Color,
         blend: Blend,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         let style = style.validate()?;
         if rect.is_empty() {
             return Ok(());
@@ -530,7 +526,7 @@ impl DisplayList {
         style: StrokeStyle,
         color: Color,
         blend: Blend,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         let style = style.validate()?;
         self.commands.push(Command::LineStyled {
             x0,
@@ -550,12 +546,12 @@ impl DisplayList {
         glyphs: &[GlyphInstance],
         color: Color,
         blend: Blend,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         let mut expanded = Vec::with_capacity(glyphs.len());
         for glyph in glyphs {
             let (mask, mask_rect) = atlas
                 .mask_surface(glyph.glyph_id)
-                .ok_or("glyph is not present in atlas")?;
+                .ok_or_else(|| FgfxError::from_static("glyph is not present in atlas"))?;
             let dst_rect = Rect::new(glyph.x, glyph.y, mask_rect.w, mask_rect.h);
             expanded.push((mask, mask_rect, dst_rect));
         }
@@ -579,7 +575,7 @@ impl DisplayList {
         layout: &TextLayout<'_>,
         color: Color,
         blend: Blend,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         let instances = layout_glyphs(layout)?;
         self.glyph_run_mask_blend(atlas, &instances, color, blend)
     }
@@ -633,7 +629,7 @@ impl DisplayList {
         style: StrokeStyle,
         color: Color,
         blend: Blend,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         let style = style.validate()?;
         self.commands.push(Command::StrokePathStyled {
             points,
@@ -651,7 +647,7 @@ impl DisplayList {
         texture: Option<Surface>,
         mvp: [f32; 16],
         state: RenderState3d,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         mesh.validate()?;
         state.validate()?;
         self.commands.push(Command::DrawMesh {
@@ -671,9 +667,9 @@ impl DisplayList {
         texture: Option<Surface>,
         transform: Transform3d,
         state: RenderState3d,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         if vertices.is_empty() {
-            return Err("vertex buffer is empty");
+            return Err(FgfxError::from_static("vertex buffer is empty"));
         }
         transform.validate()?;
         state.validate()?;
@@ -694,7 +690,7 @@ impl DisplayList {
         texture: Option<Surface>,
         transform: Transform3d,
         state: RenderState3d,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         mesh.validate()?;
         transform.validate()?;
         state.validate()?;
@@ -715,9 +711,9 @@ impl DisplayList {
         material: Material,
         mvp: [f32; 16],
         state: RenderState3d,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         if vertices.is_empty() {
-            return Err("vertex buffer is empty");
+            return Err(FgfxError::from_static("vertex buffer is empty"));
         }
         material.validate()?;
         state.validate()?;
@@ -740,9 +736,9 @@ impl DisplayList {
         material: Material,
         mut transform: Transform3d,
         state: RenderState3d,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         if vertices.is_empty() {
-            return Err("vertex buffer is empty");
+            return Err(FgfxError::from_static("vertex buffer is empty"));
         }
         material.validate()?;
         transform.validate()?;
@@ -767,7 +763,7 @@ impl DisplayList {
         material: Material,
         mvp: [f32; 16],
         state: RenderState3d,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         mesh.validate()?;
         material.validate()?;
         state.validate()?;
@@ -786,7 +782,7 @@ impl DisplayList {
         material: Material,
         mut transform: Transform3d,
         state: RenderState3d,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         mesh.validate()?;
         material.validate()?;
         transform.validate()?;
@@ -809,7 +805,7 @@ impl DisplayList {
         texture: Option<Surface>,
         mvp: [f32; 16],
         state: RenderState3d,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         array.validate()?;
         state.validate()?;
         self.commands.push(Command::DrawVertexArray {
@@ -827,7 +823,7 @@ impl DisplayList {
         material: Material,
         mvp: [f32; 16],
         state: RenderState3d,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         array.validate()?;
         material.validate()?;
         state.validate()?;
@@ -846,7 +842,7 @@ impl DisplayList {
         texture: Option<Surface>,
         transform: Transform3d,
         state: RenderState3d,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         array.validate()?;
         transform.validate()?;
         state.validate()?;
@@ -865,7 +861,7 @@ impl DisplayList {
         material: Material,
         mut transform: Transform3d,
         state: RenderState3d,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         array.validate()?;
         material.validate()?;
         transform.validate()?;
@@ -1196,18 +1192,18 @@ impl PlannerState {
         command: &Command,
         target: &Surface,
         stack: &mut Vec<PlannerState>,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         match command {
             Command::PushState => {
                 if stack.len() >= FGFX_STATE_STACK_MAX {
-                    return Err("state stack overflow");
+                    return Err(FgfxError::from_static("state stack overflow"));
                 }
                 stack.push(*self);
                 Ok(())
             }
             Command::PopState => {
                 let Some(restored) = stack.pop() else {
-                    return Err("state stack underflow");
+                    return Err(FgfxError::from_static("state stack underflow"));
                 };
                 *self = restored;
                 Ok(())
@@ -1245,14 +1241,14 @@ impl PlannerState {
             }
             Command::BeginLayer { .. } => {
                 if self.layer_depth >= FGFX_LAYER_STACK_MAX {
-                    return Err("layer stack overflow");
+                    return Err(FgfxError::from_static("layer stack overflow"));
                 }
                 self.layer_depth += 1;
                 Ok(())
             }
             Command::EndLayer => {
                 if self.layer_depth == 0 {
-                    return Err("layer stack underflow");
+                    return Err(FgfxError::from_static("layer stack underflow"));
                 }
                 self.layer_depth -= 1;
                 Ok(())
@@ -2705,9 +2701,9 @@ pub trait PlanEncoder {
     }
 }
 
-fn encode_result(result: PlanEncodeResult) -> Result<PlanEncodeResult, &'static str> {
+fn encode_result(result: PlanEncodeResult) -> FgfxResult<PlanEncodeResult> {
     if result == PlanEncodeResult::Abort {
-        Err("plan encoder aborted")
+        Err(FgfxError::from_static("plan encoder aborted"))
     } else {
         Ok(result)
     }
@@ -2718,7 +2714,7 @@ pub fn encode_frame_plan<E: PlanEncoder + ?Sized>(
     list: &DisplayList,
     target: &Surface,
     plan: &FramePlan,
-) -> Result<(), &'static str> {
+) -> FgfxResult<()> {
     encode_result(encoder.frame_begin(list, target, plan))?;
     encode_result(encoder.caps(list, target, plan))?;
     encode_result(encoder.plan_summary(list, target, plan))?;

@@ -129,6 +129,10 @@ add_executable(fgfx_clang_nema_backend clang/tests/test_nema_backend.c)
 target_link_libraries(fgfx_clang_nema_backend PRIVATE fgfx)
 add_test(NAME fgfx_clang_nema_backend COMMAND fgfx_clang_nema_backend)
 
+add_executable(fgfx_clang_api_contract clang/tests/test_api_contract.c)
+target_link_libraries(fgfx_clang_api_contract PRIVATE fgfx)
+add_test(NAME fgfx_clang_api_contract COMMAND fgfx_clang_api_contract)
+
 add_executable(fgfx_vector_dump clang/tools/vector_dump.c)
 target_link_libraries(fgfx_vector_dump PRIVATE fgfx)
 target_include_directories(fgfx_vector_dump PRIVATE "${FGFX_GENERATED_DIR}")

@@ -1,6 +1,6 @@
 use crate::{
-    region_area, BarrierOp, BarrierPlan, Caps, DisplayList, Light, LightType, Surface,
-    SurfaceState, LIGHT_MAX,
+    region_area, BarrierOp, BarrierPlan, Caps, DisplayList, FgfxError, FgfxResult, Light,
+    LightType, Surface, SurfaceState, LIGHT_MAX,
 };
 
 pub const FGFX_STATE_STACK_MAX: usize = 32;
@@ -168,18 +168,18 @@ impl StrokeStyle {
         }
     }
 
-    pub fn validate(self) -> Result<Self, &'static str> {
+    pub fn validate(self) -> FgfxResult<Self> {
         if self.thickness <= 0 || self.dash_count > FGFX_STROKE_DASH_MAX {
-            return Err("invalid stroke style");
+            return Err(FgfxError::from_static("invalid stroke style"));
         }
 
         if self.dash_count > 0 && (self.dash_count & 1) != 0 {
-            return Err("invalid dash pattern");
+            return Err(FgfxError::from_static("invalid dash pattern"));
         }
 
         for length in self.dash.iter().take(self.dash_count) {
             if *length <= 0 {
-                return Err("invalid dash length");
+                return Err(FgfxError::from_static("invalid dash length"));
             }
         }
 
@@ -934,16 +934,16 @@ impl Default for RenderState3d {
 }
 
 impl RenderState3d {
-    pub fn validate(&self) -> Result<(), &'static str> {
+    pub fn validate(&self) -> FgfxResult<()> {
         if self.viewport.w < 0 || self.viewport.h < 0 || self.depth_min > self.depth_max {
-            return Err("invalid 3d viewport or depth range");
+            return Err(FgfxError::from_static("invalid 3d viewport or depth range"));
         }
         if self.lights.len() > LIGHT_MAX {
-            return Err("too many lights");
+            return Err(FgfxError::from_static("too many lights"));
         }
         for light in &self.lights {
             if light.kind == LightType::Point && light.range <= 0.0 {
-                return Err("point light range must be positive");
+                return Err(FgfxError::from_static("point light range must be positive"));
             }
         }
         Ok(())

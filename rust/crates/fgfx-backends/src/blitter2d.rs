@@ -225,7 +225,7 @@ impl Blitter2dBackend {
         target: &Surface,
         plan: &FramePlan,
         commands: &mut Blitter2dCommandBuffer,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         let mut encoder = Blitter2dPlanEncoder {
             backend: self,
             commands,
@@ -234,7 +234,7 @@ impl Blitter2dBackend {
         encode_frame_plan(&mut encoder, list, target, plan)?;
 
         if commands.overflow {
-            Err("blitter2d command buffer overflow")
+            Err(FgfxError::from_static("blitter2d command buffer overflow"))
         } else {
             Ok(())
         }
@@ -288,15 +288,11 @@ impl Backend for Blitter2dBackend {
         }
     }
 
-    fn render(
-        &self,
-        list: &DisplayList,
-        _target: &mut Surface,
-    ) -> Result<Diagnostics, &'static str> {
+    fn render(&self, list: &DisplayList, _target: &mut Surface) -> FgfxResult<Diagnostics> {
         Err(if list.commands.is_empty() {
-            "blitter2d backend does not render"
+            FgfxError::unsupported("blitter2d backend does not render")
         } else {
-            "blitter2d backend encodes plans only"
+            FgfxError::unsupported("blitter2d backend encodes plans only")
         })
     }
 }

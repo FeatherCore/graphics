@@ -146,21 +146,17 @@ impl Backend for SoftBackend {
         CostEstimate::soft_reference(list, target, plan)
     }
 
-    fn render(
-        &self,
-        list: &DisplayList,
-        target: &mut Surface,
-    ) -> Result<Diagnostics, &'static str> {
+    fn render(&self, list: &DisplayList, target: &mut Surface) -> FgfxResult<Diagnostics> {
         if list
             .commands
             .iter()
             .any(|command| matches!(command, Command::BeginLayer { .. } | Command::EndLayer))
         {
-            return Err("layer workspace required");
+            return Err(FgfxError::from_static("layer workspace required"));
         }
 
         if !target.is_valid() {
-            return Err("invalid target surface");
+            return Err(FgfxError::from_static("invalid target surface"));
         }
 
         let mut barrier_plan = BarrierPlan::new(4);
@@ -904,7 +900,7 @@ impl SoftBackend {
         list: &DisplayList,
         target: &mut Surface,
         workspace: &mut LayerWorkspace,
-    ) -> Result<Diagnostics, &'static str> {
+    ) -> FgfxResult<Diagnostics> {
         if !list
             .commands
             .iter()
@@ -914,7 +910,7 @@ impl SoftBackend {
         }
 
         if !target.is_valid() {
-            return Err("invalid target surface");
+            return Err(FgfxError::from_static("invalid target surface"));
         }
 
         let mut diag = Diagnostics::default();
@@ -967,7 +963,7 @@ impl SoftBackend {
                     }
                     index = end + 1;
                 }
-                Command::EndLayer => return Err("layer stack underflow"),
+                Command::EndLayer => return Err(FgfxError::from_static("layer stack underflow")),
                 command => {
                     if is_state_command(command) {
                         current_state.apply(command, target, &mut current_stack)?;
@@ -991,14 +987,11 @@ impl SoftBackend {
         Ok(diag)
     }
 
-    pub fn render_frame_graph(
-        &self,
-        graph: &mut FrameGraph<'_>,
-    ) -> Result<FrameGraphStats, &'static str> {
+    pub fn render_frame_graph(&self, graph: &mut FrameGraph<'_>) -> FgfxResult<FrameGraphStats> {
         graph.stats = FrameGraphStats::default();
         if graph.passes.is_empty() {
             graph.stats.validation_failure_count += 1;
-            return Err("frame graph has no passes");
+            return Err(FgfxError::from_static("frame graph has no passes"));
         }
         graph.stats.pass_count = graph.passes.len() as u32;
 
@@ -1061,7 +1054,7 @@ impl SoftBackend {
     pub fn render_frame_graph_with_workspace(
         &self,
         graph: &mut FrameGraph<'_>,
-    ) -> Result<FrameGraphStats, &'static str> {
+    ) -> FgfxResult<FrameGraphStats> {
         self.render_frame_graph(graph)
     }
 
@@ -1071,11 +1064,11 @@ impl SoftBackend {
         planning_backend: &B,
         policy: TilePolicy,
         limits: FramePlanLimits,
-    ) -> Result<FrameGraphPlan, &'static str> {
+    ) -> FgfxResult<FrameGraphPlan> {
         graph.stats = FrameGraphStats::default();
         if graph.passes.is_empty() {
             graph.stats.validation_failure_count += 1;
-            return Err("frame graph has no passes");
+            return Err(FgfxError::from_static("frame graph has no passes"));
         }
 
         graph.stats.pass_count = graph.passes.len() as u32;
@@ -1191,12 +1184,14 @@ impl SoftBackend {
         first: u32,
         count: u32,
         target: &mut Surface,
-    ) -> Result<Diagnostics, &'static str> {
+    ) -> FgfxResult<Diagnostics> {
         let first = first as usize;
         let count = count as usize;
-        let end = first.checked_add(count).ok_or("invalid command range")?;
+        let end = first
+            .checked_add(count)
+            .ok_or_else(|| FgfxError::from_static("invalid command range"))?;
         if first > list.commands.len() || end > list.commands.len() {
-            return Err("invalid command range");
+            return Err(FgfxError::from_static("invalid command range"));
         }
 
         let mut commands: Vec<Command> = list.commands[..first]
@@ -1219,7 +1214,7 @@ impl SoftBackend {
         scratch_limit: usize,
         stats: &mut ExecutorStats,
         mut cache: Option<&mut FallbackCache>,
-    ) -> Result<(), &'static str> {
+    ) -> FgfxResult<()> {
         let Some(surface) = plan
             .fallback_surfaces
             .iter()
@@ -1303,7 +1298,7 @@ impl SoftBackend {
 
         let bounds = surface.bounds.normalize();
         if bounds.is_empty() {
-            return Err("invalid fallback bounds");
+            return Err(FgfxError::from_static("invalid fallback bounds"));
         }
 
         let mut temp = Surface {
@@ -1425,7 +1420,7 @@ impl SoftBackend {
     ) -> Result<ExecutorStats, PlannedRenderError> {
         if !target.is_valid() {
             return Err(PlannedRenderError {
-                message: "invalid target surface",
+                error: FgfxError::invalid("invalid target surface"),
                 stats: ExecutorStats::default(),
             });
         }
@@ -1447,13 +1442,13 @@ impl SoftBackend {
             stats.ordered_direct_passes += plan.stats.layer_fallback_count;
             let Some(layer_workspace) = layer_workspace else {
                 return Err(PlannedRenderError {
-                    message: "layer workspace required",
+                    error: FgfxError::no_mem("layer workspace required"),
                     stats,
                 });
             };
             self.render_with_workspace(list, target, layer_workspace)
-                .map_err(|message| PlannedRenderError {
-                    message,
+                .map_err(|error| PlannedRenderError {
+                    error,
                     stats: stats.clone(),
                 })?;
             return Ok(stats);
@@ -1467,8 +1462,8 @@ impl SoftBackend {
                 RenderPassKind::Native => {
                     stats.native_soft_emulated_passes += 1;
                     self.render_range(list, pass.first_op, pass.op_count, target)
-                        .map_err(|message| PlannedRenderError {
-                            message,
+                        .map_err(|error| PlannedRenderError {
+                            error,
                             stats: stats.clone(),
                         })?;
                 }
@@ -1484,15 +1479,15 @@ impl SoftBackend {
                             &mut stats,
                             cache.as_deref_mut(),
                         )
-                        .map_err(|message| PlannedRenderError {
-                            message,
+                        .map_err(|error| PlannedRenderError {
+                            error,
                             stats: stats.clone(),
                         })?;
                     } else {
                         stats.ordered_direct_passes += 1;
                         self.render_range(list, pass.first_op, pass.op_count, target)
-                            .map_err(|message| PlannedRenderError {
-                                message,
+                            .map_err(|error| PlannedRenderError {
+                                error,
                                 stats: stats.clone(),
                             })?;
                     }
@@ -1500,7 +1495,7 @@ impl SoftBackend {
                 RenderPassKind::Unsupported => {
                     stats.unsupported_passes += 1;
                     return Err(PlannedRenderError {
-                        message: "unsupported render pass",
+                        error: FgfxError::unsupported("unsupported render pass"),
                         stats,
                     });
                 }

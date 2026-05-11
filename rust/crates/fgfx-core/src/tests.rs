@@ -13,11 +13,7 @@ impl Backend for TestBackend {
         Caps::soft_reference()
     }
 
-    fn render(
-        &self,
-        _list: &DisplayList,
-        _target: &mut Surface,
-    ) -> Result<Diagnostics, &'static str> {
+    fn render(&self, _list: &DisplayList, _target: &mut Surface) -> FgfxResult<Diagnostics> {
         unreachable!("frame planner tests do not render")
     }
 }
@@ -41,11 +37,7 @@ impl Backend for LimitedBackend {
         }
     }
 
-    fn render(
-        &self,
-        _list: &DisplayList,
-        _target: &mut Surface,
-    ) -> Result<Diagnostics, &'static str> {
+    fn render(&self, _list: &DisplayList, _target: &mut Surface) -> FgfxResult<Diagnostics> {
         unreachable!("frame planner tests do not render")
     }
 }
@@ -62,11 +54,7 @@ impl Backend for NoCompositeBackend {
         }
     }
 
-    fn render(
-        &self,
-        _list: &DisplayList,
-        _target: &mut Surface,
-    ) -> Result<Diagnostics, &'static str> {
+    fn render(&self, _list: &DisplayList, _target: &mut Surface) -> FgfxResult<Diagnostics> {
         unreachable!("frame planner tests do not render")
     }
 }
@@ -788,7 +776,7 @@ fn image_decode_cached_hits_misses_and_ignores_store_failure() {
     let decode = |desc: &ImageDecodeDesc<'_>, surface: &mut Surface| {
         calls.set(calls.get() + 1);
         if desc.format != Format::Rgba8888 {
-            return Err("unsupported format");
+            return Err(FgfxError::from_static("unsupported format"));
         }
 
         for y in 0..surface.height as usize {
@@ -860,7 +848,9 @@ fn image_decode_cached_hits_misses_and_ignores_store_failure() {
     assert_eq!(calls.get(), 3);
     assert_eq!(rejected.pixels[0], 13);
 
-    let fail = |_desc: &ImageDecodeDesc<'_>, _surface: &mut Surface| Err("decode failed");
+    let fail = |_desc: &ImageDecodeDesc<'_>, _surface: &mut Surface| {
+        Err(FgfxError::from_static("decode failed"))
+    };
     let fail_desc = ImageDecodeDesc {
         decode: &fail,
         generation: 4,
@@ -869,7 +859,7 @@ fn image_decode_cached_hits_misses_and_ignores_store_failure() {
     let mut failed = Surface::new(2, 2, Format::Rgba8888);
     assert_eq!(
         decode_image_cached(Some(&mut cache), &fail_desc, &mut failed),
-        Err("decode failed")
+        Err(FgfxError::from_static("decode failed"))
     );
 }
 
