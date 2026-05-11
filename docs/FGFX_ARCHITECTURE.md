@@ -1867,6 +1867,18 @@ If normalized C/Rust diagnostics diverge, it writes
 differences before failing. A host-tool CTest covers the diagnostics helper
 normalization, validation, summary, and diff behavior.
 
+Diagnostic Trace Ergonomics v2 keeps the 151-scene pixel corpus unchanged and
+tightens the generated diagnostics audit surface. Resource access, hazard, and
+transition trace flags now use named C/Rust constants with non-overlapping
+resource-transition bitfields for anonymous, desired access, and completed
+access data. Generated diagnostics JSON still uses the same top-level schema,
+but each event now carries decoded kind/pass/outcome/fallback/barrier/backend
+names plus a `flags_decoded` object. `diagnostics.summary.json` now includes
+aggregate profile, event-kind, flag, plan-stat, graph-stat, fallback, hazard,
+overflow, and max-event-count totals, while `diagnostics.diff.json` includes
+event index/kind/pass/op context for mismatches. Diagnostics remain generated
+audit artifacts under `build/golden-check/`, not committed golden baselines.
+
 Backend-Neutral Planner/Fallback Contract v1 does not add golden scenes or
 hardware work. It locks the current planner contract with C/Rust table-driven
 tests for safe bounded 2D independent fallback, cache hints, stable resource
@@ -1948,6 +1960,8 @@ current correctness baseline:
   fallback diagnostics ergonomics covered by C/Rust trace and stats tests
   diagnostic artifact dumps covered by C/Rust normalized check-all --diag
   diagnostic compare summaries and mismatch diffs covered by a host-tool CTest
+  diagnostic trace decoded flags, aggregate summaries, and event-context diffs
+  covered by C/Rust trace tests and the host diagnostics helper CTest
   backend-neutral planner/fallback contract covered by C/Rust table tests
   151 committed golden scenes
   C 17/17, Rust workspace 273 tests, check-all 151 scenes
@@ -2088,8 +2102,8 @@ frame graph evolution:
 
 diagnostic artifacts:
   trace/plan/cost/hazard/barrier JSON artifacts generated beside golden pixel
-  artifacts by check-all --diag, with generated compare, summary, and mismatch
-  diff reports for audit
+  artifacts by check-all --diag, with decoded event/flag names plus generated
+  compare, aggregate summary, and event-context mismatch diff reports for audit
 ```
 
 Long-term plan:

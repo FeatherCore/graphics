@@ -3008,22 +3008,257 @@ static void fgfx_scene_json_graph_stats(
           stats->graph_barrier_overflow ? "true" : "false");
 }
 
+static const char *fgfx_scene_trace_kind_name(uint32_t value)
+{
+  switch (value)
+    {
+    case FGFX_TRACE_FRAME_BEGIN: return "frame_begin";
+    case FGFX_TRACE_FRAME_END: return "frame_end";
+    case FGFX_TRACE_CAPS: return "caps";
+    case FGFX_TRACE_PLAN_SUMMARY: return "plan_summary";
+    case FGFX_TRACE_PASS_BEGIN: return "pass_begin";
+    case FGFX_TRACE_PASS_END: return "pass_end";
+    case FGFX_TRACE_BARRIER: return "barrier";
+    case FGFX_TRACE_OP_ENCODE: return "op_encode";
+    case FGFX_TRACE_FALLBACK_SURFACE: return "fallback_surface";
+    case FGFX_TRACE_SYNTHETIC_COMPOSITE: return "synthetic_composite";
+    case FGFX_TRACE_UNSUPPORTED_OP: return "unsupported_op";
+    case FGFX_TRACE_OVERFLOW: return "overflow";
+    case FGFX_TRACE_RESOURCE_ACCESS: return "resource_access";
+    case FGFX_TRACE_RESOURCE_HAZARD: return "resource_hazard";
+    case FGFX_TRACE_RESOURCE_TRANSITION: return "resource_transition";
+    default: return "unknown";
+    }
+}
+
+static const char *fgfx_scene_pass_kind_name(uint32_t value)
+{
+  switch (value)
+    {
+    case FGFX_RENDER_PASS_NATIVE: return "native";
+    case FGFX_RENDER_PASS_SOFTWARE: return "software";
+    case FGFX_RENDER_PASS_UNSUPPORTED: return "unsupported";
+    default: return "unknown";
+    }
+}
+
+static const char *fgfx_scene_outcome_name(uint32_t value)
+{
+  switch (value)
+    {
+    case FGFX_PLAN_OUTCOME_NATIVE_HARDWARE: return "native_hardware";
+    case FGFX_PLAN_OUTCOME_DECOMPOSED_HARDWARE: return "decomposed_hardware";
+    case FGFX_PLAN_OUTCOME_CONVERT_THEN_HARDWARE: return "convert_then_hardware";
+    case FGFX_PLAN_OUTCOME_SOFTWARE_FALLBACK: return "software_fallback";
+    case FGFX_PLAN_OUTCOME_SOFTWARE_OP: return "software_op";
+    case FGFX_PLAN_OUTCOME_UNSUPPORTED: return "unsupported";
+    default: return "unknown";
+    }
+}
+
+static const char *fgfx_scene_fallback_name(uint32_t value)
+{
+  switch (value)
+    {
+    case FGFX_FALLBACK_NONE: return "none";
+    case FGFX_FALLBACK_ORDERED_DIRECT_SOFTWARE:
+      return "ordered_direct_software";
+    case FGFX_FALLBACK_INDEPENDENT_PRERENDER:
+      return "independent_prerender";
+    case FGFX_FALLBACK_READBACK_REQUIRED: return "readback_required";
+    default: return "unknown";
+    }
+}
+
+static const char *fgfx_scene_barrier_name(uint32_t value)
+{
+  switch (value)
+    {
+    case FGFX_BARRIER_WAIT_GPU: return "wait_gpu";
+    case FGFX_BARRIER_FLUSH_CPU: return "flush_cpu";
+    case FGFX_BARRIER_INVALIDATE_CPU: return "invalidate_cpu";
+    case FGFX_BARRIER_DISPLAY_SYNC: return "display_sync";
+    case FGFX_BARRIER_OWNERSHIP_TRANSFER: return "ownership_transfer";
+    default: return "unknown";
+    }
+}
+
+static const char *fgfx_scene_backend_kind_name(uint32_t value)
+{
+  switch (value)
+    {
+    case FGFX_PLAN_BACKEND_SOFT: return "soft";
+    case FGFX_PLAN_BACKEND_NATIVE: return "native";
+    case FGFX_PLAN_BACKEND_MIXED: return "mixed";
+    default: return "unknown";
+    }
+}
+
+static const char *fgfx_scene_resource_flag_name(uint32_t event_kind,
+                                                 uint32_t value)
+{
+  if (event_kind == FGFX_TRACE_RESOURCE_ACCESS)
+    {
+      switch (value)
+        {
+        case FGFX_TRACE_RESOURCE_ACCESS_TARGET_WRITE:
+          return "target_write";
+        case FGFX_TRACE_RESOURCE_ACCESS_SOURCE_READ:
+          return "source_read";
+        default:
+          return "unknown";
+        }
+    }
+  if (event_kind == FGFX_TRACE_RESOURCE_HAZARD)
+    {
+      switch (value)
+        {
+        case FGFX_TRACE_RESOURCE_HAZARD_SAME_PASS_FEEDBACK:
+          return "same_pass_feedback";
+        case FGFX_TRACE_RESOURCE_HAZARD_FUTURE_PASS_READ:
+          return "future_pass_read";
+        case FGFX_TRACE_RESOURCE_HAZARD_STALE_GENERATION:
+          return "stale_generation";
+        case FGFX_TRACE_RESOURCE_HAZARD_OVERFLOW:
+          return "overflow";
+        default:
+          return "unknown";
+        }
+    }
+  return "none";
+}
+
+static void fgfx_scene_json_flags_decoded(FILE *fp,
+                                          const fgfx_trace_event_t *event)
+{
+  const uint32_t flags = event->flags;
+  const bool is_plan_summary = event->kind == FGFX_TRACE_PLAN_SUMMARY;
+  const bool is_pass_begin = event->kind == FGFX_TRACE_PASS_BEGIN;
+  const bool is_fallback_surface =
+    event->kind == FGFX_TRACE_FALLBACK_SURFACE;
+  const bool is_resource_access =
+    event->kind == FGFX_TRACE_RESOURCE_ACCESS;
+  const bool is_resource_hazard =
+    event->kind == FGFX_TRACE_RESOURCE_HAZARD;
+  const bool is_resource_transition =
+    event->kind == FGFX_TRACE_RESOURCE_TRANSITION;
+  const uint32_t resource_kind =
+    (is_resource_access || is_resource_hazard) ?
+    (flags & FGFX_TRACE_RESOURCE_FLAG_KIND_MASK) : 0u;
+  const uint32_t desired_access =
+    is_resource_transition ?
+    ((flags >> FGFX_TRACE_RESOURCE_FLAG_DESIRED_ACCESS_SHIFT) &
+     FGFX_TRACE_RESOURCE_FLAG_KIND_MASK) : 0u;
+  const uint32_t completed_access =
+    is_resource_transition ?
+    ((flags >> FGFX_TRACE_RESOURCE_FLAG_COMPLETED_ACCESS_SHIFT) &
+     FGFX_TRACE_RESOURCE_FLAG_KIND_MASK) : 0u;
+
+  fprintf(fp,
+          "{\"raw\":%u,"
+          "\"plan_dirty_overflow\":%s,"
+          "\"plan_tile_overflow\":%s,"
+          "\"plan_barrier_overflow\":%s,"
+          "\"plan_pass_overflow\":%s,"
+          "\"plan_fallback_surface_overflow\":%s,"
+          "\"plan_synthetic_composite_overflow\":%s,"
+          "\"pass_native\":%s,"
+          "\"pass_software\":%s,"
+          "\"pass_unsupported\":%s,"
+          "\"pass_ordered_direct_software\":%s,"
+          "\"pass_independent_prerender\":%s,"
+          "\"pass_layer_fallback\":%s,"
+          "\"fallback_cache_hint\":%u,"
+          "\"fallback_cache_key_stable\":%s,"
+          "\"resource_kind\":%u,"
+          "\"resource_kind_name\":\"%s\","
+          "\"resource_anonymous\":%s,"
+          "\"desired_access\":%u,"
+          "\"completed_access\":%u}",
+          flags,
+          is_plan_summary &&
+          (flags & FGFX_TRACE_PLAN_FLAG_DIRTY_OVERFLOW) != 0u ?
+            "true" : "false",
+          is_plan_summary &&
+          (flags & FGFX_TRACE_PLAN_FLAG_TILE_OVERFLOW) != 0u ?
+            "true" : "false",
+          is_plan_summary &&
+          (flags & FGFX_TRACE_PLAN_FLAG_BARRIER_OVERFLOW) != 0u ?
+            "true" : "false",
+          is_plan_summary &&
+          (flags & FGFX_TRACE_PLAN_FLAG_PASS_OVERFLOW) != 0u ?
+            "true" : "false",
+          is_plan_summary &&
+          (flags & FGFX_TRACE_PLAN_FLAG_FALLBACK_SURFACE_OVERFLOW) != 0u ?
+            "true" : "false",
+          is_plan_summary &&
+          (flags & FGFX_TRACE_PLAN_FLAG_SYNTHETIC_COMPOSITE_OVERFLOW) != 0u ?
+            "true" : "false",
+          is_pass_begin &&
+          (flags & FGFX_TRACE_PASS_FLAG_NATIVE) != 0u ? "true" : "false",
+          is_pass_begin &&
+          (flags & FGFX_TRACE_PASS_FLAG_SOFTWARE) != 0u ? "true" : "false",
+          is_pass_begin &&
+          (flags & FGFX_TRACE_PASS_FLAG_UNSUPPORTED) != 0u ?
+            "true" : "false",
+          is_pass_begin &&
+          (flags & FGFX_TRACE_PASS_FLAG_ORDERED_DIRECT_SOFTWARE) != 0u ?
+            "true" : "false",
+          is_pass_begin &&
+          (flags & FGFX_TRACE_PASS_FLAG_INDEPENDENT_PRERENDER) != 0u ?
+            "true" : "false",
+          is_pass_begin &&
+          (flags & FGFX_TRACE_PASS_FLAG_LAYER_FALLBACK) != 0u ?
+            "true" : "false",
+          is_fallback_surface ?
+            (flags & FGFX_TRACE_FALLBACK_CACHE_HINT_MASK) : 0u,
+          is_fallback_surface &&
+          (flags & FGFX_TRACE_FALLBACK_CACHE_KEY_STABLE) != 0u ?
+            "true" : "false",
+          resource_kind,
+          fgfx_scene_resource_flag_name((uint32_t)event->kind,
+                                        resource_kind),
+          (is_resource_access || is_resource_hazard ||
+           is_resource_transition) &&
+          (flags & FGFX_TRACE_RESOURCE_FLAG_ANONYMOUS) != 0u ?
+            "true" : "false",
+          desired_access,
+          completed_access);
+}
+
 static void fgfx_scene_json_event(FILE *fp,
                                   const fgfx_trace_event_t *event)
 {
   fprintf(fp,
-          "{\"kind\":%u,\"pass_index\":%u,\"op_index\":%u,"
+          "{\"kind\":%u,\"kind_name\":\"%s\","
+          "\"pass_index\":%u,\"op_index\":%u,"
           "\"count\":%u,\"command_kind\":%u,\"bounds\":",
-          (uint32_t)event->kind, event->pass_index, event->op_index,
+          (uint32_t)event->kind,
+          fgfx_scene_trace_kind_name((uint32_t)event->kind),
+          event->pass_index, event->op_index,
           event->count, event->command_kind);
   fgfx_scene_json_rect(fp, event->bounds);
   fprintf(fp,
-          ",\"pass_kind\":%u,\"outcome\":%u,\"fallback\":%u,"
-          "\"barrier\":%u,\"backend_kind\":%u,\"cost\":",
-          event->pass_kind, (uint32_t)event->outcome, event->fallback,
-          (uint32_t)event->barrier, event->backend_kind);
+          ",\"pass_kind\":%u,\"pass_kind_name\":\"%s\","
+          "\"outcome\":%u,\"outcome_name\":\"%s\","
+          "\"fallback\":%u,\"fallback_name\":\"%s\","
+          "\"barrier\":%u,\"barrier_name\":\"%s\","
+          "\"backend_kind\":%u,\"backend_kind_name\":\"%s\","
+          "\"cost\":",
+          event->pass_kind,
+          fgfx_scene_pass_kind_name(event->pass_kind),
+          (uint32_t)event->outcome,
+          fgfx_scene_outcome_name((uint32_t)event->outcome),
+          event->fallback,
+          fgfx_scene_fallback_name(event->fallback),
+          (uint32_t)event->barrier,
+          fgfx_scene_barrier_name((uint32_t)event->barrier),
+          event->backend_kind,
+          fgfx_scene_backend_kind_name(event->backend_kind));
   fgfx_scene_json_cost(fp, &event->cost);
-  fprintf(fp, ",\"flags\":%u}", event->flags);
+  fprintf(fp, ",\"flags\":%u,\"flags_decoded\":", event->flags);
+  fgfx_scene_json_flags_decoded(fp, event);
+  fprintf(fp, "}");
 }
 
 static fgfx_status_t fgfx_scene_diag_finish(void)
@@ -3797,6 +4032,157 @@ fn fgfx_trace_kind_id(kind: TraceEventKind) -> u32 {
     }
 }
 
+fn fgfx_trace_kind_name_id(value: u32) -> &'static str {
+    match value {
+        0 => "frame_begin",
+        1 => "frame_end",
+        2 => "caps",
+        3 => "plan_summary",
+        4 => "pass_begin",
+        5 => "pass_end",
+        6 => "barrier",
+        7 => "op_encode",
+        8 => "fallback_surface",
+        9 => "synthetic_composite",
+        10 => "unsupported_op",
+        11 => "overflow",
+        12 => "resource_access",
+        13 => "resource_hazard",
+        14 => "resource_transition",
+        _ => "unknown",
+    }
+}
+
+fn fgfx_pass_kind_name_id(value: u32) -> &'static str {
+    match value {
+        0 => "native",
+        1 => "software",
+        2 => "unsupported",
+        _ => "unknown",
+    }
+}
+
+fn fgfx_outcome_name_id(value: u32) -> &'static str {
+    match value {
+        0 => "native_hardware",
+        1 => "decomposed_hardware",
+        2 => "convert_then_hardware",
+        3 => "software_fallback",
+        4 => "software_op",
+        5 => "unsupported",
+        _ => "unknown",
+    }
+}
+
+fn fgfx_fallback_name_id(value: u32) -> &'static str {
+    match value {
+        0 => "none",
+        1 => "ordered_direct_software",
+        2 => "independent_prerender",
+        3 => "readback_required",
+        _ => "unknown",
+    }
+}
+
+fn fgfx_barrier_name_id(value: u32) -> &'static str {
+    match value {
+        0 => "wait_gpu",
+        1 => "flush_cpu",
+        2 => "invalidate_cpu",
+        3 => "display_sync",
+        4 => "ownership_transfer",
+        _ => "unknown",
+    }
+}
+
+fn fgfx_backend_kind_name_id(value: u32) -> &'static str {
+    match value {
+        0 => "soft",
+        1 => "native",
+        2 => "mixed",
+        _ => "unknown",
+    }
+}
+
+fn fgfx_resource_flag_name(kind: TraceEventKind, value: u32) -> &'static str {
+    match kind {
+        TraceEventKind::ResourceAccess => match value {
+            TRACE_RESOURCE_ACCESS_TARGET_WRITE => "target_write",
+            TRACE_RESOURCE_ACCESS_SOURCE_READ => "source_read",
+            _ => "unknown",
+        },
+        TraceEventKind::ResourceHazard => match value {
+            TRACE_RESOURCE_HAZARD_SAME_PASS_FEEDBACK => "same_pass_feedback",
+            TRACE_RESOURCE_HAZARD_FUTURE_PASS_READ => "future_pass_read",
+            TRACE_RESOURCE_HAZARD_STALE_GENERATION => "stale_generation",
+            TRACE_RESOURCE_HAZARD_OVERFLOW => "overflow",
+            _ => "unknown",
+        },
+        _ => "none",
+    }
+}
+
+fn fgfx_json_flags_decoded(kind: TraceEventKind, flags: u32) -> String {
+    let is_plan_summary = kind == TraceEventKind::PlanSummary;
+    let is_pass_begin = kind == TraceEventKind::PassBegin;
+    let is_fallback_surface = kind == TraceEventKind::FallbackSurface;
+    let is_resource_access = kind == TraceEventKind::ResourceAccess;
+    let is_resource_hazard = kind == TraceEventKind::ResourceHazard;
+    let is_resource_transition = kind == TraceEventKind::ResourceTransition;
+    let resource_kind = if is_resource_access || is_resource_hazard {
+        flags & TRACE_RESOURCE_FLAG_KIND_MASK
+    } else {
+        0
+    };
+    let desired_access = if is_resource_transition {
+        (flags >> TRACE_RESOURCE_FLAG_DESIRED_ACCESS_SHIFT) & TRACE_RESOURCE_FLAG_KIND_MASK
+    } else {
+        0
+    };
+    let completed_access = if is_resource_transition {
+        (flags >> TRACE_RESOURCE_FLAG_COMPLETED_ACCESS_SHIFT) & TRACE_RESOURCE_FLAG_KIND_MASK
+    } else {
+        0
+    };
+    format!(
+        "{{\"raw\":{},\"plan_dirty_overflow\":{},\"plan_tile_overflow\":{},\
+         \"plan_barrier_overflow\":{},\"plan_pass_overflow\":{},\
+         \"plan_fallback_surface_overflow\":{},\
+         \"plan_synthetic_composite_overflow\":{},\"pass_native\":{},\
+         \"pass_software\":{},\"pass_unsupported\":{},\
+         \"pass_ordered_direct_software\":{},\"pass_independent_prerender\":{},\
+         \"pass_layer_fallback\":{},\"fallback_cache_hint\":{},\
+         \"fallback_cache_key_stable\":{},\"resource_kind\":{},\
+         \"resource_kind_name\":\"{}\",\"resource_anonymous\":{},\
+         \"desired_access\":{},\"completed_access\":{}}}",
+        flags,
+        is_plan_summary && flags & TRACE_PLAN_FLAG_DIRTY_OVERFLOW != 0,
+        is_plan_summary && flags & TRACE_PLAN_FLAG_TILE_OVERFLOW != 0,
+        is_plan_summary && flags & TRACE_PLAN_FLAG_BARRIER_OVERFLOW != 0,
+        is_plan_summary && flags & TRACE_PLAN_FLAG_PASS_OVERFLOW != 0,
+        is_plan_summary && flags & TRACE_PLAN_FLAG_FALLBACK_SURFACE_OVERFLOW != 0,
+        is_plan_summary && flags & TRACE_PLAN_FLAG_SYNTHETIC_COMPOSITE_OVERFLOW != 0,
+        is_pass_begin && flags & TRACE_PASS_FLAG_NATIVE != 0,
+        is_pass_begin && flags & TRACE_PASS_FLAG_SOFTWARE != 0,
+        is_pass_begin && flags & TRACE_PASS_FLAG_UNSUPPORTED != 0,
+        is_pass_begin && flags & TRACE_PASS_FLAG_ORDERED_DIRECT_SOFTWARE != 0,
+        is_pass_begin && flags & TRACE_PASS_FLAG_INDEPENDENT_PRERENDER != 0,
+        is_pass_begin && flags & TRACE_PASS_FLAG_LAYER_FALLBACK != 0,
+        if is_fallback_surface {
+            flags & TRACE_FALLBACK_CACHE_HINT_MASK
+        } else {
+            0
+        },
+        is_fallback_surface && flags & TRACE_FALLBACK_CACHE_KEY_STABLE != 0,
+        resource_kind,
+        fgfx_resource_flag_name(kind, resource_kind),
+        (is_resource_access || is_resource_hazard || is_resource_transition)
+            && flags & TRACE_RESOURCE_FLAG_ANONYMOUS != 0,
+        desired_access,
+        completed_access
+    )
+}
+
 fn fgfx_json_cost(cost: &CostEstimate) -> String {
     format!(
         "{{\"cpu_cycles\":{},\"gpu_cycles\":{},\"bus_bytes_read\":{},\
@@ -3909,24 +4295,39 @@ fn fgfx_json_graph_stats(stats: &FrameGraphPlanStats) -> String {
 }
 
 fn fgfx_json_event(event: &TraceEvent) -> String {
+    let kind = fgfx_trace_kind_id(event.kind);
+    let pass_kind = event.pass_kind.map(fgfx_render_pass_kind_id).unwrap_or(0);
+    let outcome = event.outcome.map(fgfx_plan_outcome_id).unwrap_or(0);
+    let fallback = event.fallback.map(fgfx_fallback_kind_id).unwrap_or(0);
+    let barrier = event.barrier.map(fgfx_barrier_id).unwrap_or(0);
+    let backend_kind = fgfx_backend_kind_id(event.backend_kind);
     format!(
-        "{{\"kind\":{},\"pass_index\":{},\"op_index\":{},\"count\":{},\
-         \"command_kind\":{},\"bounds\":{},\"pass_kind\":{},\"outcome\":{},\
-         \"fallback\":{},\"barrier\":{},\"backend_kind\":{},\"cost\":{},\
-         \"flags\":{}}}",
-        fgfx_trace_kind_id(event.kind),
+        "{{\"kind\":{},\"kind_name\":\"{}\",\"pass_index\":{},\"op_index\":{},\
+         \"count\":{},\"command_kind\":{},\"bounds\":{},\"pass_kind\":{},\
+         \"pass_kind_name\":\"{}\",\"outcome\":{},\"outcome_name\":\"{}\",\
+         \"fallback\":{},\"fallback_name\":\"{}\",\"barrier\":{},\
+         \"barrier_name\":\"{}\",\"backend_kind\":{},\"backend_kind_name\":\"{}\",\
+         \"cost\":{},\"flags\":{},\"flags_decoded\":{}}}",
+        kind,
+        fgfx_trace_kind_name_id(kind),
         event.pass_index,
         event.op_index,
         event.count,
         event.command_kind,
         fgfx_json_rect(event.bounds),
-        event.pass_kind.map(fgfx_render_pass_kind_id).unwrap_or(0),
-        event.outcome.map(fgfx_plan_outcome_id).unwrap_or(0),
-        event.fallback.map(fgfx_fallback_kind_id).unwrap_or(0),
-        event.barrier.map(fgfx_barrier_id).unwrap_or(0),
-        fgfx_backend_kind_id(event.backend_kind),
+        pass_kind,
+        fgfx_pass_kind_name_id(pass_kind),
+        outcome,
+        fgfx_outcome_name_id(outcome),
+        fallback,
+        fgfx_fallback_name_id(fallback),
+        barrier,
+        fgfx_barrier_name_id(barrier),
+        backend_kind,
+        fgfx_backend_kind_name_id(backend_kind),
         fgfx_json_cost(&event.cost),
-        event.flags
+        event.flags,
+        fgfx_json_flags_decoded(event.kind, event.flags)
     )
 }
 

@@ -250,10 +250,13 @@ drives the C/Rust vector dump tools through `--diag-json`, writes generated
 `*.diag.json` files beside those artifacts, and writes
 `diagnostics.compare.json` after normalized comparison. It also writes
 `diagnostics.summary.json` with per-scene plan stats, graph stats, event counts,
-event-kind counts, target metadata, and normalized hashes. If a normalized
-C/Rust diagnostics mismatch occurs, `diagnostics.diff.json` records the first
-deterministic field-level differences before the command fails. Diagnostic JSON
-is an audit artifact and should stay under `build/`.
+event-kind counts, target metadata, and normalized hashes. Diagnostic Trace
+Ergonomics v2 extends those generated artifacts with decoded event names,
+pass/outcome/fallback/barrier/backend names, decoded trace flag bitfields, and
+aggregate profile/event/flag/stat totals. If a normalized C/Rust diagnostics
+mismatch occurs, `diagnostics.diff.json` records deterministic field-level
+differences with event index/kind/pass/op context before the command fails.
+Diagnostic JSON is an audit artifact and should stay under `build/`.
 
 Planner tests are normal unit tests, not separate tools. Dirty region and tile
 analysis should never change golden pixels; run the golden checks after planner

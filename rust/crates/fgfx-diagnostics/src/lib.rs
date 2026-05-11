@@ -10,6 +10,11 @@ pub use trace::{
     TRACE_PLAN_FLAG_BARRIER_OVERFLOW, TRACE_PLAN_FLAG_DIRTY_OVERFLOW,
     TRACE_PLAN_FLAG_FALLBACK_SURFACE_OVERFLOW, TRACE_PLAN_FLAG_PASS_OVERFLOW,
     TRACE_PLAN_FLAG_SYNTHETIC_COMPOSITE_OVERFLOW, TRACE_PLAN_FLAG_TILE_OVERFLOW,
+    TRACE_RESOURCE_ACCESS_SOURCE_READ, TRACE_RESOURCE_ACCESS_TARGET_WRITE,
+    TRACE_RESOURCE_FLAG_ANONYMOUS, TRACE_RESOURCE_FLAG_COMPLETED_ACCESS_SHIFT,
+    TRACE_RESOURCE_FLAG_DESIRED_ACCESS_SHIFT, TRACE_RESOURCE_FLAG_KIND_MASK,
+    TRACE_RESOURCE_HAZARD_FUTURE_PASS_READ, TRACE_RESOURCE_HAZARD_OVERFLOW,
+    TRACE_RESOURCE_HAZARD_SAME_PASS_FEEDBACK, TRACE_RESOURCE_HAZARD_STALE_GENERATION,
 };
 
 #[cfg(test)]
@@ -408,7 +413,11 @@ mod tests {
             .unwrap();
         assert_eq!(source_access.command_kind, 14);
         assert_eq!(source_access.count, 0);
-        assert_eq!(source_access.flags, 1);
+        assert_eq!(
+            source_access.flags & TRACE_RESOURCE_FLAG_KIND_MASK,
+            TRACE_RESOURCE_ACCESS_SOURCE_READ
+        );
+        assert_eq!(source_access.flags & TRACE_RESOURCE_FLAG_ANONYMOUS, 0);
 
         let hazard = trace
             .events
@@ -419,7 +428,11 @@ mod tests {
         assert_eq!(hazard.op_index, 0);
         assert_eq!(hazard.command_kind, 14);
         assert_eq!(hazard.count, 0);
-        assert_eq!(hazard.flags, 2);
+        assert_eq!(
+            hazard.flags & TRACE_RESOURCE_FLAG_KIND_MASK,
+            TRACE_RESOURCE_HAZARD_STALE_GENERATION
+        );
+        assert_eq!(hazard.flags & TRACE_RESOURCE_FLAG_ANONYMOUS, 0);
 
         let transition = trace
             .events
@@ -432,7 +445,17 @@ mod tests {
             .unwrap();
         assert_eq!(transition.op_index, 2);
         assert_eq!(transition.count, 0);
-        assert_eq!(transition.flags, SurfaceState::GPU_READ.0 << 8);
+        assert_eq!(
+            (transition.flags >> TRACE_RESOURCE_FLAG_DESIRED_ACCESS_SHIFT)
+                & TRACE_RESOURCE_FLAG_KIND_MASK,
+            SurfaceState::GPU_READ.0
+        );
+        assert_eq!(
+            (transition.flags >> TRACE_RESOURCE_FLAG_COMPLETED_ACCESS_SHIFT)
+                & TRACE_RESOURCE_FLAG_KIND_MASK,
+            0
+        );
+        assert_eq!(transition.flags & TRACE_RESOURCE_FLAG_ANONYMOUS, 0);
 
         let graph_barrier = trace
             .events

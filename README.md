@@ -81,7 +81,11 @@ golden check artifacts, so trace, plan, cost, barrier, and fallback data can be
 audited without changing the committed PPM/hash baseline. Diagnostic Compare
 Ergonomics v1 makes those generated diagnostics easier to review by adding a
 per-scene summary artifact, deterministic mismatch diff output, and a CTest for
-the host-side diagnostics helpers. Backend-Neutral Planner/Fallback Contract v1
+the host-side diagnostics helpers. Diagnostic Trace Ergonomics v2 adds decoded
+event names and flag bitfields to generated diagnostics, extends
+`diagnostics.summary.json` with aggregate profile/event/flag/stat totals, and
+adds event-context mismatch details to `diagnostics.diff.json` while keeping
+normalized C/Rust comparison strict. Backend-Neutral Planner/Fallback Contract v1
 locks the current fallback planning contract with C/Rust table-driven tests:
 safe bounded 2D fallback can stay independent and cache-visible, while
 stateful path, replace affine/path, shape, layer, 3D, no-composite, and
@@ -558,6 +562,10 @@ without changing pixel output.
 Diagnostic Artifact Ergonomics v1 also does not add scenes; it adds
 `--diag-json` and `--diag-dir` to the C/Rust vector dump tools plus
 `fgfx_golden.py check-all --diag` for generated diagnostics comparison.
+Diagnostic Trace Ergonomics v2 also keeps the 151-scene corpus unchanged; it
+adds decoded event names, pass/outcome/fallback/barrier/backend names,
+resource flag bitfields, aggregate diagnostic summaries, and event-context
+mismatch diffs for generated diagnostics artifacts.
 Ordered Frame Graph / Multi-Pass API v1 does not add scenes; it productizes the
 existing multi-pass behavior and keeps that corpus unchanged.
 The default renderer, vector dump, and SDL viewer remain on the full software
@@ -584,9 +592,12 @@ override that location. Add `--diag` to `check-all` to also emit
 `*.diag.json` files under the C/Rust artifact directories plus
 `build/golden-check/diagnostics.compare.json` and
 `build/golden-check/diagnostics.summary.json`; these diagnostics are generated
-audit artifacts and are not committed as golden files. If normalized C/Rust
-diagnostics diverge, the tool writes `build/golden-check/diagnostics.diff.json`
-with the first deterministic field-level differences before failing.
+audit artifacts and are not committed as golden files. Diagnostic events
+include decoded names and flag bitfields, while the summary includes aggregate
+profile, event-kind, flag, plan-stat, and graph-stat totals. If normalized
+C/Rust diagnostics diverge, the tool writes
+`build/golden-check/diagnostics.diff.json` with deterministic field-level
+differences plus event index/kind/pass/op context before failing.
 
 Optional SDL host vector viewer:
 

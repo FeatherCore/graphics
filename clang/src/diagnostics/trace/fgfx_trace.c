@@ -587,8 +587,10 @@ static void trace_frame_graph_hazards_for_pass(
       event.op_index = access->op_index;
       event.command_kind = access->command_kind;
       event.count = access->target_pass_index;
-      event.flags = (uint32_t)access->kind |
-                    (access->anonymous ? 0x100u : 0u);
+      event.flags = ((uint32_t)access->kind &
+                     FGFX_TRACE_RESOURCE_FLAG_KIND_MASK) |
+                    (access->anonymous ?
+                     FGFX_TRACE_RESOURCE_FLAG_ANONYMOUS : 0u);
       trace_push(buffer, &event);
     }
 
@@ -608,8 +610,10 @@ static void trace_frame_graph_hazards_for_pass(
       event.op_index = hazard->op_index;
       event.command_kind = hazard->command_kind;
       event.count = hazard->target_pass_index;
-      event.flags = (uint32_t)hazard->kind |
-                    (hazard->anonymous ? 0x100u : 0u);
+      event.flags = ((uint32_t)hazard->kind &
+                     FGFX_TRACE_RESOURCE_FLAG_KIND_MASK) |
+                    (hazard->anonymous ?
+                     FGFX_TRACE_RESOURCE_FLAG_ANONYMOUS : 0u);
       trace_push(buffer, &event);
     }
 }
@@ -645,9 +649,12 @@ static void trace_frame_graph_transitions_for_pass(
       event.count = transition->target_pass_index;
       event.command_kind = transition->barrier_count;
       event.flags =
-        (transition->anonymous ? 0x100u : 0u) |
-        ((transition->desired_access & 0xffu) << 8) |
-        ((transition->completed_access & 0xffu) << 16);
+        (transition->anonymous ?
+         FGFX_TRACE_RESOURCE_FLAG_ANONYMOUS : 0u) |
+        ((transition->desired_access & FGFX_TRACE_RESOURCE_FLAG_KIND_MASK) <<
+         FGFX_TRACE_RESOURCE_FLAG_DESIRED_ACCESS_SHIFT) |
+        ((transition->completed_access & FGFX_TRACE_RESOURCE_FLAG_KIND_MASK) <<
+         FGFX_TRACE_RESOURCE_FLAG_COMPLETED_ACCESS_SHIFT);
       trace_push(buffer, &event);
 
       for (j = 0; j < transition->barrier_count; j++)

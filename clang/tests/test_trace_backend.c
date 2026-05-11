@@ -546,18 +546,28 @@ static void test_trace_backend_records_frame_graph_plan(void)
     assert(source_access != NULL);
     assert(source_access->command_kind == FGFX_CMD_BLIT);
     assert(source_access->count == 0u);
-    assert(source_access->flags == FGFX_FRAME_GRAPH_ACCESS_SOURCE_READ);
+    assert((source_access->flags & FGFX_TRACE_RESOURCE_FLAG_KIND_MASK) ==
+           FGFX_TRACE_RESOURCE_ACCESS_SOURCE_READ);
+    assert((source_access->flags & FGFX_TRACE_RESOURCE_FLAG_ANONYMOUS) == 0u);
 
     assert(hazard != NULL);
     assert(hazard->command_kind == FGFX_CMD_BLIT);
     assert(hazard->count == 0u);
-    assert(hazard->flags == FGFX_FRAME_GRAPH_HAZARD_STALE_GENERATION);
+    assert((hazard->flags & FGFX_TRACE_RESOURCE_FLAG_KIND_MASK) ==
+           FGFX_TRACE_RESOURCE_HAZARD_STALE_GENERATION);
+    assert((hazard->flags & FGFX_TRACE_RESOURCE_FLAG_ANONYMOUS) == 0u);
 
     assert(transition != NULL);
     assert(transition->pass_index == 0u);
     assert(transition->count == 0u);
     assert(transition->command_kind == 1u);
-    assert(transition->flags == (FGFX_SURFACE_GPU_READ << 8));
+    assert(((transition->flags >>
+             FGFX_TRACE_RESOURCE_FLAG_DESIRED_ACCESS_SHIFT) &
+            FGFX_TRACE_RESOURCE_FLAG_KIND_MASK) == FGFX_SURFACE_GPU_READ);
+    assert(((transition->flags >>
+             FGFX_TRACE_RESOURCE_FLAG_COMPLETED_ACCESS_SHIFT) &
+            FGFX_TRACE_RESOURCE_FLAG_KIND_MASK) == 0u);
+    assert((transition->flags & FGFX_TRACE_RESOURCE_FLAG_ANONYMOUS) == 0u);
 
     assert(graph_barrier != NULL);
     assert(graph_barrier->pass_index == 0u);

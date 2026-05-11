@@ -18,6 +18,19 @@ pub const TRACE_PASS_FLAG_LAYER_FALLBACK: u32 = 1 << 5;
 pub const TRACE_FALLBACK_CACHE_HINT_MASK: u32 = 0xff;
 pub const TRACE_FALLBACK_CACHE_KEY_STABLE: u32 = 1 << 8;
 
+pub const TRACE_RESOURCE_FLAG_KIND_MASK: u32 = 0xff;
+pub const TRACE_RESOURCE_FLAG_ANONYMOUS: u32 = 1 << 8;
+pub const TRACE_RESOURCE_FLAG_DESIRED_ACCESS_SHIFT: u32 = 16;
+pub const TRACE_RESOURCE_FLAG_COMPLETED_ACCESS_SHIFT: u32 = 24;
+
+pub const TRACE_RESOURCE_ACCESS_TARGET_WRITE: u32 = 0;
+pub const TRACE_RESOURCE_ACCESS_SOURCE_READ: u32 = 1;
+
+pub const TRACE_RESOURCE_HAZARD_SAME_PASS_FEEDBACK: u32 = 0;
+pub const TRACE_RESOURCE_HAZARD_FUTURE_PASS_READ: u32 = 1;
+pub const TRACE_RESOURCE_HAZARD_STALE_GENERATION: u32 = 2;
+pub const TRACE_RESOURCE_HAZARD_OVERFLOW: u32 = 3;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TraceEventKind {
     FrameBegin,
@@ -425,17 +438,17 @@ fn pass_flags(pass: &RenderPass, plan: &FramePlan) -> u32 {
 
 fn trace_access_kind_flag(kind: FrameGraphAccessKind) -> u32 {
     match kind {
-        FrameGraphAccessKind::TargetWrite => 0,
-        FrameGraphAccessKind::SourceRead => 1,
+        FrameGraphAccessKind::TargetWrite => TRACE_RESOURCE_ACCESS_TARGET_WRITE,
+        FrameGraphAccessKind::SourceRead => TRACE_RESOURCE_ACCESS_SOURCE_READ,
     }
 }
 
 fn trace_hazard_kind_flag(kind: FrameGraphHazardKind) -> u32 {
     match kind {
-        FrameGraphHazardKind::SamePassFeedback => 0,
-        FrameGraphHazardKind::FuturePassRead => 1,
-        FrameGraphHazardKind::StaleGeneration => 2,
-        FrameGraphHazardKind::Overflow => 3,
+        FrameGraphHazardKind::SamePassFeedback => TRACE_RESOURCE_HAZARD_SAME_PASS_FEEDBACK,
+        FrameGraphHazardKind::FuturePassRead => TRACE_RESOURCE_HAZARD_FUTURE_PASS_READ,
+        FrameGraphHazardKind::StaleGeneration => TRACE_RESOURCE_HAZARD_STALE_GENERATION,
+        FrameGraphHazardKind::Overflow => TRACE_RESOURCE_HAZARD_OVERFLOW,
     }
 }
 
@@ -451,8 +464,12 @@ fn trace_frame_graph_hazards(pass_index: u32, graph_plan: &FrameGraphPlan, trace
         event.op_index = access.op_index;
         event.command_kind = access.command_kind;
         event.count = access.target_pass_index.unwrap_or(u32::MAX);
-        event.flags =
-            trace_access_kind_flag(access.kind) | if access.anonymous { 0x100 } else { 0 };
+        event.flags = (trace_access_kind_flag(access.kind) & TRACE_RESOURCE_FLAG_KIND_MASK)
+            | if access.anonymous {
+                TRACE_RESOURCE_FLAG_ANONYMOUS
+            } else {
+                0
+            };
         trace.push(event);
     }
 
@@ -467,8 +484,12 @@ fn trace_frame_graph_hazards(pass_index: u32, graph_plan: &FrameGraphPlan, trace
         event.op_index = hazard.op_index;
         event.command_kind = hazard.command_kind;
         event.count = hazard.target_pass_index;
-        event.flags =
-            trace_hazard_kind_flag(hazard.kind) | if hazard.anonymous { 0x100 } else { 0 };
+        event.flags = (trace_hazard_kind_flag(hazard.kind) & TRACE_RESOURCE_FLAG_KIND_MASK)
+            | if hazard.anonymous {
+                TRACE_RESOURCE_FLAG_ANONYMOUS
+            } else {
+                0
+            };
         trace.push(event);
     }
 }
@@ -489,9 +510,14 @@ fn trace_frame_graph_transitions(
         event.op_index = transition.access_index;
         event.count = transition.target_pass_index.unwrap_or(u32::MAX);
         event.command_kind = transition.barrier_count;
-        event.flags = (if transition.anonymous { 0x100 } else { 0 })
-            | ((transition.desired_access.0 & 0xff) << 8)
-            | ((transition.completed_access.0 & 0xff) << 16);
+        event.flags = (if transition.anonymous {
+            TRACE_RESOURCE_FLAG_ANONYMOUS
+        } else {
+            0
+        }) | ((transition.desired_access.0 & TRACE_RESOURCE_FLAG_KIND_MASK)
+            << TRACE_RESOURCE_FLAG_DESIRED_ACCESS_SHIFT)
+            | ((transition.completed_access.0 & TRACE_RESOURCE_FLAG_KIND_MASK)
+                << TRACE_RESOURCE_FLAG_COMPLETED_ACCESS_SHIFT);
         trace.push(event);
 
         for barrier_index in transition.barrier_first
