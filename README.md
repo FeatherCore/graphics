@@ -89,9 +89,13 @@ mesh/material stencil-alpha interlock, and vertex-array material feedback.
 Software Oracle Vector Coverage v7 adds six more edge vectors for multipass
 line/path/stroke feedback, A8/RGB565 render-target feedback, indexed
 vertex-array material cull/depth behavior, normal-matrix alpha layers, and
-stencil texture feedback. The latest verified gate is C 15/15, Rust workspace
-248 tests, `check-all` 127 scenes, and `check-all --diag` 127
-normalized diagnostic artifacts.
+stencil texture feedback. Hardware-Shaped Backend Freeze Docs v1 pauses
+further Blitter2D and Nema-like implementation, hardening, and capability
+expansion until a concrete chip/IP target is selected; the existing encoders
+remain historical protocol-validation scaffolds only, with no real submit,
+SDK dependency, register emulator, or chip-specific caps in the current track.
+The latest verified gate is C 15/15, Rust workspace 248 tests, `check-all`
+127 scenes, and `check-all --diag` 127 normalized diagnostic artifacts.
 
 `tests/vectors/**/*.json` is the shared correctness source. The build uses
 `tools/fgfx_vector_codegen.py` to generate Clang/C and Rust tests from the same

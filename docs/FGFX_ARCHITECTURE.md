@@ -1868,7 +1868,9 @@ current hardware boundary:
   DMA2D-like blitter encoder exists
   NemaGFX-like 2D command-list encoder exists
   no backend is allowed to claim support for semantics it cannot encode
-  these hardware-shaped encoders are validation scaffolds only
+  these hardware-shaped encoders are frozen validation scaffolds only
+  no further Blitter2D or Nema-like implementation/hardening happens until a
+  concrete chip/IP target is selected
   no real hardware submit, SDK dependency, or register emulator is active yet
 ```
 
@@ -1895,16 +1897,28 @@ Near-term execution order:
    - keep graph hazard and graph barrier plans declarative and auditable
    - preserve ordered graph semantics until a scheduler is explicitly added
 
-4. Backend contract hardening follow-up
-   - use Trace, Blitter2D, and Nema-like encoders as protocol validation tools
+4. Backend-neutral planner/fallback follow-up
+   - tighten software-oracle fallback and planner behavior without touching
+     chip-shaped encoders
    - keep unsupported work explicit, not silent success
-   - defer real hardware and register-emulator work until the software oracle
-     and planner contract remain stable under broader vectors
+   - keep Trace diagnostics active as the backend-neutral audit path
 
 5. Golden/vector coverage expansion for remaining edge cases
    - add targeted vectors for uncovered public state and command combinations
    - keep strict PPM/RGBA hash comparison
    - require check-all artifacts for every correctness-changing stage
+```
+
+Paused future chip-adaptation track:
+
+```text
+hardware-shaped backend work:
+  Blitter2D and Nema-like encoders remain in the tree as historical validation
+  scaffolds and baseline tests
+  no new capability hardening, SDK binding, submit path, register emulator, or
+  chip-specific caps are added before a concrete target chip/IP is chosen
+  future backend work should start from that target's documented capabilities
+  and then revalidate against the software oracle and shared vectors
 ```
 
 Active plan branches:
