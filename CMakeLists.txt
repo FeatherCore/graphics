@@ -26,6 +26,9 @@ add_library(fgfx STATIC
   clang/src/core/fgfx_planner_dirty.c
   clang/src/core/fgfx_planner_pass.c
   clang/src/core/fgfx_resource.c
+  clang/src/core/fgfx_resource_cache.c
+  clang/src/core/fgfx_surface_state.c
+  clang/src/core/fgfx_text.c
   clang/src/backends/soft/fgfx_soft.c
   clang/src/backends/soft/fgfx_soft/common.c
   clang/src/backends/soft/fgfx_soft/ops2d.c
