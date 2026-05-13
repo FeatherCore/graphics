@@ -151,6 +151,17 @@ add_test(NAME fgfx_profile_check
           --check
 )
 
+add_test(NAME fgfx_coverage_convergence_check
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/fgfx_coverage_convergence_check.py"
+          --repo-root "${CMAKE_CURRENT_SOURCE_DIR}"
+          --input tests/vectors
+          --manifest tests/golden/manifest.json
+          --summary-json "${CMAKE_BINARY_DIR}/profile-check/summary.json"
+          --check
+)
+set_tests_properties(fgfx_coverage_convergence_check PROPERTIES DEPENDS fgfx_profile_check)
+
 add_test(NAME fgfx_vector_catalog
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/tools/fgfx_vector_catalog.py"
@@ -160,6 +171,24 @@ add_test(NAME fgfx_vector_catalog
           --output docs/FGFX_VECTOR_CATALOG.md
           --check
 )
+
+add_test(NAME fgfx_backend_matrix_check
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/fgfx_backend_matrix_check.py"
+          --repo-root "${CMAKE_CURRENT_SOURCE_DIR}"
+          --matrix-md docs/FGFX_BACKEND_COMPATIBILITY_MATRIX.md
+          --check
+)
+
+add_test(NAME fgfx_hardware_target_gate_check
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/fgfx_hardware_target_gate_check.py"
+          --repo-root "${CMAKE_CURRENT_SOURCE_DIR}"
+          --target-md docs/FGFX_HARDWARE_TARGET_SELECTION.md
+          --matrix-md docs/FGFX_BACKEND_COMPATIBILITY_MATRIX.md
+          --check
+)
+set_tests_properties(fgfx_hardware_target_gate_check PROPERTIES DEPENDS fgfx_backend_matrix_check)
 
 add_test(NAME fgfx_vector_codegen_audit
   COMMAND "${Python3_EXECUTABLE}"
@@ -172,6 +201,71 @@ add_test(NAME fgfx_vector_codegen_audit
 add_test(NAME fgfx_golden_diagnostics_tools
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_golden_diagnostics.py"
+)
+
+add_test(NAME fgfx_backend_scorecard_tools
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_backend_scorecard.py"
+)
+
+add_test(NAME fgfx_backend_candidate_selection_tools
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_backend_candidate_selection.py"
+)
+
+add_test(NAME fgfx_capability_rules_tools
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_capability_rules.py"
+)
+
+add_test(NAME fgfx_capability_rule_drift_tools
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_capability_rule_drift.py"
+)
+
+add_test(NAME fgfx_cost_policy_drift_tools
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_cost_policy_drift.py"
+)
+
+add_test(NAME fgfx_dry_run_encode_drift_tools
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_dry_run_encode_drift.py"
+)
+
+add_test(NAME fgfx_abstract_command_list_drift_tools
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_abstract_command_list_drift.py"
+)
+
+add_test(NAME fgfx_fallback_placement_drift_tools
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_fallback_placement_drift.py"
+)
+
+add_test(NAME fgfx_fallback_workspace_budget_drift_tools
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_fallback_workspace_budget_drift.py"
+)
+
+add_test(NAME fgfx_command_list_split_drift_tools
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_command_list_split_drift.py"
+)
+
+add_test(NAME fgfx_encode_adapter_drift_tools
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_encode_adapter_drift.py"
+)
+
+add_test(NAME fgfx_selected_execution_drift_tools
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_selected_execution_drift.py"
+)
+
+add_test(NAME fgfx_island_resource_contract_drift_tools
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_island_resource_contract_drift.py"
 )
 
 add_executable(fgfx_vector_dump clang/tools/vector_dump.c)

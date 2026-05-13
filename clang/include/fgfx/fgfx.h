@@ -1,3 +1,11 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * Public C API and ABI-stable analysis contract surface.
+ * 公共 C API 与 ABI 稳定的分析契约入口。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #ifndef FGFX_FGFX_H
 #define FGFX_FGFX_H
 
@@ -215,6 +223,7 @@ typedef enum
 
 typedef struct fgfx_resource_entry_s fgfx_resource_entry_t;
 typedef struct fgfx_resource_registry_s fgfx_resource_registry_t;
+typedef struct fgfx_resource_upload_cache_s fgfx_resource_upload_cache_t;
 
 typedef struct
 {
@@ -345,6 +354,47 @@ struct fgfx_resource_registry_s
   size_t count;
   size_t capacity;
   uint64_t next_resource_id;
+};
+
+typedef struct
+{
+  uint32_t id;
+} fgfx_upload_backend_t;
+
+typedef struct
+{
+  fgfx_upload_backend_t backend;
+  uint64_t resource_id;
+  uint64_t generation;
+  fgfx_resource_kind_t kind;
+  fgfx_format_t format;
+  uint32_t width;
+  uint32_t height;
+  uint32_t stride;
+  uint32_t prepared_access;
+  bool barrier_overflow;
+} fgfx_resource_upload_desc_t;
+
+typedef struct
+{
+  bool valid;
+  fgfx_upload_backend_t backend;
+  uint64_t handle;
+  uint64_t resource_id;
+  uint64_t generation;
+  fgfx_resource_kind_t kind;
+  fgfx_format_t format;
+  uint32_t width;
+  uint32_t height;
+  uint32_t stride;
+  uint32_t prepared_access;
+} fgfx_resource_upload_entry_t;
+
+struct fgfx_resource_upload_cache_s
+{
+  fgfx_resource_upload_entry_t *entries;
+  size_t count;
+  size_t capacity;
 };
 
 typedef struct
@@ -966,6 +1016,49 @@ typedef struct
 
 typedef struct
 {
+  uint32_t producer_pass_index;
+  uint32_t consumer_pass_index;
+  uint32_t access_index;
+  uint32_t command_kind;
+  uint64_t resource_id;
+  uint64_t generation;
+  bool anonymous;
+} fgfx_frame_graph_dependency_t;
+
+typedef struct
+{
+  fgfx_frame_graph_dependency_t *dependencies;
+  size_t dependency_count;
+  size_t dependency_capacity;
+  uint32_t *schedule;
+  size_t schedule_count;
+  size_t schedule_capacity;
+  bool dependency_overflow;
+  bool schedule_overflow;
+} fgfx_frame_graph_dependency_plan_t;
+
+typedef struct
+{
+  uint32_t pass_index;
+  uint32_t dependency_count;
+} fgfx_frame_graph_schedule_step_t;
+
+typedef struct
+{
+  fgfx_frame_graph_schedule_step_t *steps;
+  size_t step_count;
+  size_t step_capacity;
+  uint32_t *scratch;
+  size_t scratch_count;
+  size_t scratch_capacity;
+  bool dependency_overflow;
+  bool schedule_overflow;
+  bool scratch_overflow;
+  bool cycle_detected;
+} fgfx_frame_graph_schedule_plan_t;
+
+typedef struct
+{
   uint32_t pass_index;
   uint32_t access_index;
   uint32_t target_pass_index;
@@ -1103,6 +1196,983 @@ typedef struct
   size_t capacity;
   bool overflow;
 } fgfx_render_pass_plan_t;
+
+/*
+ * Command chains are analysis-only views over an already prepared frame plan.
+ * They describe the longest ordered runs that one backend role could encode;
+ * they never change renderer pass order or imply a real hardware submit.
+ *
+ * Command chain 是已准备 frame plan 上的纯分析视图，用来描述同一后端角色
+ * 理论上可连续编码的最长有序片段；它不会改变渲染 pass 顺序，也不代表真实
+ * 硬件 submit。
+ */
+typedef enum
+{
+  FGFX_COMMAND_CHAIN_NATIVE_HARDWARE = 0,
+  FGFX_COMMAND_CHAIN_SOFTWARE_FALLBACK = 1,
+  FGFX_COMMAND_CHAIN_SOFTWARE_OP = 2,
+  FGFX_COMMAND_CHAIN_UNSUPPORTED = 3
+} fgfx_command_chain_kind_t;
+
+typedef enum
+{
+  FGFX_COMMAND_CHAIN_BREAK_NONE = 0,
+  FGFX_COMMAND_CHAIN_BREAK_OUTCOME_CHANGE = 1,
+  FGFX_COMMAND_CHAIN_BREAK_FALLBACK_KIND_CHANGE = 2,
+  FGFX_COMMAND_CHAIN_BREAK_BARRIER_REQUIRED = 3,
+  FGFX_COMMAND_CHAIN_BREAK_STATE_NOT_ENCODABLE = 4,
+  FGFX_COMMAND_CHAIN_BREAK_SOFTWARE_FALLBACK = 5,
+  FGFX_COMMAND_CHAIN_BREAK_ORDERED_SOFTWARE = 6,
+  FGFX_COMMAND_CHAIN_BREAK_UNSUPPORTED = 7,
+  FGFX_COMMAND_CHAIN_BREAK_SOURCE_PLAN_OVERFLOW = 8,
+  FGFX_COMMAND_CHAIN_BREAK_CHAIN_CAPACITY_OVERFLOW = 9
+} fgfx_command_chain_break_reason_t;
+
+typedef struct
+{
+  uint32_t graph_pass_index;
+  uint32_t first_pass;
+  uint32_t pass_count;
+  uint32_t first_op;
+  uint32_t op_count;
+  fgfx_command_chain_kind_t kind;
+  fgfx_command_chain_break_reason_t break_reason;
+  fgfx_fallback_kind_t fallback;
+  uint32_t barrier_count;
+  uint32_t fallback_surface_count;
+  uint32_t synthetic_composite_count;
+  uint32_t estimated_submit_count;
+  uint32_t estimated_context_restart_count;
+  fgfx_cost_t cost;
+} fgfx_command_chain_t;
+
+typedef struct
+{
+  fgfx_command_chain_t *chains;
+  size_t count;
+  size_t capacity;
+  uint32_t native_hardware_count;
+  uint32_t software_fallback_count;
+  uint32_t software_op_count;
+  uint32_t unsupported_count;
+  uint32_t fallback_surface_count;
+  uint32_t synthetic_composite_count;
+  uint32_t estimated_submit_count;
+  uint32_t estimated_context_restart_count;
+  bool chain_overflow;
+  bool source_pass_overflow;
+} fgfx_command_chain_plan_t;
+
+typedef enum
+{
+  FGFX_COMMAND_ISLAND_BREAK_NONE = 0,
+  FGFX_COMMAND_ISLAND_BREAK_ORDERED_SOFTWARE = 1,
+  FGFX_COMMAND_ISLAND_BREAK_READBACK_REQUIRED = 2,
+  FGFX_COMMAND_ISLAND_BREAK_BARRIER_REQUIRED = 3,
+  FGFX_COMMAND_ISLAND_BREAK_UNSUPPORTED = 4,
+  FGFX_COMMAND_ISLAND_BREAK_MISSING_BRIDGE = 5,
+  FGFX_COMMAND_ISLAND_BREAK_FALLBACK_OVERFLOW = 6,
+  FGFX_COMMAND_ISLAND_BREAK_CHAIN_OVERFLOW = 7,
+  FGFX_COMMAND_ISLAND_BREAK_SOURCE_PLAN_OVERFLOW = 8,
+  FGFX_COMMAND_ISLAND_BREAK_ISLAND_CAPACITY_OVERFLOW = 9
+} fgfx_command_island_break_reason_t;
+
+typedef struct
+{
+  uint32_t graph_pass_index;
+  uint32_t first_chain;
+  uint32_t chain_count;
+  uint32_t first_pass;
+  uint32_t pass_count;
+  uint32_t first_op;
+  uint32_t op_count;
+  uint32_t native_chain_count;
+  uint32_t bridged_fallback_count;
+  uint32_t fallback_surface_count;
+  uint32_t synthetic_composite_count;
+  uint32_t barrier_count;
+  uint32_t estimated_submit_count;
+  uint32_t estimated_context_restart_count;
+  fgfx_cost_t cost;
+  fgfx_command_island_break_reason_t break_reason;
+} fgfx_command_island_t;
+
+typedef struct
+{
+  fgfx_command_island_t *islands;
+  size_t count;
+  size_t capacity;
+  uint32_t native_island_count;
+  uint32_t bridged_island_count;
+  uint32_t bridged_fallback_count;
+  uint32_t fallback_surface_count;
+  uint32_t synthetic_composite_count;
+  uint32_t barrier_count;
+  uint32_t estimated_submit_count;
+  uint32_t estimated_context_restart_count;
+  bool island_overflow;
+  bool chain_overflow;
+  bool source_plan_overflow;
+  bool fallback_surface_overflow;
+  bool synthetic_composite_overflow;
+} fgfx_command_island_plan_t;
+
+/*
+ * Islands stitch native chains across bridgeable independent software fallback
+ * metadata. They answer "could this remain one future submit unit?" while all
+ * fallback surfaces/composites remain virtual diagnostics.
+ *
+ * Island 会基于可桥接的独立软件 fallback 元数据把 native chain 串起来，回答
+ * “未来是否可作为一个 submit 单元”。fallback surface/composite 在这里仍只是
+ * 虚拟诊断数据。
+ */
+typedef enum
+{
+  FGFX_COMMAND_CHAIN_BREAK_DETAIL_NONE = 0,
+  FGFX_COMMAND_CHAIN_BREAK_DETAIL_UNSUPPORTED_OP = 1,
+  FGFX_COMMAND_CHAIN_BREAK_DETAIL_STATE_NOT_ENCODABLE = 2,
+  FGFX_COMMAND_CHAIN_BREAK_DETAIL_RESOURCE_GENERATION_MISMATCH = 3,
+  FGFX_COMMAND_CHAIN_BREAK_DETAIL_REQUIRES_CPU_READBACK = 4,
+  FGFX_COMMAND_CHAIN_BREAK_DETAIL_BARRIER_REQUIRED = 5,
+  FGFX_COMMAND_CHAIN_BREAK_DETAIL_TARGET_SWITCH = 6,
+  FGFX_COMMAND_CHAIN_BREAK_DETAIL_COMMAND_CAPACITY = 7,
+  FGFX_COMMAND_CHAIN_BREAK_DETAIL_FALLBACK_WORKSPACE_SHORTAGE = 8,
+  FGFX_COMMAND_CHAIN_BREAK_DETAIL_SEMANTIC_ORDER_DEPENDENCY = 9
+} fgfx_command_chain_break_detail_t;
+
+typedef struct
+{
+  uint32_t submit;
+  uint32_t context_restart;
+  uint32_t target_switch;
+  uint32_t resource_bind;
+  uint32_t state_change;
+  uint32_t barrier_cache_ownership;
+  uint32_t fallback_allocation;
+  uint32_t fallback_composite;
+  uint32_t command_capacity;
+} fgfx_command_chain_cost_pressure_t;
+
+typedef struct
+{
+  uint32_t max_submit;
+  uint32_t max_context_restart;
+  uint32_t max_target_switch;
+  uint32_t max_resource_bind;
+  uint32_t max_state_change;
+  uint32_t max_barrier_cache_ownership;
+  uint32_t max_fallback_allocation;
+  uint32_t max_fallback_composite;
+  uint32_t max_command_capacity;
+  bool hardware_candidate;
+  bool allow_missing_upload_handle;
+  bool allow_required_barrier;
+  bool allow_readback_risk;
+  bool allow_fallback_bridge_dependency;
+} fgfx_cost_policy_t;
+
+/*
+ * Cost policy decisions are advisory gates over neutral pressure counters.
+ * They intentionally avoid chip-specific weights until a concrete hardware
+ * target supplies an evidence bundle.
+ *
+ * Cost policy decision 只是在中性压力计数上的建议性 gate。未选择具体硬件目标
+ * 并提供证据包前，这里不写入芯片特定权重。
+ */
+typedef enum
+{
+  FGFX_COST_POLICY_REASON_NONE = 0,
+  FGFX_COST_POLICY_REASON_ROLE_EXCLUDED = 1,
+  FGFX_COST_POLICY_REASON_NOT_NATIVE = 2,
+  FGFX_COST_POLICY_REASON_NOT_SUBMIT_CANDIDATE = 3,
+  FGFX_COST_POLICY_REASON_MISSING_UPLOAD_HANDLE = 4,
+  FGFX_COST_POLICY_REASON_BARRIER_REQUIRED = 5,
+  FGFX_COST_POLICY_REASON_READBACK_RISK = 6,
+  FGFX_COST_POLICY_REASON_FALLBACK_BRIDGE_REQUIRED = 7,
+  FGFX_COST_POLICY_REASON_COST_SUBMIT = 8,
+  FGFX_COST_POLICY_REASON_COST_CONTEXT_RESTART = 9,
+  FGFX_COST_POLICY_REASON_COST_TARGET_SWITCH = 10,
+  FGFX_COST_POLICY_REASON_COST_RESOURCE_BIND = 11,
+  FGFX_COST_POLICY_REASON_COST_STATE_CHANGE = 12,
+  FGFX_COST_POLICY_REASON_COST_BARRIER_CACHE_OWNERSHIP = 13,
+  FGFX_COST_POLICY_REASON_COST_FALLBACK_ALLOCATION = 14,
+  FGFX_COST_POLICY_REASON_COST_FALLBACK_COMPOSITE = 15,
+  FGFX_COST_POLICY_REASON_COST_COMMAND_CAPACITY = 16,
+  FGFX_COST_POLICY_REASON_READINESS_OVERFLOW = 17,
+  FGFX_COST_POLICY_REASON_RESOURCE_REQUIREMENT_OVERFLOW = 18,
+  FGFX_COST_POLICY_REASON_CHAIN_OVERFLOW = 19,
+  FGFX_COST_POLICY_REASON_SOURCE_PLAN_OVERFLOW = 20
+} fgfx_cost_policy_reason_t;
+
+typedef struct
+{
+  uint32_t chain_index;
+  uint32_t graph_pass_index;
+  bool original_submit_candidate;
+  bool accepted;
+  fgfx_cost_policy_reason_t primary_reason;
+  uint32_t reason_mask;
+  bool needs_upload_handle;
+  bool needs_barrier;
+  bool has_readback_risk;
+  bool fallback_bridgeable;
+  uint32_t resource_requirement_count;
+  fgfx_command_chain_cost_pressure_t cost_pressure;
+} fgfx_cost_policy_decision_t;
+
+typedef struct
+{
+  fgfx_cost_policy_decision_t *decisions;
+  size_t count;
+  size_t capacity;
+  uint32_t accepted_count;
+  uint32_t blocked_count;
+  uint32_t role_excluded_count;
+  uint32_t not_native_count;
+  uint32_t not_submit_candidate_count;
+  uint32_t missing_upload_handle_count;
+  uint32_t barrier_required_count;
+  uint32_t readback_risk_count;
+  uint32_t fallback_bridge_required_count;
+  uint32_t cost_submit_count;
+  uint32_t cost_context_restart_count;
+  uint32_t cost_target_switch_count;
+  uint32_t cost_resource_bind_count;
+  uint32_t cost_state_change_count;
+  uint32_t cost_barrier_cache_ownership_count;
+  uint32_t cost_fallback_allocation_count;
+  uint32_t cost_fallback_composite_count;
+  uint32_t cost_command_capacity_count;
+  uint32_t readiness_overflow_count;
+  uint32_t resource_requirement_overflow_count;
+  uint32_t chain_overflow_count;
+  uint32_t source_plan_overflow_count;
+  bool decision_overflow;
+  bool readiness_overflow;
+  bool requirement_overflow;
+  bool chain_overflow;
+  bool source_plan_overflow;
+} fgfx_cost_policy_report_t;
+
+typedef enum
+{
+  FGFX_DRY_RUN_ENCODE_SKIPPED = 0,
+  FGFX_DRY_RUN_ENCODE_ENCODED = 1,
+  FGFX_DRY_RUN_ENCODE_BLOCKED = 2
+} fgfx_dry_run_encode_status_t;
+
+typedef enum
+{
+  FGFX_DRY_RUN_ENCODE_BLOCKER_NONE = 0,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_ROLE_EXCLUDED = 1,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_NOT_NATIVE = 2,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_COST_POLICY_BLOCKED = 3,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_MISSING_UPLOAD_HANDLE = 4,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_BARRIER_REQUIRED = 5,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_READBACK_RISK = 6,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_FALLBACK_BRIDGE_REQUIRED = 7,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_CAPABILITY_BLOCKER = 8,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_RESOURCE_REQUIREMENT_BLOCKER = 9,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_COMMAND_LIST_UNAVAILABLE = 10,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_COMMAND_CAPACITY = 11,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_STATE_NOT_ENCODABLE = 12,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_UNSUPPORTED_OP = 13,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_VALIDATION_FAILED = 14,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_SOURCE_OVERFLOW = 15,
+  FGFX_DRY_RUN_ENCODE_BLOCKER_REPORT_OVERFLOW = 16
+} fgfx_dry_run_encode_blocker_t;
+
+typedef struct
+{
+  uint32_t chain_index;
+  uint32_t graph_pass_index;
+  uint32_t first_pass;
+  uint32_t pass_count;
+  uint32_t first_op;
+  uint32_t op_count;
+  fgfx_dry_run_encode_status_t status;
+  fgfx_dry_run_encode_blocker_t primary_blocker;
+  uint32_t blocker_mask;
+  bool cost_policy_accepted;
+  uint32_t cost_policy_reason_mask;
+  uint32_t capability_blocker_mask;
+  uint32_t resource_requirement_count;
+  uint32_t estimated_command_count;
+  uint32_t estimated_command_bytes;
+  fgfx_command_chain_cost_pressure_t cost_pressure;
+} fgfx_dry_run_encode_item_t;
+
+typedef struct
+{
+  fgfx_dry_run_encode_item_t *items;
+  size_t count;
+  size_t capacity;
+  uint32_t encoded_count;
+  uint32_t blocked_count;
+  uint32_t skipped_count;
+  uint32_t role_excluded_count;
+  uint32_t not_native_count;
+  uint32_t cost_policy_blocked_count;
+  uint32_t missing_upload_handle_count;
+  uint32_t barrier_required_count;
+  uint32_t readback_risk_count;
+  uint32_t fallback_bridge_required_count;
+  uint32_t capability_blocker_count;
+  uint32_t resource_requirement_blocker_count;
+  uint32_t command_list_unavailable_count;
+  uint32_t command_capacity_count;
+  uint32_t state_not_encodable_count;
+  uint32_t unsupported_op_count;
+  uint32_t validation_failed_count;
+  uint32_t source_overflow_count;
+  uint32_t report_overflow_count;
+  uint32_t estimated_command_count;
+  uint32_t estimated_command_bytes;
+  bool item_overflow;
+  bool readiness_overflow;
+  bool requirement_overflow;
+  bool capability_rule_overflow;
+  bool cost_policy_overflow;
+  bool chain_overflow;
+  bool source_plan_overflow;
+} fgfx_dry_run_encode_report_t;
+
+typedef struct
+{
+  uint32_t chain_index;
+  uint32_t graph_pass_index;
+  uint32_t first_pass;
+  uint32_t pass_count;
+  uint32_t first_op;
+  uint32_t op_count;
+  fgfx_command_chain_kind_t kind;
+  fgfx_command_chain_break_reason_t break_reason;
+  fgfx_command_chain_break_detail_t break_detail;
+  bool needs_gpu_read_resource;
+  bool needs_gpu_write_target;
+  bool needs_upload_handle;
+  bool needs_barrier;
+  bool has_readback_risk;
+  bool fallback_bridgeable;
+  bool submit_candidate;
+  fgfx_command_chain_cost_pressure_t cost_pressure;
+} fgfx_command_chain_readiness_t;
+
+typedef struct
+{
+  fgfx_command_chain_readiness_t *items;
+  size_t count;
+  size_t capacity;
+  uint32_t submit_candidate_count;
+  uint32_t fallback_bridgeable_count;
+  uint32_t needs_gpu_read_resource_count;
+  uint32_t needs_gpu_write_target_count;
+  uint32_t needs_upload_handle_count;
+  uint32_t needs_barrier_count;
+  uint32_t readback_risk_count;
+  uint32_t unsupported_break_count;
+  uint32_t command_capacity_pressure_count;
+  bool readiness_overflow;
+  bool chain_overflow;
+  bool source_plan_overflow;
+} fgfx_command_chain_readiness_plan_t;
+
+/*
+ * Resource requirements and island contracts summarize future GPU ownership
+ * preconditions. Upload handles are represented as requirements only; no upload,
+ * allocation, cache operation, or backend submit happens through these structs.
+ *
+ * Resource requirement 与 island contract 汇总未来 GPU 所有权前置条件。upload
+ * handle 只作为需求记录；这些结构不会执行上传、分配、缓存操作或后端 submit。
+ */
+typedef enum
+{
+  FGFX_RESOURCE_REQUIREMENT_GPU_READ_RESOURCE = 0,
+  FGFX_RESOURCE_REQUIREMENT_GPU_WRITE_TARGET = 1,
+  FGFX_RESOURCE_REQUIREMENT_UPLOAD_HANDLE = 2,
+  FGFX_RESOURCE_REQUIREMENT_BARRIER = 3,
+  FGFX_RESOURCE_REQUIREMENT_FALLBACK_SURFACE = 4,
+  FGFX_RESOURCE_REQUIREMENT_SYNTHETIC_COMPOSITE = 5,
+  FGFX_RESOURCE_REQUIREMENT_READBACK_RISK = 6
+} fgfx_resource_requirement_kind_t;
+
+typedef struct
+{
+  uint32_t chain_index;
+  uint32_t island_index;
+  uint32_t graph_pass_index;
+  uint32_t pass_index;
+  uint32_t op_index;
+  uint32_t command_kind;
+  fgfx_resource_requirement_kind_t kind;
+  uint64_t resource_id;
+  uint64_t generation;
+  bool anonymous;
+  uint32_t desired_access;
+  uint32_t completed_access;
+  uint32_t barrier_count;
+  uint32_t fallback_surface_count;
+  uint32_t synthetic_composite_count;
+} fgfx_resource_requirement_t;
+
+typedef struct
+{
+  fgfx_resource_requirement_t *items;
+  size_t count;
+  size_t capacity;
+  uint32_t gpu_read_resource_count;
+  uint32_t gpu_write_target_count;
+  uint32_t upload_handle_count;
+  uint32_t barrier_count;
+  uint32_t fallback_surface_count;
+  uint32_t synthetic_composite_count;
+  uint32_t readback_risk_count;
+  uint32_t anonymous_count;
+  bool requirement_overflow;
+  bool readiness_overflow;
+  bool chain_overflow;
+  bool source_plan_overflow;
+  bool fallback_surface_overflow;
+  bool synthetic_composite_overflow;
+} fgfx_resource_requirement_manifest_t;
+
+typedef enum
+{
+  FGFX_COMMAND_ISLAND_CONTRACT_BLOCKER_NONE = 0,
+  FGFX_COMMAND_ISLAND_CONTRACT_BLOCKER_MISSING_UPLOAD_HANDLE = 1,
+  FGFX_COMMAND_ISLAND_CONTRACT_BLOCKER_BARRIER_REQUIRED = 2,
+  FGFX_COMMAND_ISLAND_CONTRACT_BLOCKER_READBACK_RISK = 3,
+  FGFX_COMMAND_ISLAND_CONTRACT_BLOCKER_MISSING_FALLBACK_BRIDGE = 4,
+  FGFX_COMMAND_ISLAND_CONTRACT_BLOCKER_FALLBACK_BRIDGE_OVERFLOW = 5,
+  FGFX_COMMAND_ISLAND_CONTRACT_BLOCKER_REQUIREMENT_OVERFLOW = 6,
+  FGFX_COMMAND_ISLAND_CONTRACT_BLOCKER_ISLAND_OVERFLOW = 7,
+  FGFX_COMMAND_ISLAND_CONTRACT_BLOCKER_CHAIN_OVERFLOW = 8,
+  FGFX_COMMAND_ISLAND_CONTRACT_BLOCKER_SOURCE_PLAN_OVERFLOW = 9,
+  FGFX_COMMAND_ISLAND_CONTRACT_BLOCKER_CONTRACT_CAPACITY_OVERFLOW = 10,
+  FGFX_COMMAND_ISLAND_CONTRACT_BLOCKER_REQUIREMENT_CAPACITY_OVERFLOW = 11
+} fgfx_command_island_contract_blocker_t;
+
+typedef struct
+{
+  uint32_t source_requirement_index;
+  uint32_t island_index;
+  uint32_t chain_index;
+  uint32_t graph_pass_index;
+  uint32_t pass_index;
+  uint32_t op_index;
+  uint32_t command_kind;
+  fgfx_resource_requirement_kind_t kind;
+  uint64_t resource_id;
+  uint64_t generation;
+  bool anonymous;
+  uint32_t desired_access;
+  uint32_t completed_access;
+  uint32_t barrier_count;
+  uint32_t fallback_surface_count;
+  uint32_t synthetic_composite_count;
+} fgfx_command_island_resource_requirement_t;
+
+typedef struct
+{
+  uint32_t island_index;
+  uint32_t graph_pass_index;
+  uint32_t first_chain;
+  uint32_t chain_count;
+  uint32_t first_pass;
+  uint32_t pass_count;
+  uint32_t first_op;
+  uint32_t op_count;
+  uint32_t first_requirement;
+  uint32_t requirement_count;
+  uint32_t gpu_read_resource_count;
+  uint32_t gpu_write_target_count;
+  uint32_t upload_handle_count;
+  uint32_t barrier_count;
+  uint32_t fallback_surface_count;
+  uint32_t synthetic_composite_count;
+  uint32_t readback_risk_count;
+  uint32_t anonymous_count;
+  uint32_t blocker_mask;
+  bool bridge_satisfied;
+  bool submit_precondition_satisfied;
+} fgfx_command_island_resource_contract_t;
+
+typedef struct
+{
+  fgfx_command_island_resource_contract_t *contracts;
+  size_t count;
+  size_t capacity;
+  fgfx_command_island_resource_requirement_t *requirements;
+  size_t requirement_count;
+  size_t requirement_capacity;
+  uint32_t gpu_read_resource_count;
+  uint32_t gpu_write_target_count;
+  uint32_t upload_handle_count;
+  uint32_t barrier_count;
+  uint32_t fallback_surface_count;
+  uint32_t synthetic_composite_count;
+  uint32_t readback_risk_count;
+  uint32_t anonymous_count;
+  uint32_t bridge_satisfied_count;
+  uint32_t submit_precondition_satisfied_count;
+  uint32_t unassigned_requirement_count;
+  bool contract_overflow;
+  bool requirement_overflow;
+  bool source_requirement_overflow;
+  bool island_overflow;
+  bool chain_overflow;
+  bool source_plan_overflow;
+  bool fallback_bridge_overflow;
+} fgfx_command_island_resource_contract_plan_t;
+
+/*
+ * Abstract command lists and split segments are backend-neutral packet shapes.
+ * They are the bridge between planning diagnostics and a future adapter, not
+ * real command buffers and not a runtime backend selection mechanism.
+ *
+ * Abstract command list 与 split segment 是后端中性的包形状描述。它们连接计划
+ * 诊断和未来 adapter，不是真实命令缓冲，也不是运行时后端选择机制。
+ */
+typedef enum
+{
+  FGFX_ABSTRACT_COMMAND_PACKET_BIND_TARGET = 0,
+  FGFX_ABSTRACT_COMMAND_PACKET_BIND_RESOURCE = 1,
+  FGFX_ABSTRACT_COMMAND_PACKET_BARRIER = 2,
+  FGFX_ABSTRACT_COMMAND_PACKET_COMMAND = 3,
+  FGFX_ABSTRACT_COMMAND_PACKET_FALLBACK_SURFACE = 4,
+  FGFX_ABSTRACT_COMMAND_PACKET_FALLBACK_COMPOSITE = 5,
+  FGFX_ABSTRACT_COMMAND_PACKET_READBACK_BLOCKER = 6
+} fgfx_abstract_command_packet_kind_t;
+
+typedef enum
+{
+  FGFX_ABSTRACT_COMMAND_LIST_READY = 0,
+  FGFX_ABSTRACT_COMMAND_LIST_BLOCKED = 1,
+  FGFX_ABSTRACT_COMMAND_LIST_SKIPPED = 2
+} fgfx_abstract_command_list_status_t;
+
+typedef enum
+{
+  FGFX_ABSTRACT_COMMAND_LIST_BLOCKER_NONE = 0,
+  FGFX_ABSTRACT_COMMAND_LIST_BLOCKER_ROLE_EXCLUDED = 1,
+  FGFX_ABSTRACT_COMMAND_LIST_BLOCKER_DRY_RUN_NOT_ENCODED = 2,
+  FGFX_ABSTRACT_COMMAND_LIST_BLOCKER_MISSING_UPLOAD_HANDLE = 3,
+  FGFX_ABSTRACT_COMMAND_LIST_BLOCKER_BARRIER_REQUIRED = 4,
+  FGFX_ABSTRACT_COMMAND_LIST_BLOCKER_READBACK_RISK = 5,
+  FGFX_ABSTRACT_COMMAND_LIST_BLOCKER_FALLBACK_BRIDGE_REQUIRED = 6,
+  FGFX_ABSTRACT_COMMAND_LIST_BLOCKER_CAPABILITY_BLOCKER = 7,
+  FGFX_ABSTRACT_COMMAND_LIST_BLOCKER_RESOURCE_CONTRACT_BLOCKER = 8,
+  FGFX_ABSTRACT_COMMAND_LIST_BLOCKER_COMMAND_LIST_UNAVAILABLE = 9,
+  FGFX_ABSTRACT_COMMAND_LIST_BLOCKER_COMMAND_CAPACITY = 10,
+  FGFX_ABSTRACT_COMMAND_LIST_BLOCKER_SOURCE_OVERFLOW = 11,
+  FGFX_ABSTRACT_COMMAND_LIST_BLOCKER_LIST_CAPACITY_OVERFLOW = 12,
+  FGFX_ABSTRACT_COMMAND_LIST_BLOCKER_PACKET_CAPACITY_OVERFLOW = 13
+} fgfx_abstract_command_list_blocker_t;
+
+typedef struct
+{
+  uint32_t list_index;
+  uint32_t island_index;
+  uint32_t chain_index;
+  uint32_t graph_pass_index;
+  uint32_t pass_index;
+  uint32_t op_index;
+  uint32_t command_kind;
+  uint32_t source_requirement_index;
+  fgfx_abstract_command_packet_kind_t kind;
+  uint64_t resource_id;
+  uint64_t generation;
+  bool anonymous;
+  uint32_t desired_access;
+  uint32_t completed_access;
+} fgfx_abstract_command_packet_t;
+
+typedef struct
+{
+  uint32_t island_index;
+  uint32_t graph_pass_index;
+  uint32_t first_chain;
+  uint32_t chain_count;
+  uint32_t first_pass;
+  uint32_t pass_count;
+  uint32_t first_op;
+  uint32_t op_count;
+  uint32_t first_packet;
+  uint32_t packet_count;
+  fgfx_abstract_command_list_status_t status;
+  fgfx_abstract_command_list_blocker_t primary_blocker;
+  uint32_t blocker_mask;
+  bool ready_for_future_submit;
+  uint32_t bind_target_count;
+  uint32_t bind_resource_count;
+  uint32_t barrier_count;
+  uint32_t command_count;
+  uint32_t fallback_surface_count;
+  uint32_t fallback_composite_count;
+  uint32_t readback_blocker_count;
+  uint32_t estimated_packet_count;
+  uint32_t estimated_packet_bytes;
+} fgfx_abstract_command_list_t;
+
+typedef struct
+{
+  fgfx_abstract_command_list_t *lists;
+  size_t count;
+  size_t capacity;
+  fgfx_abstract_command_packet_t *packets;
+  size_t packet_count;
+  size_t packet_capacity;
+  uint32_t ready_count;
+  uint32_t blocked_count;
+  uint32_t skipped_count;
+  uint32_t ready_for_future_submit_count;
+  uint32_t bind_target_count;
+  uint32_t bind_resource_count;
+  uint32_t barrier_count;
+  uint32_t command_count;
+  uint32_t fallback_surface_count;
+  uint32_t fallback_composite_count;
+  uint32_t readback_blocker_count;
+  uint32_t estimated_packet_count;
+  uint32_t estimated_packet_bytes;
+  uint32_t role_excluded_count;
+  uint32_t dry_run_not_encoded_count;
+  uint32_t missing_upload_handle_count;
+  uint32_t barrier_required_count;
+  uint32_t readback_risk_count;
+  uint32_t fallback_bridge_required_count;
+  uint32_t capability_blocker_count;
+  uint32_t resource_contract_blocker_count;
+  uint32_t command_list_unavailable_count;
+  uint32_t command_capacity_count;
+  uint32_t source_overflow_count;
+  uint32_t list_capacity_overflow_count;
+  uint32_t packet_capacity_overflow_count;
+  bool list_overflow;
+  bool packet_overflow;
+  bool contract_overflow;
+  bool dry_run_overflow;
+  bool chain_overflow;
+  bool source_plan_overflow;
+} fgfx_abstract_command_list_manifest_t;
+
+typedef struct
+{
+  uint32_t max_packets;
+  uint32_t max_command_packets;
+  uint32_t max_barrier_packets;
+  uint32_t max_bind_packets;
+  uint32_t max_fallback_bridge_packets;
+  uint32_t max_estimated_bytes;
+} fgfx_command_list_capacity_policy_t;
+
+typedef enum
+{
+  FGFX_COMMAND_LIST_SPLIT_READY = 0,
+  FGFX_COMMAND_LIST_SPLIT_BLOCKED = 1,
+  FGFX_COMMAND_LIST_SPLIT_SKIPPED = 2
+} fgfx_command_list_split_status_t;
+
+typedef enum
+{
+  FGFX_COMMAND_LIST_SPLIT_REASON_NONE = 0,
+  FGFX_COMMAND_LIST_SPLIT_REASON_SOURCE_BLOCKED = 1,
+  FGFX_COMMAND_LIST_SPLIT_REASON_SOURCE_SKIPPED = 2,
+  FGFX_COMMAND_LIST_SPLIT_REASON_PACKET_CAPACITY = 3,
+  FGFX_COMMAND_LIST_SPLIT_REASON_COMMAND_CAPACITY = 4,
+  FGFX_COMMAND_LIST_SPLIT_REASON_BARRIER_CAPACITY = 5,
+  FGFX_COMMAND_LIST_SPLIT_REASON_BIND_CAPACITY = 6,
+  FGFX_COMMAND_LIST_SPLIT_REASON_FALLBACK_BRIDGE_CAPACITY = 7,
+  FGFX_COMMAND_LIST_SPLIT_REASON_BYTE_CAPACITY = 8,
+  FGFX_COMMAND_LIST_SPLIT_REASON_INVALID_POLICY = 9,
+  FGFX_COMMAND_LIST_SPLIT_REASON_SOURCE_OVERFLOW = 10,
+  FGFX_COMMAND_LIST_SPLIT_REASON_SEGMENT_CAPACITY_OVERFLOW = 11
+} fgfx_command_list_split_reason_t;
+
+typedef enum
+{
+  FGFX_COMMAND_LIST_SPLIT_BLOCKER_NONE = 0,
+  FGFX_COMMAND_LIST_SPLIT_BLOCKER_SOURCE_BLOCKED = 1,
+  FGFX_COMMAND_LIST_SPLIT_BLOCKER_SOURCE_SKIPPED = 2,
+  FGFX_COMMAND_LIST_SPLIT_BLOCKER_INVALID_POLICY = 3,
+  FGFX_COMMAND_LIST_SPLIT_BLOCKER_SOURCE_OVERFLOW = 4,
+  FGFX_COMMAND_LIST_SPLIT_BLOCKER_SEGMENT_CAPACITY_OVERFLOW = 5
+} fgfx_command_list_split_blocker_t;
+
+typedef struct
+{
+  uint32_t source_list_index;
+  uint32_t island_index;
+  uint32_t graph_pass_index;
+  uint32_t first_chain;
+  uint32_t chain_count;
+  uint32_t first_pass;
+  uint32_t pass_count;
+  uint32_t first_op;
+  uint32_t op_count;
+  uint32_t first_packet;
+  uint32_t packet_count;
+  fgfx_command_list_split_status_t status;
+  fgfx_command_list_split_reason_t split_reason;
+  fgfx_command_list_split_blocker_t primary_blocker;
+  uint32_t blocker_mask;
+  bool ready_for_future_submit;
+  uint32_t continuation_index;
+  bool rebind_target_needed;
+  bool rebind_resources_needed;
+  uint32_t bind_target_count;
+  uint32_t bind_resource_count;
+  uint32_t barrier_count;
+  uint32_t command_count;
+  uint32_t fallback_surface_count;
+  uint32_t fallback_composite_count;
+  uint32_t readback_blocker_count;
+  uint32_t estimated_packet_count;
+  uint32_t estimated_packet_bytes;
+} fgfx_command_list_split_segment_t;
+
+typedef struct
+{
+  fgfx_command_list_split_segment_t *segments;
+  size_t count;
+  size_t capacity;
+  uint32_t ready_count;
+  uint32_t blocked_count;
+  uint32_t skipped_count;
+  uint32_t ready_for_future_submit_count;
+  uint32_t split_count;
+  uint32_t continuation_count;
+  uint32_t rebind_target_count;
+  uint32_t rebind_resources_count;
+  uint32_t bind_target_count;
+  uint32_t bind_resource_count;
+  uint32_t barrier_count;
+  uint32_t command_count;
+  uint32_t fallback_surface_count;
+  uint32_t fallback_composite_count;
+  uint32_t readback_blocker_count;
+  uint32_t estimated_packet_count;
+  uint32_t estimated_packet_bytes;
+  uint32_t source_blocked_count;
+  uint32_t source_skipped_count;
+  uint32_t packet_capacity_split_count;
+  uint32_t command_capacity_split_count;
+  uint32_t barrier_capacity_split_count;
+  uint32_t bind_capacity_split_count;
+  uint32_t fallback_bridge_capacity_split_count;
+  uint32_t byte_capacity_split_count;
+  uint32_t invalid_policy_count;
+  uint32_t source_overflow_count;
+  uint32_t segment_capacity_overflow_count;
+  bool segment_overflow;
+  bool source_list_overflow;
+  bool source_packet_overflow;
+  bool source_contract_overflow;
+  bool source_dry_run_overflow;
+  bool source_chain_overflow;
+  bool source_plan_overflow;
+} fgfx_command_list_split_plan_t;
+
+typedef enum
+{
+  FGFX_ABSTRACT_ENCODE_CONTINUE = 0,
+  FGFX_ABSTRACT_ENCODE_REJECT = 1,
+  FGFX_ABSTRACT_ENCODE_UNSUPPORTED = 2
+} fgfx_abstract_encode_result_t;
+
+typedef enum
+{
+  FGFX_ENCODE_ADAPTER_ACCEPTED = 0,
+  FGFX_ENCODE_ADAPTER_BLOCKED = 1,
+  FGFX_ENCODE_ADAPTER_SKIPPED = 2
+} fgfx_encode_adapter_status_t;
+
+typedef enum
+{
+  FGFX_ENCODE_ADAPTER_BLOCKER_NONE = 0,
+  FGFX_ENCODE_ADAPTER_BLOCKER_SOURCE_BLOCKED = 1,
+  FGFX_ENCODE_ADAPTER_BLOCKER_SOURCE_SKIPPED = 2,
+  FGFX_ENCODE_ADAPTER_BLOCKER_MISSING_CALLBACK = 3,
+  FGFX_ENCODE_ADAPTER_BLOCKER_ADAPTER_REJECTED = 4,
+  FGFX_ENCODE_ADAPTER_BLOCKER_UNSUPPORTED_PACKET = 5,
+  FGFX_ENCODE_ADAPTER_BLOCKER_COMMAND_LIST_UNAVAILABLE = 6,
+  FGFX_ENCODE_ADAPTER_BLOCKER_SOURCE_OVERFLOW = 7,
+  FGFX_ENCODE_ADAPTER_BLOCKER_REPORT_CAPACITY_OVERFLOW = 8
+} fgfx_encode_adapter_blocker_t;
+
+typedef struct fgfx_abstract_encode_adapter_s fgfx_abstract_encode_adapter_t;
+
+struct fgfx_abstract_encode_adapter_s
+{
+  void *userdata;
+  bool command_list_available;
+  fgfx_abstract_encode_result_t (*segment_begin)(
+                              fgfx_abstract_encode_adapter_t *adapter,
+                              const fgfx_abstract_command_list_manifest_t
+                                *manifest,
+                              const fgfx_command_list_split_plan_t *splits,
+                              uint32_t segment_index,
+                              const fgfx_command_list_split_segment_t
+                                *segment);
+  fgfx_abstract_encode_result_t (*packet)(
+                              fgfx_abstract_encode_adapter_t *adapter,
+                              const fgfx_abstract_command_list_manifest_t
+                                *manifest,
+                              const fgfx_command_list_split_plan_t *splits,
+                              uint32_t segment_index,
+                              const fgfx_command_list_split_segment_t
+                                *segment,
+                              uint32_t packet_index,
+                              const fgfx_abstract_command_packet_t *packet);
+  fgfx_abstract_encode_result_t (*segment_end)(
+                              fgfx_abstract_encode_adapter_t *adapter,
+                              const fgfx_abstract_command_list_manifest_t
+                                *manifest,
+                              const fgfx_command_list_split_plan_t *splits,
+                              uint32_t segment_index,
+                              const fgfx_command_list_split_segment_t
+                                *segment);
+};
+
+typedef struct
+{
+  uint32_t source_list_index;
+  uint32_t segment_index;
+  uint32_t island_index;
+  uint32_t graph_pass_index;
+  uint32_t first_chain;
+  uint32_t chain_count;
+  uint32_t first_pass;
+  uint32_t pass_count;
+  uint32_t first_op;
+  uint32_t op_count;
+  uint32_t first_packet;
+  uint32_t packet_count;
+  fgfx_encode_adapter_status_t status;
+  fgfx_encode_adapter_blocker_t primary_blocker;
+  uint32_t blocker_mask;
+  bool ready_for_future_submit;
+  uint32_t continuation_index;
+  bool rebind_target_needed;
+  bool rebind_resources_needed;
+  uint32_t bind_target_count;
+  uint32_t bind_resource_count;
+  uint32_t barrier_count;
+  uint32_t command_count;
+  uint32_t fallback_surface_count;
+  uint32_t fallback_composite_count;
+  uint32_t readback_blocker_count;
+  uint32_t estimated_packet_count;
+  uint32_t estimated_packet_bytes;
+} fgfx_encode_adapter_item_t;
+
+typedef struct
+{
+  fgfx_encode_adapter_item_t *items;
+  size_t count;
+  size_t capacity;
+  uint32_t accepted_count;
+  uint32_t blocked_count;
+  uint32_t skipped_count;
+  uint32_t ready_for_future_submit_count;
+  uint32_t continuation_count;
+  uint32_t rebind_target_count;
+  uint32_t rebind_resources_count;
+  uint32_t bind_target_count;
+  uint32_t bind_resource_count;
+  uint32_t barrier_count;
+  uint32_t command_count;
+  uint32_t fallback_surface_count;
+  uint32_t fallback_composite_count;
+  uint32_t readback_blocker_count;
+  uint32_t estimated_packet_count;
+  uint32_t estimated_packet_bytes;
+  uint32_t source_blocked_count;
+  uint32_t source_skipped_count;
+  uint32_t missing_callback_count;
+  uint32_t adapter_rejected_count;
+  uint32_t unsupported_packet_count;
+  uint32_t command_list_unavailable_count;
+  uint32_t source_overflow_count;
+  uint32_t report_capacity_overflow_count;
+  bool report_overflow;
+  bool source_list_overflow;
+  bool source_packet_overflow;
+  bool source_contract_overflow;
+  bool source_dry_run_overflow;
+  bool source_chain_overflow;
+  bool source_plan_overflow;
+  bool source_split_overflow;
+} fgfx_encode_adapter_report_t;
+
+/*
+ * Capability rules explain the boolean caps decision without changing it. Keep
+ * blocker priority and bit positions aligned with the Rust implementation so
+ * generated diagnostics compare exactly.
+ *
+ * Capability rule 用来解释已有 caps 布尔判定，不改变判定结果。blocker 优先级
+ * 和 bit 位置必须与 Rust 实现保持一致，保证生成诊断可严格比较。
+ */
+typedef enum
+{
+  FGFX_CAPABILITY_BLOCKER_NONE = 0,
+  FGFX_CAPABILITY_BLOCKER_PROFILE_DISABLED = 1,
+  FGFX_CAPABILITY_BLOCKER_OP_UNSUPPORTED = 2,
+  FGFX_CAPABILITY_BLOCKER_SOURCE_FORMAT_UNSUPPORTED = 3,
+  FGFX_CAPABILITY_BLOCKER_TARGET_FORMAT_UNSUPPORTED = 4,
+  FGFX_CAPABILITY_BLOCKER_BLEND_MODE_UNSUPPORTED = 5,
+  FGFX_CAPABILITY_BLOCKER_STATE_NOT_ENCODABLE = 6,
+  FGFX_CAPABILITY_BLOCKER_RESOURCE_NOT_ENCODABLE = 7,
+  FGFX_CAPABILITY_BLOCKER_THREE_D_STATE_UNSUPPORTED = 8,
+  FGFX_CAPABILITY_BLOCKER_MATERIAL_UNSUPPORTED = 9,
+  FGFX_CAPABILITY_BLOCKER_VERTEX_LAYOUT_UNSUPPORTED = 10,
+  FGFX_CAPABILITY_BLOCKER_VALIDATION_FAILED = 11,
+  FGFX_CAPABILITY_BLOCKER_TEXTURE_FEEDBACK_UNSUPPORTED = 12,
+  FGFX_CAPABILITY_BLOCKER_COMMAND_LIST_UNAVAILABLE = 13
+} fgfx_capability_blocker_t;
+
+typedef struct
+{
+  uint32_t graph_pass_index;
+  uint32_t pass_index;
+  uint32_t op_index;
+  uint32_t command_kind;
+  fgfx_plan_outcome_t planned_outcome;
+  bool native_supported;
+  bool soft_supported;
+  bool state_command;
+  fgfx_capability_blocker_t primary_blocker;
+  uint32_t blocker_mask;
+} fgfx_capability_rule_t;
+
+typedef struct
+{
+  fgfx_capability_rule_t *rules;
+  size_t count;
+  size_t capacity;
+  uint32_t native_supported_count;
+  uint32_t soft_supported_count;
+  uint32_t state_command_count;
+  uint32_t planned_native_count;
+  uint32_t planned_software_count;
+  uint32_t planned_unsupported_count;
+  uint32_t no_blocker_count;
+  uint32_t profile_disabled_count;
+  uint32_t op_unsupported_count;
+  uint32_t source_format_unsupported_count;
+  uint32_t target_format_unsupported_count;
+  uint32_t blend_mode_unsupported_count;
+  uint32_t state_not_encodable_count;
+  uint32_t resource_not_encodable_count;
+  uint32_t three_d_state_unsupported_count;
+  uint32_t material_unsupported_count;
+  uint32_t vertex_layout_unsupported_count;
+  uint32_t validation_failed_count;
+  uint32_t texture_feedback_unsupported_count;
+  uint32_t command_list_unavailable_count;
+  bool rule_overflow;
+  bool source_pass_overflow;
+} fgfx_capability_rule_report_t;
 
 typedef enum
 {
@@ -1280,6 +2350,197 @@ typedef struct
   size_t capacity;
   bool overflow;
 } fgfx_composite_plan_t;
+
+typedef enum
+{
+  FGFX_FALLBACK_PLACEMENT_NONE = 0,
+  FGFX_FALLBACK_PLACEMENT_ORDERED_DIRECT = 1,
+  FGFX_FALLBACK_PLACEMENT_INDEPENDENT_PRERENDER = 2,
+  FGFX_FALLBACK_PLACEMENT_BRIDGED_PRERENDER = 3,
+  FGFX_FALLBACK_PLACEMENT_CACHE_REUSE_CANDIDATE = 4,
+  FGFX_FALLBACK_PLACEMENT_BLOCKED = 5
+} fgfx_fallback_placement_kind_t;
+
+typedef enum
+{
+  FGFX_FALLBACK_PLACEMENT_BLOCKER_NONE = 0,
+  FGFX_FALLBACK_PLACEMENT_BLOCKER_ROLE_EXCLUDED = 1,
+  FGFX_FALLBACK_PLACEMENT_BLOCKER_NOT_SOFTWARE_FALLBACK = 2,
+  FGFX_FALLBACK_PLACEMENT_BLOCKER_ORDERED_DEPENDENCY = 3,
+  FGFX_FALLBACK_PLACEMENT_BLOCKER_READBACK_REQUIRED = 4,
+  FGFX_FALLBACK_PLACEMENT_BLOCKER_MISSING_FALLBACK_SURFACE = 5,
+  FGFX_FALLBACK_PLACEMENT_BLOCKER_MISSING_SYNTHETIC_COMPOSITE = 6,
+  FGFX_FALLBACK_PLACEMENT_BLOCKER_BRIDGE_TARGET_MISMATCH = 7,
+  FGFX_FALLBACK_PLACEMENT_BLOCKER_WORKSPACE_CAPACITY = 8,
+  FGFX_FALLBACK_PLACEMENT_BLOCKER_BARRIER_REQUIRED = 9,
+  FGFX_FALLBACK_PLACEMENT_BLOCKER_RESOURCE_CONTRACT_BLOCKER = 10,
+  FGFX_FALLBACK_PLACEMENT_BLOCKER_ABSTRACT_LIST_NOT_READY = 11,
+  FGFX_FALLBACK_PLACEMENT_BLOCKER_SOURCE_PLAN_OVERFLOW = 12,
+  FGFX_FALLBACK_PLACEMENT_BLOCKER_PLACEMENT_CAPACITY_OVERFLOW = 13
+} fgfx_fallback_placement_blocker_t;
+
+typedef struct
+{
+  uint32_t chain_index;
+  uint32_t island_index;
+  uint32_t graph_pass_index;
+  uint32_t first_pass;
+  uint32_t pass_count;
+  uint32_t first_op;
+  uint32_t op_count;
+  fgfx_fallback_kind_t fallback;
+  uint32_t fallback_surface_index;
+  uint32_t synthetic_composite_index;
+  fgfx_fallback_cache_hint_t cache_hint;
+  bool cache_key_stable;
+  bool bridgeable;
+  bool pre_renderable;
+  bool cacheable;
+  bool preserves_island;
+  uint32_t estimated_temporary_bytes;
+  uint32_t synthetic_composite_count;
+  fgfx_fallback_placement_kind_t kind;
+  fgfx_fallback_placement_blocker_t primary_blocker;
+  uint32_t blocker_mask;
+} fgfx_fallback_placement_t;
+
+typedef struct
+{
+  fgfx_fallback_placement_t *placements;
+  size_t count;
+  size_t capacity;
+  uint32_t non_fallback_chain_count;
+  uint32_t ordered_direct_count;
+  uint32_t independent_prerender_count;
+  uint32_t bridged_prerender_count;
+  uint32_t cache_reuse_candidate_count;
+  uint32_t blocked_count;
+  uint32_t bridgeable_count;
+  uint32_t pre_renderable_count;
+  uint32_t cacheable_count;
+  uint32_t preserves_island_count;
+  uint32_t estimated_temporary_bytes;
+  uint32_t synthetic_composite_count;
+  uint32_t role_excluded_count;
+  uint32_t not_software_fallback_count;
+  uint32_t ordered_dependency_count;
+  uint32_t readback_required_count;
+  uint32_t missing_fallback_surface_count;
+  uint32_t missing_synthetic_composite_count;
+  uint32_t bridge_target_mismatch_count;
+  uint32_t workspace_capacity_count;
+  uint32_t barrier_required_count;
+  uint32_t resource_contract_blocker_count;
+  uint32_t abstract_list_not_ready_count;
+  uint32_t source_plan_overflow_count;
+  uint32_t placement_capacity_overflow_count;
+  bool placement_overflow;
+  bool source_plan_overflow;
+  bool chain_overflow;
+  bool island_overflow;
+  bool requirement_overflow;
+  bool contract_overflow;
+  bool abstract_list_overflow;
+} fgfx_fallback_placement_plan_t;
+
+typedef struct
+{
+  uint32_t max_temporary_bytes;
+  uint32_t max_synthetic_composites;
+} fgfx_fallback_workspace_budget_policy_t;
+
+typedef enum
+{
+  FGFX_FALLBACK_WORKSPACE_BUDGET_SKIPPED = 0,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_FIT = 1,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_BLOCKED = 2,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_OVER_BUDGET = 3
+} fgfx_fallback_workspace_budget_status_t;
+
+typedef enum
+{
+  FGFX_FALLBACK_WORKSPACE_BUDGET_BLOCKER_NONE = 0,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_BLOCKER_ORDERED_DIRECT = 1,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_BLOCKER_NOT_WORKSPACE_CANDIDATE = 2,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_BLOCKER_PLACEMENT_BLOCKED = 3,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_BLOCKER_TEMPORARY_BYTES = 4,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_BLOCKER_SYNTHETIC_COMPOSITES = 5,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_BLOCKER_SOURCE_PLACEMENT_OVERFLOW = 6,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_BLOCKER_SOURCE_PLAN_OVERFLOW = 7,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_BLOCKER_CHAIN_OVERFLOW = 8,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_BLOCKER_ISLAND_OVERFLOW = 9,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_BLOCKER_REQUIREMENT_OVERFLOW = 10,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_BLOCKER_CONTRACT_OVERFLOW = 11,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_BLOCKER_ABSTRACT_LIST_OVERFLOW = 12,
+  FGFX_FALLBACK_WORKSPACE_BUDGET_BLOCKER_REPORT_CAPACITY_OVERFLOW = 13
+} fgfx_fallback_workspace_budget_blocker_t;
+
+typedef struct
+{
+  uint32_t source_placement_index;
+  uint32_t chain_index;
+  uint32_t island_index;
+  uint32_t graph_pass_index;
+  uint32_t first_pass;
+  uint32_t pass_count;
+  uint32_t first_op;
+  uint32_t op_count;
+  fgfx_fallback_kind_t fallback;
+  fgfx_fallback_placement_kind_t placement_kind;
+  fgfx_fallback_placement_blocker_t placement_primary_blocker;
+  uint32_t placement_blocker_mask;
+  uint32_t fallback_surface_index;
+  uint32_t synthetic_composite_index;
+  fgfx_fallback_cache_hint_t cache_hint;
+  bool cache_key_stable;
+  bool bridgeable;
+  bool pre_renderable;
+  bool cacheable;
+  bool preserves_island;
+  uint32_t estimated_temporary_bytes;
+  uint32_t synthetic_composite_count;
+  fgfx_fallback_workspace_budget_status_t status;
+  fgfx_fallback_workspace_budget_blocker_t primary_blocker;
+  uint32_t blocker_mask;
+} fgfx_fallback_workspace_budget_item_t;
+
+typedef struct
+{
+  fgfx_fallback_workspace_budget_item_t *items;
+  size_t count;
+  size_t capacity;
+  uint32_t fit_count;
+  uint32_t blocked_count;
+  uint32_t skipped_count;
+  uint32_t over_budget_count;
+  uint32_t bridgeable_count;
+  uint32_t pre_renderable_count;
+  uint32_t cacheable_count;
+  uint32_t preserves_island_count;
+  uint32_t estimated_temporary_bytes;
+  uint32_t synthetic_composite_count;
+  uint32_t ordered_direct_count;
+  uint32_t not_workspace_candidate_count;
+  uint32_t placement_blocked_count;
+  uint32_t temporary_bytes_over_budget_count;
+  uint32_t synthetic_composite_over_budget_count;
+  uint32_t source_placement_overflow_count;
+  uint32_t source_plan_overflow_count;
+  uint32_t chain_overflow_count;
+  uint32_t island_overflow_count;
+  uint32_t requirement_overflow_count;
+  uint32_t contract_overflow_count;
+  uint32_t abstract_list_overflow_count;
+  uint32_t report_capacity_overflow_count;
+  bool report_overflow;
+  bool source_placement_overflow;
+  bool source_plan_overflow;
+  bool chain_overflow;
+  bool island_overflow;
+  bool requirement_overflow;
+  bool contract_overflow;
+  bool abstract_list_overflow;
+} fgfx_fallback_workspace_budget_report_t;
 
 typedef struct
 {
@@ -1480,6 +2741,38 @@ void fgfx_resource_entry_set_cache_policy(fgfx_resource_entry_t *entry,
                                           fgfx_cache_priority_t priority,
                                           size_t estimated_bytes,
                                           uint32_t cache_flags);
+fgfx_status_t fgfx_resource_upload_desc_from_surface(
+                                      const fgfx_upload_backend_t *backend,
+                                      fgfx_surface_t *surface,
+                                      uint32_t desired_access,
+                                      fgfx_barrier_plan_t *barriers,
+                                      fgfx_resource_upload_desc_t *desc);
+fgfx_status_t fgfx_resource_upload_desc_from_entry(
+                                      const fgfx_upload_backend_t *backend,
+                                      const fgfx_resource_entry_t *entry,
+                                      uint32_t prepared_access,
+                                      fgfx_resource_upload_desc_t *desc);
+void fgfx_resource_upload_cache_init(
+                                      fgfx_resource_upload_cache_t *cache,
+                                      fgfx_resource_upload_entry_t *entries,
+                                      size_t capacity);
+void fgfx_resource_upload_cache_clear(
+                                      fgfx_resource_upload_cache_t *cache);
+void fgfx_resource_upload_cache_invalidate_resource(
+                                      fgfx_resource_upload_cache_t *cache,
+                                      uint64_t resource_id);
+fgfx_status_t fgfx_resource_upload_cache_store(
+                                      fgfx_resource_upload_cache_t *cache,
+                                      const fgfx_resource_upload_desc_t *desc,
+                                      uint64_t handle,
+                                      fgfx_resource_upload_entry_t *entry);
+bool fgfx_resource_upload_cache_lookup(
+                                      const fgfx_resource_upload_cache_t *cache,
+                                      const fgfx_upload_backend_t *backend,
+                                      uint64_t resource_id,
+                                      uint64_t generation,
+                                      uint32_t prepared_access,
+                                      fgfx_resource_upload_entry_t *entry);
 
 void fgfx_barrier_plan_init(fgfx_barrier_plan_t *plan,
                             fgfx_barrier_op_t *ops, size_t capacity);
@@ -1807,6 +3100,30 @@ void fgfx_frame_graph_hazard_plan_init(
 fgfx_status_t fgfx_frame_graph_analyze_hazards_prepared(
                                 fgfx_frame_graph_hazard_plan_t *plan,
                                 const fgfx_frame_graph_t *graph);
+void fgfx_frame_graph_dependency_plan_init(
+                                fgfx_frame_graph_dependency_plan_t *plan,
+                                fgfx_frame_graph_dependency_t *dependencies,
+                                size_t dependency_capacity,
+                                uint32_t *schedule,
+                                size_t schedule_capacity);
+void fgfx_frame_graph_dependency_plan_clear(
+                                fgfx_frame_graph_dependency_plan_t *plan);
+fgfx_status_t fgfx_frame_graph_build_dependencies_prepared(
+                                fgfx_frame_graph_dependency_plan_t *dependencies,
+                                const fgfx_frame_graph_t *graph,
+                                const fgfx_frame_graph_hazard_plan_t *hazards);
+void fgfx_frame_graph_schedule_plan_init(
+                                fgfx_frame_graph_schedule_plan_t *plan,
+                                fgfx_frame_graph_schedule_step_t *steps,
+                                size_t step_capacity,
+                                uint32_t *scratch,
+                                size_t scratch_capacity);
+void fgfx_frame_graph_schedule_plan_clear(
+                                fgfx_frame_graph_schedule_plan_t *plan);
+fgfx_status_t fgfx_frame_graph_build_schedule_prepared(
+                                fgfx_frame_graph_schedule_plan_t *schedule,
+                                const fgfx_frame_graph_t *graph,
+                                const fgfx_frame_graph_dependency_plan_t *dependencies);
 void fgfx_frame_graph_plan_set_hazard_plan(
                                 fgfx_frame_graph_plan_t *plan,
                                 fgfx_frame_graph_hazard_plan_t *hazards);
@@ -1971,6 +3288,96 @@ void fgfx_render_pass_plan_init(fgfx_render_pass_plan_t *plan,
                                 fgfx_render_pass_t *storage,
                                 size_t capacity);
 void fgfx_render_pass_plan_clear(fgfx_render_pass_plan_t *plan);
+void fgfx_command_chain_plan_init(fgfx_command_chain_plan_t *plan,
+                                  fgfx_command_chain_t *storage,
+                                  size_t capacity);
+void fgfx_command_chain_plan_clear(fgfx_command_chain_plan_t *plan);
+void fgfx_command_island_plan_init(fgfx_command_island_plan_t *plan,
+                                   fgfx_command_island_t *storage,
+                                   size_t capacity);
+void fgfx_command_island_plan_clear(fgfx_command_island_plan_t *plan);
+void fgfx_command_chain_readiness_plan_init(
+                              fgfx_command_chain_readiness_plan_t *plan,
+                              fgfx_command_chain_readiness_t *storage,
+                              size_t capacity);
+void fgfx_command_chain_readiness_plan_clear(
+                              fgfx_command_chain_readiness_plan_t *plan);
+void fgfx_resource_requirement_manifest_init(
+                              fgfx_resource_requirement_manifest_t *manifest,
+                              fgfx_resource_requirement_t *storage,
+                              size_t capacity);
+void fgfx_resource_requirement_manifest_clear(
+                              fgfx_resource_requirement_manifest_t *manifest);
+void fgfx_command_island_resource_contract_plan_init(
+                              fgfx_command_island_resource_contract_plan_t
+                                *plan,
+                              fgfx_command_island_resource_contract_t
+                                *contract_storage,
+                              size_t contract_capacity,
+                              fgfx_command_island_resource_requirement_t
+                                *requirement_storage,
+                              size_t requirement_capacity);
+void fgfx_command_island_resource_contract_plan_clear(
+                              fgfx_command_island_resource_contract_plan_t
+                                *plan);
+void fgfx_abstract_command_list_manifest_init(
+                              fgfx_abstract_command_list_manifest_t *manifest,
+                              fgfx_abstract_command_list_t *list_storage,
+                              size_t list_capacity,
+                              fgfx_abstract_command_packet_t *packet_storage,
+                              size_t packet_capacity);
+void fgfx_abstract_command_list_manifest_clear(
+                              fgfx_abstract_command_list_manifest_t
+                                *manifest);
+fgfx_command_list_capacity_policy_t
+fgfx_command_list_capacity_policy_default_conservative(void);
+void fgfx_command_list_split_plan_init(
+                              fgfx_command_list_split_plan_t *plan,
+                              fgfx_command_list_split_segment_t *storage,
+                              size_t capacity);
+void fgfx_command_list_split_plan_clear(
+                              fgfx_command_list_split_plan_t *plan);
+void fgfx_encode_adapter_report_init(
+                              fgfx_encode_adapter_report_t *report,
+                              fgfx_encode_adapter_item_t *storage,
+                              size_t capacity);
+void fgfx_encode_adapter_report_clear(
+                              fgfx_encode_adapter_report_t *report);
+void fgfx_fallback_placement_plan_init(
+                              fgfx_fallback_placement_plan_t *plan,
+                              fgfx_fallback_placement_t *storage,
+                              size_t capacity);
+void fgfx_fallback_placement_plan_clear(
+                              fgfx_fallback_placement_plan_t *plan);
+fgfx_fallback_workspace_budget_policy_t
+fgfx_fallback_workspace_budget_policy_default_conservative(void);
+void fgfx_fallback_workspace_budget_report_init(
+                              fgfx_fallback_workspace_budget_report_t
+                                *report,
+                              fgfx_fallback_workspace_budget_item_t *storage,
+                              size_t capacity);
+void fgfx_fallback_workspace_budget_report_clear(
+                              fgfx_fallback_workspace_budget_report_t
+                                *report);
+void fgfx_capability_rule_report_init(
+                              fgfx_capability_rule_report_t *report,
+                              fgfx_capability_rule_t *storage,
+                              size_t capacity);
+void fgfx_capability_rule_report_clear(
+                              fgfx_capability_rule_report_t *report);
+fgfx_cost_policy_t fgfx_cost_policy_default_conservative(void);
+void fgfx_cost_policy_report_init(
+                              fgfx_cost_policy_report_t *report,
+                              fgfx_cost_policy_decision_t *storage,
+                              size_t capacity);
+void fgfx_cost_policy_report_clear(
+                              fgfx_cost_policy_report_t *report);
+void fgfx_dry_run_encode_report_init(
+                              fgfx_dry_run_encode_report_t *report,
+                              fgfx_dry_run_encode_item_t *storage,
+                              size_t capacity);
+void fgfx_dry_run_encode_report_clear(
+                              fgfx_dry_run_encode_report_t *report);
 void fgfx_fallback_surface_plan_init(fgfx_fallback_surface_plan_t *plan,
                                      fgfx_fallback_surface_t *storage,
                                      size_t capacity);
@@ -1990,6 +3397,102 @@ fgfx_status_t fgfx_frame_plan_build(fgfx_frame_plan_t *plan,
                                     const fgfx_surface_t *target,
                                     const fgfx_backend_t *backend,
                                     const fgfx_tile_policy_t *policy);
+fgfx_status_t fgfx_frame_plan_build_command_chains_prepared(
+                                    fgfx_command_chain_plan_t *chains,
+                                    const fgfx_frame_plan_t *plan,
+                                    const fgfx_display_list_t *list,
+                                    uint32_t graph_pass_index);
+fgfx_status_t fgfx_command_chain_plan_build_islands_prepared(
+                                    fgfx_command_island_plan_t *islands,
+                                    const fgfx_frame_plan_t *plan,
+                                    const fgfx_command_chain_plan_t *chains);
+fgfx_status_t fgfx_command_chain_plan_build_readiness_prepared(
+                              fgfx_command_chain_readiness_plan_t *readiness,
+                              const fgfx_frame_plan_t *plan,
+                              const fgfx_display_list_t *list,
+                              const fgfx_command_chain_plan_t *chains,
+                              const fgfx_command_island_plan_t *islands);
+fgfx_status_t fgfx_command_chain_plan_build_resource_requirements_prepared(
+                              fgfx_resource_requirement_manifest_t *manifest,
+                              const fgfx_frame_plan_t *plan,
+                              const fgfx_display_list_t *list,
+                              const fgfx_command_chain_plan_t *chains,
+                              const fgfx_command_island_plan_t *islands,
+                              const fgfx_command_chain_readiness_plan_t
+                                *readiness);
+fgfx_status_t fgfx_command_island_plan_build_resource_contracts_prepared(
+                              fgfx_command_island_resource_contract_plan_t
+                                *contracts,
+                              const fgfx_command_chain_plan_t *chains,
+                              const fgfx_command_island_plan_t *islands,
+                              const fgfx_resource_requirement_manifest_t
+                                *requirements);
+fgfx_status_t fgfx_command_island_plan_build_abstract_command_lists_prepared(
+                              fgfx_abstract_command_list_manifest_t
+                                *manifest,
+                              const fgfx_display_list_t *list,
+                              const fgfx_command_chain_plan_t *chains,
+                              const fgfx_command_island_plan_t *islands,
+                              const fgfx_command_island_resource_contract_plan_t
+                                *contracts,
+                              const fgfx_dry_run_encode_report_t *dry_run);
+fgfx_status_t
+fgfx_abstract_command_list_manifest_build_capacity_splits_prepared(
+                              fgfx_command_list_split_plan_t *splits,
+                              const fgfx_abstract_command_list_manifest_t
+                                *manifest,
+                              const fgfx_command_list_capacity_policy_t
+                                *policy);
+fgfx_status_t fgfx_abstract_command_list_manifest_encode_adapter_prepared(
+                              fgfx_encode_adapter_report_t *report,
+                              fgfx_abstract_encode_adapter_t *adapter,
+                              const fgfx_abstract_command_list_manifest_t
+                                *manifest,
+                              const fgfx_command_list_split_plan_t *splits);
+fgfx_status_t fgfx_command_chain_plan_build_fallback_placements_prepared(
+                              fgfx_fallback_placement_plan_t *placements,
+                              const fgfx_frame_plan_t *plan,
+                              const fgfx_command_chain_plan_t *chains,
+                              const fgfx_command_island_plan_t *islands,
+                              const fgfx_resource_requirement_manifest_t
+                                *requirements,
+                              const fgfx_command_island_resource_contract_plan_t
+                                *contracts,
+                              const fgfx_abstract_command_list_manifest_t
+                                *abstract_lists);
+fgfx_status_t fgfx_fallback_placement_plan_build_workspace_budget_prepared(
+                              fgfx_fallback_workspace_budget_report_t *report,
+                              const fgfx_fallback_workspace_budget_policy_t
+                                *policy,
+                              const fgfx_fallback_placement_plan_t
+                                *placements);
+fgfx_status_t fgfx_frame_plan_build_capability_rules_prepared(
+                              fgfx_capability_rule_report_t *report,
+                              const fgfx_frame_plan_t *plan,
+                              const fgfx_display_list_t *list,
+                              const fgfx_surface_t *target,
+                              uint32_t graph_pass_index);
+fgfx_status_t fgfx_command_chain_evaluate_cost_policy_prepared(
+                              fgfx_cost_policy_report_t *report,
+                              const fgfx_cost_policy_t *policy,
+                              const fgfx_command_chain_plan_t *chains,
+                              const fgfx_command_island_plan_t *islands,
+                              const fgfx_command_chain_readiness_plan_t
+                                *readiness,
+                              const fgfx_resource_requirement_manifest_t
+                                *requirements);
+fgfx_status_t fgfx_command_chain_dry_run_encode_prepared(
+                              fgfx_dry_run_encode_report_t *report,
+                              const fgfx_command_chain_plan_t *chains,
+                              const fgfx_command_island_plan_t *islands,
+                              const fgfx_command_chain_readiness_plan_t
+                                *readiness,
+                              const fgfx_resource_requirement_manifest_t
+                                *requirements,
+                              const fgfx_capability_rule_report_t
+                                *capability_rules,
+                              const fgfx_cost_policy_report_t
+                                *cost_policy);
 fgfx_status_t fgfx_encode_frame_plan(fgfx_plan_encoder_t *encoder,
                                      const fgfx_display_list_t *list,
                                      const fgfx_surface_t *target,

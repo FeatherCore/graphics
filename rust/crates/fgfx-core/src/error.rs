@@ -1,3 +1,9 @@
+//! FGFX source note / FGFX 源码说明:
+//! Core Rust planning/resource mirror for the C FGFX contracts.
+//! Rust 侧核心计划/资源实现，与 C FGFX 契约保持镜像。
+//! Keep comments focused on invariants; keep behavior changes covered by tests.
+//! 注释聚焦不变量；行为变更必须由测试覆盖。
+
 use std::fmt;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

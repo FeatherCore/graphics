@@ -1,3 +1,9 @@
+//! FGFX source note / FGFX 源码说明:
+//! Rust software oracle renderer and generated-vector test surface.
+//! Rust 软件 oracle 渲染器及生成 vector 测试入口。
+//! Keep comments focused on invariants; keep behavior changes covered by tests.
+//! 注释聚焦不变量；行为变更必须由测试覆盖。
+
 use super::fallback::CacheStoreResult;
 use super::frame_graph::{
     add_graph_barrier_stats, add_hazard_stats, add_pass_plan_stats, add_plan_graph_barrier_stats,
@@ -1023,8 +1029,7 @@ impl SoftBackend {
         graph.stats.pass_count = graph.passes.len() as u32;
 
         for index in 0..graph.passes.len() {
-            if graph.passes[index].prepare.is_some() {
-                let mut prepare = graph.passes[index].prepare.take().unwrap();
+            if let Some(mut prepare) = graph.passes[index].prepare.take() {
                 if let Err(err) = prepare(&mut graph.passes[index]) {
                     graph.passes[index].prepare = Some(prepare);
                     graph.stats.validation_failure_count += 1;
@@ -1065,8 +1070,7 @@ impl SoftBackend {
                 graph.stats.generation_sync_count += 1;
             }
 
-            if graph.passes[index].complete.is_some() {
-                let mut complete = graph.passes[index].complete.take().unwrap();
+            if let Some(mut complete) = graph.passes[index].complete.take() {
                 if let Err(err) = complete(&mut graph.passes[index]) {
                     graph.passes[index].complete = Some(complete);
                     return Err(err);
@@ -1110,8 +1114,7 @@ impl SoftBackend {
         };
 
         for index in 0..graph.passes.len() {
-            if graph.passes[index].prepare.is_some() {
-                let mut prepare = graph.passes[index].prepare.take().unwrap();
+            if let Some(mut prepare) = graph.passes[index].prepare.take() {
                 if let Err(err) = prepare(&mut graph.passes[index]) {
                     graph.passes[index].prepare = Some(prepare);
                     graph.stats.validation_failure_count += 1;
@@ -1174,8 +1177,7 @@ impl SoftBackend {
                 graph_plan.stats.generation_sync_count += 1;
             }
 
-            if graph.passes[index].complete.is_some() {
-                let mut complete = graph.passes[index].complete.take().unwrap();
+            if let Some(mut complete) = graph.passes[index].complete.take() {
                 if let Err(err) = complete(&mut graph.passes[index]) {
                     graph.passes[index].complete = Some(complete);
                     return Err(err);

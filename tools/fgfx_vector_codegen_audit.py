@@ -20,6 +20,9 @@ C_FORBIDDEN = (
 
 
 def run_codegen(root: Path, lang: str, input_dir: Path, output: Path) -> None:
+    # 中文：audit 先重新生成代码，避免只检查过期的 build 产物。
+    # EN: The audit regenerates code first so it does not inspect stale build
+    #     artifacts.
     subprocess.run(
         [
             sys.executable,
@@ -36,6 +39,9 @@ def run_codegen(root: Path, lang: str, input_dir: Path, output: Path) -> None:
 
 
 def assert_absent(path: Path, tokens: tuple[str, ...]) -> None:
+    # 中文：禁止生成代码直接构造内部 command 类型，必须走 public helper 路径。
+    # EN: Generated code must not construct internal command types directly; it
+    #     must use public helper paths.
     text = path.read_text(encoding="utf-8")
     for token in tokens:
         if token in text:

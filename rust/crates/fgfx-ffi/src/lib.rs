@@ -1,3 +1,9 @@
+//! FGFX source note / FGFX 源码说明:
+//! FFI boundary placeholder; keep Rust/C contracts explicit here.
+//! FFI 边界占位；这里必须明确 Rust/C 契约。
+//! Keep comments focused on invariants; keep behavior changes covered by tests.
+//! 注释聚焦不变量；行为变更必须由测试覆盖。
+
 //! Placeholder crate for the future Rust/Clang ABI boundary.
 //!
 //! v0 keeps the Clang/C implementation and Rust implementation independent while

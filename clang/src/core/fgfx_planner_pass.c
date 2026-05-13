@@ -1,3 +1,11 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * Core FGFX planning/resource implementation shared by all backends.
+ * 所有后端共享的 FGFX 核心计划与资源实现。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #include "fgfx_planner_internal.h"
 
 #include <limits.h>
@@ -1074,6 +1082,621 @@ static bool fgfx_command_supported_by_caps(const fgfx_command_t *cmd,
   return false;
 }
 
+static void fgfx_capability_rule_add_blocker(fgfx_capability_rule_t *rule,
+                                             fgfx_capability_blocker_t blocker)
+{
+  if (rule == NULL || blocker == FGFX_CAPABILITY_BLOCKER_NONE)
+    {
+      return;
+    }
+
+  if (rule->primary_blocker == FGFX_CAPABILITY_BLOCKER_NONE)
+    {
+      rule->primary_blocker = blocker;
+    }
+  rule->blocker_mask |= 1u << (uint32_t)blocker;
+}
+
+static bool fgfx_capability_state_command_encodable(
+                                      const fgfx_command_t *cmd,
+                                      const fgfx_caps_t *caps)
+{
+  if (cmd == NULL || caps == NULL)
+    {
+      return false;
+    }
+
+  switch (cmd->kind)
+    {
+      case FGFX_CMD_PUSH_STATE:
+      case FGFX_CMD_POP_STATE:
+      case FGFX_CMD_RESET_TRANSFORM:
+        return true;
+      case FGFX_CMD_CLIP_RECT:
+        return caps->clip;
+      case FGFX_CMD_SET_TRANSFORM:
+      case FGFX_CMD_CONCAT_TRANSFORM:
+        return fgfx_transform2d_is_identity(cmd->u.transform.transform) ||
+               caps->transform_2d;
+      case FGFX_CMD_SET_OPACITY:
+        return cmd->u.set_opacity.opacity == 255u || caps->opacity;
+      case FGFX_CMD_BEGIN_LAYER:
+      case FGFX_CMD_END_LAYER:
+        return caps->layer;
+      default:
+        return false;
+    }
+}
+
+static bool fgfx_command_is_3d_draw(const fgfx_command_t *cmd)
+{
+  if (cmd == NULL)
+    {
+      return false;
+    }
+
+  switch (cmd->kind)
+    {
+      case FGFX_CMD_DRAW_VERTICES:
+      case FGFX_CMD_DRAW_MESH:
+      case FGFX_CMD_DRAW_VERTICES_MATERIAL:
+      case FGFX_CMD_DRAW_MESH_MATERIAL:
+      case FGFX_CMD_DRAW_VERTICES_TRANSFORM:
+      case FGFX_CMD_DRAW_MESH_TRANSFORM:
+      case FGFX_CMD_DRAW_VERTICES_MATERIAL_TRANSFORM:
+      case FGFX_CMD_DRAW_MESH_MATERIAL_TRANSFORM:
+      case FGFX_CMD_DRAW_VERTEX_ARRAY:
+      case FGFX_CMD_DRAW_VERTEX_ARRAY_MATERIAL:
+      case FGFX_CMD_DRAW_VERTEX_ARRAY_TRANSFORM:
+      case FGFX_CMD_DRAW_VERTEX_ARRAY_MATERIAL_TRANSFORM:
+        return true;
+      default:
+        return false;
+    }
+}
+
+static void fgfx_capability_rule_add_2d_blockers(
+                                      fgfx_capability_rule_t *rule,
+                                      const fgfx_command_t *cmd,
+                                      const fgfx_caps_t *caps)
+{
+  bool missing_op = false;
+
+  if (!caps->profile_2d)
+    {
+      fgfx_capability_rule_add_blocker(
+          rule, FGFX_CAPABILITY_BLOCKER_PROFILE_DISABLED);
+    }
+
+  switch (cmd->kind)
+    {
+      case FGFX_CMD_CLEAR:
+        missing_op = !caps->clear;
+        break;
+      case FGFX_CMD_FILL_RECT:
+        missing_op = !caps->fill_rect;
+        break;
+      case FGFX_CMD_STROKE_RECT:
+        missing_op = !caps->stroke_rect;
+        break;
+      case FGFX_CMD_STROKE_RECT_STYLED:
+        missing_op = !caps->stroke_rect || !caps->stroke_style ||
+                     (fgfx_stroke_style_has_dash(
+                        &cmd->u.stroke_rect_styled.style) &&
+                      !caps->dash_stroke);
+        break;
+      case FGFX_CMD_FILL_ROUNDED_RECT:
+      case FGFX_CMD_STROKE_ROUNDED_RECT:
+        missing_op = !caps->rounded_rect;
+        break;
+      case FGFX_CMD_FILL_ROUNDED_RECT_RADII:
+        missing_op = !caps->rounded_rect || !caps->corner_radii;
+        break;
+      case FGFX_CMD_STROKE_ROUNDED_RECT_RADII:
+        missing_op = !caps->rounded_rect || !caps->corner_radii ||
+                     !caps->stroke_style ||
+                     (fgfx_stroke_style_has_dash(
+                        &cmd->u.stroke_rounded_rect_radii.style) &&
+                      !caps->dash_stroke);
+        break;
+      case FGFX_CMD_FILL_ELLIPSE:
+      case FGFX_CMD_STROKE_ELLIPSE:
+        missing_op = !caps->ellipse;
+        break;
+      case FGFX_CMD_STROKE_ELLIPSE_STYLED:
+        missing_op = !caps->ellipse || !caps->stroke_style ||
+                     (fgfx_stroke_style_has_dash(
+                        &cmd->u.stroke_ellipse_styled.style) &&
+                      !caps->dash_stroke);
+        break;
+      case FGFX_CMD_LINE:
+        missing_op = !caps->line;
+        break;
+      case FGFX_CMD_LINE_STYLED:
+        missing_op = !caps->line || !caps->stroke_style ||
+                     (fgfx_stroke_style_has_dash(&cmd->u.line_styled.style) &&
+                      !caps->dash_stroke);
+        break;
+      case FGFX_CMD_BLIT:
+        missing_op = !caps->blit ||
+                     ((cmd->u.blit.src_rect.w != cmd->u.blit.dst_rect.w ||
+                       cmd->u.blit.src_rect.h != cmd->u.blit.dst_rect.h) &&
+                      !caps->blit_scale) ||
+                     (cmd->u.blit.filter == FGFX_FILTER_NEAREST ?
+                        !caps->filter_nearest : !caps->filter_bilinear);
+        break;
+      case FGFX_CMD_BLIT_AFFINE:
+        missing_op = !caps->blit || !caps->blit_affine ||
+                     (cmd->u.blit_affine.filter == FGFX_FILTER_NEAREST ?
+                        !caps->filter_nearest : !caps->filter_bilinear);
+        break;
+      case FGFX_CMD_GRADIENT_RECT:
+        missing_op = !caps->gradient;
+        break;
+      case FGFX_CMD_MASK_BLEND:
+        missing_op = !caps->mask;
+        break;
+      case FGFX_CMD_FILL_PATH:
+      case FGFX_CMD_STROKE_PATH:
+        missing_op = !caps->path;
+        break;
+      case FGFX_CMD_STROKE_PATH_STYLED:
+        missing_op = !caps->path || !caps->stroke_style ||
+                     (fgfx_stroke_style_has_dash(
+                        &cmd->u.stroke_path_styled.style) &&
+                      !caps->dash_stroke);
+        break;
+      default:
+        break;
+    }
+
+  if (missing_op)
+    {
+      fgfx_capability_rule_add_blocker(
+          rule, FGFX_CAPABILITY_BLOCKER_OP_UNSUPPORTED);
+    }
+}
+
+static void fgfx_capability_rule_add_3d_state_blockers(
+                                      fgfx_capability_rule_t *rule,
+                                      const fgfx_3d_state_t *state,
+                                      const fgfx_caps_t *caps)
+{
+  if (state == NULL)
+    {
+      return;
+    }
+
+  if ((!fgfx_viewport_state_is_default(state) && !caps->viewport_3d) ||
+      (state->depth_clip_mode != FGFX_DEPTH_CLIP_MODE_CANONICAL &&
+       !caps->depth_clip_mode_3d) ||
+      (!fgfx_sampler_is_default(&state->sampler) &&
+       !caps->sampler_state_3d) ||
+      ((state->stencil.enabled || state->depth_write ||
+        state->depth_func != FGFX_DEPTH_ALWAYS) && !caps->depth_stencil))
+    {
+      fgfx_capability_rule_add_blocker(
+          rule, FGFX_CAPABILITY_BLOCKER_THREE_D_STATE_UNSUPPORTED);
+    }
+}
+
+static void fgfx_capability_rule_add_material_blockers(
+                                      fgfx_capability_rule_t *rule,
+                                      const fgfx_material_t *material,
+                                      const fgfx_3d_state_t *state,
+                                      const fgfx_caps_t *caps)
+{
+  if (material == NULL)
+    {
+      fgfx_capability_rule_add_blocker(
+          rule, FGFX_CAPABILITY_BLOCKER_VALIDATION_FAILED);
+      return;
+    }
+
+  if (!caps->material_resource ||
+      (material->mode == FGFX_MATERIAL_SOLID_COLOR &&
+       !caps->material_solid_color) ||
+      ((material->mode == FGFX_MATERIAL_TEXTURED ||
+        material->mode == FGFX_MATERIAL_TEXTURED_VERTEX_COLOR) &&
+       (!caps->texture_resource || !caps->material_textured)) ||
+      (!fgfx_sampler_is_default(&material->sampler) &&
+       !caps->sampler_state_3d) ||
+      !fgfx_material_lighting_supported_by_caps(material, state, caps))
+    {
+      fgfx_capability_rule_add_blocker(
+          rule, FGFX_CAPABILITY_BLOCKER_MATERIAL_UNSUPPORTED);
+    }
+}
+
+static void fgfx_capability_rule_add_vertex_array_blockers(
+                                      fgfx_capability_rule_t *rule,
+                                      const fgfx_vertex_array_t *array,
+                                      const fgfx_caps_t *caps)
+{
+  if (array == NULL)
+    {
+      fgfx_capability_rule_add_blocker(
+          rule, FGFX_CAPABILITY_BLOCKER_VALIDATION_FAILED);
+      return;
+    }
+
+  if (!caps->vertex_layout || !caps->vertex_streams ||
+      array->stream_count > caps->max_vertex_streams ||
+      array->attribute_count > caps->max_vertex_attributes ||
+      !fgfx_index_buffer_supported_by_caps(array->index_buffer, caps))
+    {
+      fgfx_capability_rule_add_blocker(
+          rule, FGFX_CAPABILITY_BLOCKER_VERTEX_LAYOUT_UNSUPPORTED);
+    }
+}
+
+static void fgfx_capability_rule_add_3d_blockers(
+                                      fgfx_capability_rule_t *rule,
+                                      const fgfx_command_t *cmd,
+                                      const fgfx_caps_t *caps)
+{
+  if (!caps->profile_3d)
+    {
+      fgfx_capability_rule_add_blocker(
+          rule, FGFX_CAPABILITY_BLOCKER_PROFILE_DISABLED);
+    }
+
+  switch (cmd->kind)
+    {
+      case FGFX_CMD_DRAW_VERTICES:
+        if (cmd->u.draw_vertices.texture != NULL && !caps->texture_resource)
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_RESOURCE_NOT_ENCODABLE);
+          }
+        if (!fgfx_mvp_is_identity(cmd->u.draw_vertices.mvp) &&
+            !caps->mvp_matrix)
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_THREE_D_STATE_UNSUPPORTED);
+          }
+        fgfx_capability_rule_add_3d_state_blockers(
+            rule, &cmd->u.draw_vertices.state, caps);
+        break;
+      case FGFX_CMD_DRAW_MESH:
+        if (cmd->u.draw_mesh.mesh == NULL)
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_VALIDATION_FAILED);
+          }
+        if (!caps->mesh_resource ||
+            (cmd->u.draw_mesh.mesh != NULL &&
+             !fgfx_index_buffer_supported_by_caps(
+               cmd->u.draw_mesh.mesh->index_buffer, caps)) ||
+            (cmd->u.draw_mesh.texture != NULL && !caps->texture_resource))
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_RESOURCE_NOT_ENCODABLE);
+          }
+        if (!fgfx_mvp_is_identity(cmd->u.draw_mesh.mvp) && !caps->mvp_matrix)
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_THREE_D_STATE_UNSUPPORTED);
+          }
+        fgfx_capability_rule_add_3d_state_blockers(
+            rule, &cmd->u.draw_mesh.state, caps);
+        break;
+      case FGFX_CMD_DRAW_VERTICES_MATERIAL:
+        fgfx_capability_rule_add_material_blockers(
+            rule, cmd->u.draw_vertices_material.material,
+            &cmd->u.draw_vertices_material.state, caps);
+        if (!fgfx_mvp_is_identity(cmd->u.draw_vertices_material.mvp) &&
+            !caps->mvp_matrix)
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_THREE_D_STATE_UNSUPPORTED);
+          }
+        fgfx_capability_rule_add_3d_state_blockers(
+            rule, &cmd->u.draw_vertices_material.state, caps);
+        break;
+      case FGFX_CMD_DRAW_MESH_MATERIAL:
+        if (cmd->u.draw_mesh_material.mesh == NULL)
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_VALIDATION_FAILED);
+          }
+        if (!caps->mesh_resource ||
+            (cmd->u.draw_mesh_material.mesh != NULL &&
+             !fgfx_index_buffer_supported_by_caps(
+               cmd->u.draw_mesh_material.mesh->index_buffer, caps)))
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_RESOURCE_NOT_ENCODABLE);
+          }
+        fgfx_capability_rule_add_material_blockers(
+            rule, cmd->u.draw_mesh_material.material,
+            &cmd->u.draw_mesh_material.state, caps);
+        if (!fgfx_mvp_is_identity(cmd->u.draw_mesh_material.mvp) &&
+            !caps->mvp_matrix)
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_THREE_D_STATE_UNSUPPORTED);
+          }
+        fgfx_capability_rule_add_3d_state_blockers(
+            rule, &cmd->u.draw_mesh_material.state, caps);
+        break;
+      case FGFX_CMD_DRAW_VERTICES_TRANSFORM:
+      case FGFX_CMD_DRAW_MESH_TRANSFORM:
+      case FGFX_CMD_DRAW_VERTICES_MATERIAL_TRANSFORM:
+      case FGFX_CMD_DRAW_MESH_MATERIAL_TRANSFORM:
+        if (!caps->transform_3d || !caps->camera_3d || !caps->mvp_matrix)
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_THREE_D_STATE_UNSUPPORTED);
+          }
+        if ((cmd->kind == FGFX_CMD_DRAW_VERTICES_TRANSFORM &&
+             cmd->u.draw_vertices_transform.transform.has_normal_matrix) ||
+            (cmd->kind == FGFX_CMD_DRAW_MESH_TRANSFORM &&
+             cmd->u.draw_mesh_transform.transform.has_normal_matrix) ||
+            (cmd->kind == FGFX_CMD_DRAW_VERTICES_MATERIAL_TRANSFORM &&
+             (cmd->u.draw_vertices_material_transform.transform
+                .has_normal_matrix ||
+              (cmd->u.draw_vertices_material_transform.material != NULL &&
+               cmd->u.draw_vertices_material_transform.material->shading ==
+                 FGFX_MATERIAL_SHADING_LAMBERT))) ||
+            (cmd->kind == FGFX_CMD_DRAW_MESH_MATERIAL_TRANSFORM &&
+             (cmd->u.draw_mesh_material_transform.transform
+                .has_normal_matrix ||
+              (cmd->u.draw_mesh_material_transform.material != NULL &&
+               cmd->u.draw_mesh_material_transform.material->shading ==
+                 FGFX_MATERIAL_SHADING_LAMBERT))))
+          {
+            if (!caps->normal_matrix_3d)
+              {
+                fgfx_capability_rule_add_blocker(
+                    rule,
+                    FGFX_CAPABILITY_BLOCKER_THREE_D_STATE_UNSUPPORTED);
+              }
+          }
+        if ((cmd->kind == FGFX_CMD_DRAW_MESH_TRANSFORM &&
+             cmd->u.draw_mesh_transform.mesh == NULL) ||
+            (cmd->kind == FGFX_CMD_DRAW_MESH_MATERIAL_TRANSFORM &&
+             cmd->u.draw_mesh_material_transform.mesh == NULL))
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_VALIDATION_FAILED);
+          }
+        if ((cmd->kind == FGFX_CMD_DRAW_MESH_TRANSFORM ||
+             cmd->kind == FGFX_CMD_DRAW_MESH_MATERIAL_TRANSFORM) &&
+            !caps->mesh_resource)
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_RESOURCE_NOT_ENCODABLE);
+          }
+        if (cmd->kind == FGFX_CMD_DRAW_VERTICES_MATERIAL_TRANSFORM)
+          {
+            fgfx_capability_rule_add_material_blockers(
+                rule, cmd->u.draw_vertices_material_transform.material,
+                &cmd->u.draw_vertices_material_transform.state, caps);
+            fgfx_capability_rule_add_3d_state_blockers(
+                rule, &cmd->u.draw_vertices_material_transform.state, caps);
+          }
+        else if (cmd->kind == FGFX_CMD_DRAW_MESH_MATERIAL_TRANSFORM)
+          {
+            fgfx_capability_rule_add_material_blockers(
+                rule, cmd->u.draw_mesh_material_transform.material,
+                &cmd->u.draw_mesh_material_transform.state, caps);
+            fgfx_capability_rule_add_3d_state_blockers(
+                rule, &cmd->u.draw_mesh_material_transform.state, caps);
+          }
+        else if (cmd->kind == FGFX_CMD_DRAW_VERTICES_TRANSFORM)
+          {
+            if (cmd->u.draw_vertices_transform.texture != NULL &&
+                !caps->texture_resource)
+              {
+                fgfx_capability_rule_add_blocker(
+                    rule, FGFX_CAPABILITY_BLOCKER_RESOURCE_NOT_ENCODABLE);
+              }
+            fgfx_capability_rule_add_3d_state_blockers(
+                rule, &cmd->u.draw_vertices_transform.state, caps);
+          }
+        else
+          {
+            if (cmd->u.draw_mesh_transform.texture != NULL &&
+                !caps->texture_resource)
+              {
+                fgfx_capability_rule_add_blocker(
+                    rule, FGFX_CAPABILITY_BLOCKER_RESOURCE_NOT_ENCODABLE);
+              }
+            fgfx_capability_rule_add_3d_state_blockers(
+                rule, &cmd->u.draw_mesh_transform.state, caps);
+          }
+        break;
+      case FGFX_CMD_DRAW_VERTEX_ARRAY:
+        fgfx_capability_rule_add_vertex_array_blockers(
+            rule, cmd->u.draw_vertex_array.array, caps);
+        if (cmd->u.draw_vertex_array.texture != NULL &&
+            !caps->texture_resource)
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_RESOURCE_NOT_ENCODABLE);
+          }
+        if (!fgfx_mvp_is_identity(cmd->u.draw_vertex_array.mvp) &&
+            !caps->mvp_matrix)
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_THREE_D_STATE_UNSUPPORTED);
+          }
+        fgfx_capability_rule_add_3d_state_blockers(
+            rule, &cmd->u.draw_vertex_array.state, caps);
+        break;
+      case FGFX_CMD_DRAW_VERTEX_ARRAY_MATERIAL:
+        fgfx_capability_rule_add_vertex_array_blockers(
+            rule, cmd->u.draw_vertex_array_material.array, caps);
+        fgfx_capability_rule_add_material_blockers(
+            rule, cmd->u.draw_vertex_array_material.material,
+            &cmd->u.draw_vertex_array_material.state, caps);
+        if (!fgfx_mvp_is_identity(cmd->u.draw_vertex_array_material.mvp) &&
+            !caps->mvp_matrix)
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_THREE_D_STATE_UNSUPPORTED);
+          }
+        fgfx_capability_rule_add_3d_state_blockers(
+            rule, &cmd->u.draw_vertex_array_material.state, caps);
+        break;
+      case FGFX_CMD_DRAW_VERTEX_ARRAY_TRANSFORM:
+        fgfx_capability_rule_add_vertex_array_blockers(
+            rule, cmd->u.draw_vertex_array_transform.array, caps);
+        if (!caps->transform_3d || !caps->camera_3d || !caps->mvp_matrix ||
+            (cmd->u.draw_vertex_array_transform.transform.has_normal_matrix &&
+             !caps->normal_matrix_3d))
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_THREE_D_STATE_UNSUPPORTED);
+          }
+        if (cmd->u.draw_vertex_array_transform.texture != NULL &&
+            !caps->texture_resource)
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_RESOURCE_NOT_ENCODABLE);
+          }
+        fgfx_capability_rule_add_3d_state_blockers(
+            rule, &cmd->u.draw_vertex_array_transform.state, caps);
+        break;
+      case FGFX_CMD_DRAW_VERTEX_ARRAY_MATERIAL_TRANSFORM:
+        fgfx_capability_rule_add_vertex_array_blockers(
+            rule, cmd->u.draw_vertex_array_material_transform.array, caps);
+        fgfx_capability_rule_add_material_blockers(
+            rule, cmd->u.draw_vertex_array_material_transform.material,
+            &cmd->u.draw_vertex_array_material_transform.state, caps);
+        if (!caps->transform_3d || !caps->camera_3d || !caps->mvp_matrix ||
+            (((cmd->u.draw_vertex_array_material_transform.material != NULL &&
+               cmd->u.draw_vertex_array_material_transform.material->shading ==
+                 FGFX_MATERIAL_SHADING_LAMBERT) ||
+              cmd->u.draw_vertex_array_material_transform.transform
+                .has_normal_matrix) && !caps->normal_matrix_3d))
+          {
+            fgfx_capability_rule_add_blocker(
+                rule, FGFX_CAPABILITY_BLOCKER_THREE_D_STATE_UNSUPPORTED);
+          }
+        fgfx_capability_rule_add_3d_state_blockers(
+            rule, &cmd->u.draw_vertex_array_material_transform.state, caps);
+        break;
+      default:
+        break;
+    }
+}
+
+void fgfx_capability_rule_evaluate_command(
+                                      fgfx_capability_rule_t *rule,
+                                      const fgfx_command_t *cmd,
+                                      const fgfx_caps_t *caps,
+                                      const fgfx_caps_t *soft_caps,
+                                      const fgfx_planner_state_t *state,
+                                      const fgfx_surface_t *target)
+{
+  bool supported;
+
+  if (rule == NULL)
+    {
+      return;
+    }
+
+  rule->native_supported = false;
+  rule->soft_supported = false;
+  rule->state_command = fgfx_cmd_is_state(cmd);
+  rule->primary_blocker = FGFX_CAPABILITY_BLOCKER_NONE;
+  rule->blocker_mask = 0u;
+
+  if (cmd == NULL || caps == NULL)
+    {
+      fgfx_capability_rule_add_blocker(
+          rule, FGFX_CAPABILITY_BLOCKER_VALIDATION_FAILED);
+      return;
+    }
+
+  if (rule->state_command)
+    {
+      rule->native_supported =
+        fgfx_capability_state_command_encodable(cmd, caps);
+      rule->soft_supported =
+        soft_caps == NULL ||
+        fgfx_capability_state_command_encodable(cmd, soft_caps);
+      if (!rule->native_supported)
+        {
+          fgfx_capability_rule_add_blocker(
+              rule, FGFX_CAPABILITY_BLOCKER_STATE_NOT_ENCODABLE);
+        }
+      return;
+    }
+
+  supported = fgfx_command_supported_by_caps_state(cmd, caps, state, target);
+  rule->native_supported = supported;
+  rule->soft_supported = soft_caps == NULL ? false :
+      fgfx_command_supported_by_caps_state(cmd, soft_caps, state, target);
+  if (supported)
+    {
+      return;
+    }
+
+  if (!fgfx_command_source_formats_supported_by_caps(cmd, caps))
+    {
+      fgfx_capability_rule_add_blocker(
+          rule, FGFX_CAPABILITY_BLOCKER_SOURCE_FORMAT_UNSUPPORTED);
+    }
+  if (target != NULL &&
+      !fgfx_caps_support_format(caps->surface_formats, target->format))
+    {
+      fgfx_capability_rule_add_blocker(
+          rule, FGFX_CAPABILITY_BLOCKER_TARGET_FORMAT_UNSUPPORTED);
+    }
+  if (!fgfx_caps_support_blend(caps, fgfx_command_blend(cmd)))
+    {
+      fgfx_capability_rule_add_blocker(
+          rule, FGFX_CAPABILITY_BLOCKER_BLEND_MODE_UNSUPPORTED);
+    }
+  if (state != NULL && state->layer_depth > 0 && !caps->layer)
+    {
+      fgfx_capability_rule_add_blocker(
+          rule, FGFX_CAPABILITY_BLOCKER_STATE_NOT_ENCODABLE);
+    }
+  if (state != NULL && cmd->kind != FGFX_CMD_CLEAR)
+    {
+      bool needs_clip =
+        !fgfx_rect_equal(state->state.clip, fgfx_target_bounds(target));
+      if (needs_clip && !caps->clip)
+        {
+          fgfx_capability_rule_add_blocker(
+              rule, FGFX_CAPABILITY_BLOCKER_STATE_NOT_ENCODABLE);
+        }
+      if (fgfx_command_is_2d_draw(cmd))
+        {
+          if (!fgfx_transform2d_is_identity(state->state.transform) &&
+              !caps->transform_2d)
+            {
+              fgfx_capability_rule_add_blocker(
+                  rule, FGFX_CAPABILITY_BLOCKER_STATE_NOT_ENCODABLE);
+            }
+          if (state->state.opacity != 255u && !caps->opacity)
+            {
+              fgfx_capability_rule_add_blocker(
+                  rule, FGFX_CAPABILITY_BLOCKER_STATE_NOT_ENCODABLE);
+            }
+        }
+    }
+
+  if (fgfx_command_is_2d_draw(cmd) || cmd->kind == FGFX_CMD_CLEAR)
+    {
+      fgfx_capability_rule_add_2d_blockers(rule, cmd, caps);
+    }
+  else if (fgfx_command_is_3d_draw(cmd))
+    {
+      fgfx_capability_rule_add_3d_blockers(rule, cmd, caps);
+    }
+
+  if (rule->blocker_mask == 0u)
+    {
+      fgfx_capability_rule_add_blocker(
+          rule, FGFX_CAPABILITY_BLOCKER_OP_UNSUPPORTED);
+    }
+}
+
 bool fgfx_command_supported_by_caps_state(
                                       const fgfx_command_t *cmd,
                                       const fgfx_caps_t *caps,
@@ -1867,11 +2490,17 @@ static uint64_t fgfx_hash_bool(uint64_t hash, bool value)
 static uint64_t fgfx_hash_ptr(uint64_t hash, const void *ptr)
 {
   uintptr_t value = (uintptr_t)ptr;
+  uint64_t wide = (uint64_t)value;
 
   hash = fgfx_hash_u32(hash, (uint32_t)value);
   if (sizeof(uintptr_t) > sizeof(uint32_t))
     {
-      hash = fgfx_hash_u32(hash, (uint32_t)(value >> 32));
+      /*
+       * Keep the shift typed as 64-bit even on 32-bit NuttX targets.
+       * 即使在 32 位 NuttX 目标上，也保持 64 位移位，避免编译器在不可达分支
+       * 里仍诊断 `uintptr_t >> 32`。
+       */
+      hash = fgfx_hash_u32(hash, (uint32_t)(wide >> 32));
     }
 
   return hash;

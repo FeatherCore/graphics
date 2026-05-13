@@ -1,9 +1,24 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * C regression coverage for public semantics and planning invariants.
+ * C 回归测试，覆盖公共语义和计划层不变量。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #include <fgfx/fgfx.h>
 
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
+/*
+ * Frame-graph tests keep execution order fixed while validating the separate
+ * hazard, dependency, schedule, and diagnostics preview layers.
+ *
+ * frame-graph 测试保持执行顺序不变，同时验证 hazard、dependency、schedule
+ * 和 diagnostics preview 这些独立分析层。
+ */
 static fgfx_color_t rgba(uint8_t r, uint8_t g, uint8_t b, uint8_t a)
 {
   fgfx_color_t color = {r, g, b, a};
@@ -1060,6 +1075,536 @@ static void test_graph_barrier_capacity_failure(void)
   fgfx_display_list_deinit(&list1);
 }
 
+static void test_dependency_plan_records_previous_feedback_and_schedule(void)
+{
+  uint8_t offscreen_pixels[4 * 4 * 4];
+  uint8_t final_pixels[4 * 4 * 4];
+  fgfx_surface_t offscreen = make_surface(4, 4, offscreen_pixels);
+  fgfx_surface_t final = make_surface(4, 4, final_pixels);
+  fgfx_display_list_t list0;
+  fgfx_display_list_t list1;
+  fgfx_frame_graph_pass_t passes[2];
+  fgfx_frame_graph_t graph;
+  hazard_plan_storage_t hazards;
+  fgfx_frame_graph_dependency_t deps[2];
+  uint32_t schedule[2];
+  fgfx_frame_graph_dependency_plan_t plan;
+
+  memset(offscreen_pixels, 0, sizeof(offscreen_pixels));
+  memset(final_pixels, 0, sizeof(final_pixels));
+  fgfx_surface_set_resource(&offscreen, 301, 7);
+  assert(fgfx_display_list_init(&list0, 1) == FGFX_OK);
+  assert(fgfx_display_list_init(&list1, 1) == FGFX_OK);
+  assert(fgfx_dl_clear(&list0, rgba(1, 2, 3, 255)) == FGFX_OK);
+  assert(fgfx_dl_blit(&list1, &offscreen, (fgfx_rect_t){0, 0, 4, 4},
+                      (fgfx_rect_t){0, 0, 4, 4}, FGFX_FILTER_NEAREST,
+                      FGFX_BLEND_REPLACE, FGFX_ALPHA_STRAIGHT) == FGFX_OK);
+
+  memset(passes, 0, sizeof(passes));
+  passes[0].target = &offscreen;
+  passes[0].list = &list0;
+  passes[1].target = &final;
+  passes[1].list = &list1;
+  graph.passes = passes;
+  graph.pass_count = 2;
+  memset(&graph.stats, 0, sizeof(graph.stats));
+
+  init_hazard_plan_storage(&hazards);
+  assert(fgfx_frame_graph_analyze_hazards_prepared(&hazards.plan,
+                                                   &graph) == FGFX_OK);
+  fgfx_frame_graph_dependency_plan_init(&plan, deps, 2, schedule, 2);
+  assert(fgfx_frame_graph_build_dependencies_prepared(
+           &plan, &graph, &hazards.plan) == FGFX_OK);
+
+  assert(plan.dependency_count == 1);
+  assert(plan.dependencies[0].producer_pass_index == 0);
+  assert(plan.dependencies[0].consumer_pass_index == 1);
+  assert(plan.dependencies[0].resource_id == 301);
+  assert(plan.dependencies[0].generation == 7);
+  assert(!plan.dependencies[0].anonymous);
+  assert(plan.dependencies[0].access_index < hazards.plan.access_count);
+  assert(plan.dependencies[0].command_kind ==
+         hazards.plan.accesses[plan.dependencies[0].access_index].command_kind);
+  assert(plan.schedule_count == 2);
+  assert(plan.schedule[0] == 0 && plan.schedule[1] == 1);
+  assert(!plan.dependency_overflow);
+  assert(!plan.schedule_overflow);
+
+  fgfx_frame_graph_dependency_plan_clear(&plan);
+  assert(plan.dependency_count == 0 && plan.schedule_count == 0);
+
+  fgfx_display_list_deinit(&list0);
+  fgfx_display_list_deinit(&list1);
+}
+
+static void test_dependency_plan_records_anonymous_feedback(void)
+{
+  uint8_t offscreen_pixels[4 * 4 * 4];
+  uint8_t final_pixels[4 * 4 * 4];
+  fgfx_surface_t offscreen = make_surface(4, 4, offscreen_pixels);
+  fgfx_surface_t final = make_surface(4, 4, final_pixels);
+  fgfx_surface_t anonymous_source;
+  fgfx_display_list_t list0;
+  fgfx_display_list_t list1;
+  fgfx_frame_graph_pass_t passes[2];
+  fgfx_frame_graph_t graph;
+  hazard_plan_storage_t hazards;
+  fgfx_frame_graph_dependency_t deps[1];
+  uint32_t schedule[2];
+  fgfx_frame_graph_dependency_plan_t plan;
+
+  memset(offscreen_pixels, 0, sizeof(offscreen_pixels));
+  memset(final_pixels, 0, sizeof(final_pixels));
+  anonymous_source = offscreen;
+  assert(fgfx_display_list_init(&list0, 1) == FGFX_OK);
+  assert(fgfx_display_list_init(&list1, 1) == FGFX_OK);
+  assert(fgfx_dl_clear(&list0, rgba(1, 2, 3, 255)) == FGFX_OK);
+  assert(fgfx_dl_blit(&list1, &anonymous_source,
+                      (fgfx_rect_t){0, 0, 4, 4},
+                      (fgfx_rect_t){0, 0, 4, 4}, FGFX_FILTER_NEAREST,
+                      FGFX_BLEND_REPLACE, FGFX_ALPHA_STRAIGHT) == FGFX_OK);
+
+  memset(passes, 0, sizeof(passes));
+  passes[0].target = &offscreen;
+  passes[0].list = &list0;
+  passes[1].target = &final;
+  passes[1].list = &list1;
+  graph.passes = passes;
+  graph.pass_count = 2;
+  memset(&graph.stats, 0, sizeof(graph.stats));
+
+  init_hazard_plan_storage(&hazards);
+  assert(fgfx_frame_graph_analyze_hazards_prepared(&hazards.plan,
+                                                   &graph) == FGFX_OK);
+  fgfx_frame_graph_dependency_plan_init(&plan, deps, 1, schedule, 2);
+  assert(fgfx_frame_graph_build_dependencies_prepared(
+           &plan, &graph, &hazards.plan) == FGFX_OK);
+
+  assert(plan.dependency_count == 1);
+  assert(plan.dependencies[0].producer_pass_index == 0);
+  assert(plan.dependencies[0].consumer_pass_index == 1);
+  assert(plan.dependencies[0].resource_id == 0);
+  assert(plan.dependencies[0].anonymous);
+  assert(plan.schedule_count == 2);
+  assert(plan.schedule[0] == 0 && plan.schedule[1] == 1);
+
+  fgfx_display_list_deinit(&list0);
+  fgfx_display_list_deinit(&list1);
+}
+
+static void test_dependency_plan_ignores_external_reads(void)
+{
+  uint8_t source_pixels[4 * 4 * 4];
+  uint8_t target_pixels[4 * 4 * 4];
+  fgfx_surface_t source = make_surface(4, 4, source_pixels);
+  fgfx_surface_t target = make_surface(4, 4, target_pixels);
+  fgfx_display_list_t list;
+  fgfx_frame_graph_pass_t pass;
+  fgfx_frame_graph_t graph;
+  hazard_plan_storage_t hazards;
+  fgfx_frame_graph_dependency_t deps[1];
+  uint32_t schedule[1];
+  fgfx_frame_graph_dependency_plan_t plan;
+
+  memset(source_pixels, 0, sizeof(source_pixels));
+  memset(target_pixels, 0, sizeof(target_pixels));
+  fgfx_surface_set_resource(&source, 401, 1);
+  assert(fgfx_display_list_init(&list, 1) == FGFX_OK);
+  assert(fgfx_dl_blit(&list, &source, (fgfx_rect_t){0, 0, 4, 4},
+                      (fgfx_rect_t){0, 0, 4, 4}, FGFX_FILTER_NEAREST,
+                      FGFX_BLEND_REPLACE, FGFX_ALPHA_STRAIGHT) == FGFX_OK);
+
+  memset(&pass, 0, sizeof(pass));
+  pass.target = &target;
+  pass.list = &list;
+  graph.passes = &pass;
+  graph.pass_count = 1;
+  memset(&graph.stats, 0, sizeof(graph.stats));
+
+  init_hazard_plan_storage(&hazards);
+  assert(fgfx_frame_graph_analyze_hazards_prepared(&hazards.plan,
+                                                   &graph) == FGFX_OK);
+  fgfx_frame_graph_dependency_plan_init(&plan, deps, 1, schedule, 1);
+  assert(fgfx_frame_graph_build_dependencies_prepared(
+           &plan, &graph, &hazards.plan) == FGFX_OK);
+  assert(plan.dependency_count == 0);
+  assert(plan.schedule_count == 1 && plan.schedule[0] == 0);
+
+  fgfx_display_list_deinit(&list);
+}
+
+static void test_dependency_plan_capacity_failures(void)
+{
+  uint8_t offscreen_pixels[4 * 4 * 4];
+  uint8_t final_pixels[4 * 4 * 4];
+  fgfx_surface_t offscreen = make_surface(4, 4, offscreen_pixels);
+  fgfx_surface_t final = make_surface(4, 4, final_pixels);
+  fgfx_display_list_t list0;
+  fgfx_display_list_t list1;
+  fgfx_frame_graph_pass_t passes[2];
+  fgfx_frame_graph_t graph;
+  hazard_plan_storage_t hazards;
+  fgfx_frame_graph_dependency_t deps[1];
+  uint32_t schedule[2];
+  fgfx_frame_graph_dependency_plan_t plan;
+
+  memset(offscreen_pixels, 0, sizeof(offscreen_pixels));
+  memset(final_pixels, 0, sizeof(final_pixels));
+  fgfx_surface_set_resource(&offscreen, 501, 1);
+  assert(fgfx_display_list_init(&list0, 1) == FGFX_OK);
+  assert(fgfx_display_list_init(&list1, 1) == FGFX_OK);
+  assert(fgfx_dl_clear(&list0, rgba(1, 2, 3, 255)) == FGFX_OK);
+  assert(fgfx_dl_blit(&list1, &offscreen, (fgfx_rect_t){0, 0, 4, 4},
+                      (fgfx_rect_t){0, 0, 4, 4}, FGFX_FILTER_NEAREST,
+                      FGFX_BLEND_REPLACE, FGFX_ALPHA_STRAIGHT) == FGFX_OK);
+
+  memset(passes, 0, sizeof(passes));
+  passes[0].target = &offscreen;
+  passes[0].list = &list0;
+  passes[1].target = &final;
+  passes[1].list = &list1;
+  graph.passes = passes;
+  graph.pass_count = 2;
+  memset(&graph.stats, 0, sizeof(graph.stats));
+
+  init_hazard_plan_storage(&hazards);
+  assert(fgfx_frame_graph_analyze_hazards_prepared(&hazards.plan,
+                                                   &graph) == FGFX_OK);
+
+  fgfx_frame_graph_dependency_plan_init(&plan, NULL, 0, schedule, 2);
+  assert(fgfx_frame_graph_build_dependencies_prepared(
+           &plan, &graph, &hazards.plan) == FGFX_ERR_OVERFLOW);
+  assert(plan.dependency_overflow);
+
+  fgfx_frame_graph_dependency_plan_init(&plan, deps, 1, schedule, 1);
+  assert(fgfx_frame_graph_build_dependencies_prepared(
+           &plan, &graph, &hazards.plan) == FGFX_ERR_OVERFLOW);
+  assert(plan.dependency_count == 1);
+  assert(plan.schedule_overflow);
+
+  fgfx_display_list_deinit(&list0);
+  fgfx_display_list_deinit(&list1);
+}
+
+static void test_dependency_plan_rejects_hazardous_graph(void)
+{
+  uint8_t pixels[4 * 4 * 4];
+  fgfx_surface_t target = make_surface(4, 4, pixels);
+  fgfx_surface_t source;
+  fgfx_display_list_t list;
+  fgfx_frame_graph_pass_t pass;
+  fgfx_frame_graph_t graph;
+  hazard_plan_storage_t hazards;
+  fgfx_frame_graph_dependency_t deps[1];
+  uint32_t schedule[1];
+  fgfx_frame_graph_dependency_plan_t plan;
+
+  memset(pixels, 0, sizeof(pixels));
+  fgfx_surface_set_resource(&target, 601, 1);
+  source = target;
+  assert(fgfx_display_list_init(&list, 1) == FGFX_OK);
+  assert(fgfx_dl_blit(&list, &source, (fgfx_rect_t){0, 0, 4, 4},
+                      (fgfx_rect_t){0, 0, 4, 4}, FGFX_FILTER_NEAREST,
+                      FGFX_BLEND_REPLACE, FGFX_ALPHA_STRAIGHT) == FGFX_OK);
+
+  memset(&pass, 0, sizeof(pass));
+  pass.target = &target;
+  pass.list = &list;
+  graph.passes = &pass;
+  graph.pass_count = 1;
+  memset(&graph.stats, 0, sizeof(graph.stats));
+
+  init_hazard_plan_storage(&hazards);
+  assert(fgfx_frame_graph_analyze_hazards_prepared(&hazards.plan,
+                                                   &graph) ==
+         FGFX_ERR_UNSUPPORTED);
+  assert(hazards.plan.hazard_count == 1);
+  fgfx_frame_graph_dependency_plan_init(&plan, deps, 1, schedule, 1);
+  assert(fgfx_frame_graph_build_dependencies_prepared(
+           &plan, &graph, &hazards.plan) == FGFX_ERR_UNSUPPORTED);
+
+  fgfx_display_list_deinit(&list);
+}
+
+static void test_schedule_preview_orders_previous_feedback_dependency(void)
+{
+  uint8_t offscreen_pixels[4 * 4 * 4];
+  uint8_t final_pixels[4 * 4 * 4];
+  fgfx_surface_t offscreen = make_surface(4, 4, offscreen_pixels);
+  fgfx_surface_t final = make_surface(4, 4, final_pixels);
+  fgfx_display_list_t list0;
+  fgfx_display_list_t list1;
+  fgfx_frame_graph_pass_t passes[2];
+  fgfx_frame_graph_t graph;
+  hazard_plan_storage_t hazards;
+  fgfx_frame_graph_dependency_t deps[1];
+  uint32_t dep_schedule[2];
+  fgfx_frame_graph_dependency_plan_t dependencies;
+  fgfx_frame_graph_schedule_step_t steps[2];
+  uint32_t scratch[2];
+  fgfx_frame_graph_schedule_plan_t schedule;
+
+  memset(offscreen_pixels, 0, sizeof(offscreen_pixels));
+  memset(final_pixels, 0, sizeof(final_pixels));
+  fgfx_surface_set_resource(&offscreen, 701, 1);
+  assert(fgfx_display_list_init(&list0, 1) == FGFX_OK);
+  assert(fgfx_display_list_init(&list1, 1) == FGFX_OK);
+  assert(fgfx_dl_clear(&list0, rgba(1, 2, 3, 255)) == FGFX_OK);
+  assert(fgfx_dl_blit(&list1, &offscreen, (fgfx_rect_t){0, 0, 4, 4},
+                      (fgfx_rect_t){0, 0, 4, 4}, FGFX_FILTER_NEAREST,
+                      FGFX_BLEND_REPLACE, FGFX_ALPHA_STRAIGHT) == FGFX_OK);
+
+  memset(passes, 0, sizeof(passes));
+  passes[0].target = &offscreen;
+  passes[0].list = &list0;
+  passes[1].target = &final;
+  passes[1].list = &list1;
+  graph.passes = passes;
+  graph.pass_count = 2;
+  memset(&graph.stats, 0, sizeof(graph.stats));
+
+  init_hazard_plan_storage(&hazards);
+  assert(fgfx_frame_graph_analyze_hazards_prepared(&hazards.plan,
+                                                   &graph) == FGFX_OK);
+  fgfx_frame_graph_dependency_plan_init(&dependencies, deps, 1,
+                                        dep_schedule, 2);
+  assert(fgfx_frame_graph_build_dependencies_prepared(
+           &dependencies, &graph, &hazards.plan) == FGFX_OK);
+  fgfx_frame_graph_schedule_plan_init(&schedule, steps, 2, scratch, 2);
+  assert(fgfx_frame_graph_build_schedule_prepared(
+           &schedule, &graph, &dependencies) == FGFX_OK);
+
+  assert(schedule.step_count == 2);
+  assert(schedule.steps[0].pass_index == 0);
+  assert(schedule.steps[0].dependency_count == 0);
+  assert(schedule.steps[1].pass_index == 1);
+  assert(schedule.steps[1].dependency_count == 1);
+  assert(schedule.scratch_count == 2);
+  assert(!schedule.dependency_overflow);
+  assert(!schedule.schedule_overflow);
+  assert(!schedule.scratch_overflow);
+  assert(!schedule.cycle_detected);
+
+  fgfx_frame_graph_schedule_plan_clear(&schedule);
+  assert(schedule.step_count == 0 && schedule.scratch_count == 0);
+
+  fgfx_display_list_deinit(&list0);
+  fgfx_display_list_deinit(&list1);
+}
+
+static void test_schedule_preview_preserves_independent_order(void)
+{
+  fgfx_frame_graph_pass_t passes[3];
+  fgfx_frame_graph_t graph;
+  fgfx_frame_graph_dependency_plan_t dependencies;
+  fgfx_frame_graph_schedule_step_t steps[3];
+  uint32_t scratch[3];
+  fgfx_frame_graph_schedule_plan_t schedule;
+
+  memset(passes, 0, sizeof(passes));
+  graph.passes = passes;
+  graph.pass_count = 3;
+  memset(&graph.stats, 0, sizeof(graph.stats));
+
+  fgfx_frame_graph_dependency_plan_init(&dependencies, NULL, 0, NULL, 0);
+  fgfx_frame_graph_schedule_plan_init(&schedule, steps, 3, scratch, 3);
+  assert(fgfx_frame_graph_build_schedule_prepared(
+           &schedule, &graph, &dependencies) == FGFX_OK);
+
+  assert(schedule.step_count == 3);
+  assert(schedule.steps[0].pass_index == 0);
+  assert(schedule.steps[1].pass_index == 1);
+  assert(schedule.steps[2].pass_index == 2);
+  assert(schedule.steps[0].dependency_count == 0);
+  assert(schedule.steps[1].dependency_count == 0);
+  assert(schedule.steps[2].dependency_count == 0);
+}
+
+static void test_schedule_preview_tracks_multiple_producers(void)
+{
+  fgfx_frame_graph_pass_t passes[3];
+  fgfx_frame_graph_t graph;
+  fgfx_frame_graph_dependency_t deps[2];
+  fgfx_frame_graph_dependency_plan_t dependencies;
+  fgfx_frame_graph_schedule_step_t steps[3];
+  uint32_t scratch[3];
+  fgfx_frame_graph_schedule_plan_t schedule;
+
+  memset(passes, 0, sizeof(passes));
+  graph.passes = passes;
+  graph.pass_count = 3;
+  memset(&graph.stats, 0, sizeof(graph.stats));
+  memset(deps, 0, sizeof(deps));
+  deps[0].producer_pass_index = 0;
+  deps[0].consumer_pass_index = 2;
+  deps[1].producer_pass_index = 1;
+  deps[1].consumer_pass_index = 2;
+
+  fgfx_frame_graph_dependency_plan_init(&dependencies, deps, 2, NULL, 0);
+  dependencies.dependency_count = 2;
+  fgfx_frame_graph_schedule_plan_init(&schedule, steps, 3, scratch, 3);
+  assert(fgfx_frame_graph_build_schedule_prepared(
+           &schedule, &graph, &dependencies) == FGFX_OK);
+
+  assert(schedule.step_count == 3);
+  assert(schedule.steps[0].pass_index == 0);
+  assert(schedule.steps[1].pass_index == 1);
+  assert(schedule.steps[2].pass_index == 2);
+  assert(schedule.steps[2].dependency_count == 2);
+}
+
+static void test_schedule_preview_ignores_external_reads(void)
+{
+  uint8_t source_pixels[4 * 4 * 4];
+  uint8_t target_pixels[4 * 4 * 4];
+  fgfx_surface_t source = make_surface(4, 4, source_pixels);
+  fgfx_surface_t target = make_surface(4, 4, target_pixels);
+  fgfx_display_list_t list;
+  fgfx_frame_graph_pass_t pass;
+  fgfx_frame_graph_t graph;
+  hazard_plan_storage_t hazards;
+  fgfx_frame_graph_dependency_t deps[1];
+  uint32_t dep_schedule[1];
+  fgfx_frame_graph_dependency_plan_t dependencies;
+  fgfx_frame_graph_schedule_step_t steps[1];
+  uint32_t scratch[1];
+  fgfx_frame_graph_schedule_plan_t schedule;
+
+  memset(source_pixels, 0, sizeof(source_pixels));
+  memset(target_pixels, 0, sizeof(target_pixels));
+  fgfx_surface_set_resource(&source, 801, 1);
+  assert(fgfx_display_list_init(&list, 1) == FGFX_OK);
+  assert(fgfx_dl_blit(&list, &source, (fgfx_rect_t){0, 0, 4, 4},
+                      (fgfx_rect_t){0, 0, 4, 4}, FGFX_FILTER_NEAREST,
+                      FGFX_BLEND_REPLACE, FGFX_ALPHA_STRAIGHT) == FGFX_OK);
+
+  memset(&pass, 0, sizeof(pass));
+  pass.target = &target;
+  pass.list = &list;
+  graph.passes = &pass;
+  graph.pass_count = 1;
+  memset(&graph.stats, 0, sizeof(graph.stats));
+
+  init_hazard_plan_storage(&hazards);
+  assert(fgfx_frame_graph_analyze_hazards_prepared(&hazards.plan,
+                                                   &graph) == FGFX_OK);
+  fgfx_frame_graph_dependency_plan_init(&dependencies, deps, 1,
+                                        dep_schedule, 1);
+  assert(fgfx_frame_graph_build_dependencies_prepared(
+           &dependencies, &graph, &hazards.plan) == FGFX_OK);
+  fgfx_frame_graph_schedule_plan_init(&schedule, steps, 1, scratch, 1);
+  assert(fgfx_frame_graph_build_schedule_prepared(
+           &schedule, &graph, &dependencies) == FGFX_OK);
+
+  assert(dependencies.dependency_count == 0);
+  assert(schedule.step_count == 1);
+  assert(schedule.steps[0].pass_index == 0);
+  assert(schedule.steps[0].dependency_count == 0);
+
+  fgfx_display_list_deinit(&list);
+}
+
+static void test_schedule_preview_capacity_failures(void)
+{
+  fgfx_frame_graph_pass_t passes[2];
+  fgfx_frame_graph_t graph;
+  fgfx_frame_graph_dependency_plan_t dependencies;
+  fgfx_frame_graph_schedule_step_t steps[2];
+  uint32_t scratch[2];
+  fgfx_frame_graph_schedule_plan_t schedule;
+
+  memset(passes, 0, sizeof(passes));
+  graph.passes = passes;
+  graph.pass_count = 2;
+  memset(&graph.stats, 0, sizeof(graph.stats));
+  fgfx_frame_graph_dependency_plan_init(&dependencies, NULL, 0, NULL, 0);
+
+  fgfx_frame_graph_schedule_plan_init(&schedule, steps, 1, scratch, 2);
+  assert(fgfx_frame_graph_build_schedule_prepared(
+           &schedule, &graph, &dependencies) == FGFX_ERR_OVERFLOW);
+  assert(schedule.schedule_overflow);
+
+  fgfx_frame_graph_schedule_plan_init(&schedule, steps, 2, scratch, 1);
+  assert(fgfx_frame_graph_build_schedule_prepared(
+           &schedule, &graph, &dependencies) == FGFX_ERR_OVERFLOW);
+  assert(schedule.scratch_overflow);
+}
+
+static void test_schedule_preview_propagates_dependency_overflow(void)
+{
+  fgfx_frame_graph_pass_t passes[1];
+  fgfx_frame_graph_t graph;
+  fgfx_frame_graph_dependency_plan_t dependencies;
+  fgfx_frame_graph_schedule_step_t step;
+  uint32_t scratch;
+  fgfx_frame_graph_schedule_plan_t schedule;
+
+  memset(passes, 0, sizeof(passes));
+  graph.passes = passes;
+  graph.pass_count = 1;
+  memset(&graph.stats, 0, sizeof(graph.stats));
+  fgfx_frame_graph_dependency_plan_init(&dependencies, NULL, 0, NULL, 0);
+  dependencies.dependency_overflow = true;
+
+  fgfx_frame_graph_schedule_plan_init(&schedule, &step, 1, &scratch, 1);
+  assert(fgfx_frame_graph_build_schedule_prepared(
+           &schedule, &graph, &dependencies) == FGFX_ERR_OVERFLOW);
+  assert(schedule.dependency_overflow);
+}
+
+static void test_schedule_preview_rejects_cycles(void)
+{
+  fgfx_frame_graph_pass_t passes[2];
+  fgfx_frame_graph_t graph;
+  fgfx_frame_graph_dependency_t deps[2];
+  fgfx_frame_graph_dependency_plan_t dependencies;
+  fgfx_frame_graph_schedule_step_t steps[2];
+  uint32_t scratch[2];
+  fgfx_frame_graph_schedule_plan_t schedule;
+
+  memset(passes, 0, sizeof(passes));
+  graph.passes = passes;
+  graph.pass_count = 2;
+  memset(&graph.stats, 0, sizeof(graph.stats));
+  memset(deps, 0, sizeof(deps));
+  deps[0].producer_pass_index = 0;
+  deps[0].consumer_pass_index = 1;
+  deps[1].producer_pass_index = 1;
+  deps[1].consumer_pass_index = 0;
+
+  fgfx_frame_graph_dependency_plan_init(&dependencies, deps, 2, NULL, 0);
+  dependencies.dependency_count = 2;
+  fgfx_frame_graph_schedule_plan_init(&schedule, steps, 2, scratch, 2);
+  assert(fgfx_frame_graph_build_schedule_prepared(
+           &schedule, &graph, &dependencies) == FGFX_ERR_UNSUPPORTED);
+  assert(schedule.cycle_detected);
+}
+
+static void test_schedule_preview_rejects_out_of_range_dependency(void)
+{
+  fgfx_frame_graph_pass_t passes[1];
+  fgfx_frame_graph_t graph;
+  fgfx_frame_graph_dependency_t dep;
+  fgfx_frame_graph_dependency_plan_t dependencies;
+  fgfx_frame_graph_schedule_step_t step;
+  uint32_t scratch;
+  fgfx_frame_graph_schedule_plan_t schedule;
+
+  memset(passes, 0, sizeof(passes));
+  graph.passes = passes;
+  graph.pass_count = 1;
+  memset(&graph.stats, 0, sizeof(graph.stats));
+  memset(&dep, 0, sizeof(dep));
+  dep.producer_pass_index = 0;
+  dep.consumer_pass_index = 7;
+
+  fgfx_frame_graph_dependency_plan_init(&dependencies, &dep, 1, NULL, 0);
+  dependencies.dependency_count = 1;
+  fgfx_frame_graph_schedule_plan_init(&schedule, &step, 1, &scratch, 1);
+  assert(fgfx_frame_graph_build_schedule_prepared(
+           &schedule, &graph, &dependencies) == FGFX_ERR_INVALID);
+}
+
 int main(void)
 {
   test_offscreen_pass_feedback_and_stats();
@@ -1079,6 +1624,19 @@ int main(void)
   test_graph_barrier_flushes_cpu_write_for_native_read();
   test_graph_barrier_waits_for_gpu_write_before_software_read();
   test_graph_barrier_capacity_failure();
+  test_dependency_plan_records_previous_feedback_and_schedule();
+  test_dependency_plan_records_anonymous_feedback();
+  test_dependency_plan_ignores_external_reads();
+  test_dependency_plan_capacity_failures();
+  test_dependency_plan_rejects_hazardous_graph();
+  test_schedule_preview_orders_previous_feedback_dependency();
+  test_schedule_preview_preserves_independent_order();
+  test_schedule_preview_tracks_multiple_producers();
+  test_schedule_preview_ignores_external_reads();
+  test_schedule_preview_capacity_failures();
+  test_schedule_preview_propagates_dependency_overflow();
+  test_schedule_preview_rejects_cycles();
+  test_schedule_preview_rejects_out_of_range_dependency();
   printf("fgfx frame graph tests passed\n");
   return 0;
 }

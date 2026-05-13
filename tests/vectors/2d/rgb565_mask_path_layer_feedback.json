@@ -1,0 +1,181 @@
+{
+  "name": "2d-rgb565-mask-path-layer-feedback",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "rgb565_tiles": {
+      "format": "RGB565",
+      "width": 4,
+      "height": 4,
+      "pixels": [
+        [35, 70, 130, 255],
+        [220, 65, 45, 255],
+        [55, 210, 120, 255],
+        [230, 205, 70, 255],
+        [70, 110, 235, 255],
+        [250, 180, 85, 255],
+        [85, 225, 190, 255],
+        [205, 75, 220, 255],
+        [35, 45, 75, 255],
+        [225, 100, 95, 255],
+        [95, 235, 140, 255],
+        [85, 165, 240, 255],
+        [45, 35, 60, 255],
+        [185, 220, 80, 255],
+        [75, 220, 230, 255],
+        [230, 90, 120, 255]
+      ]
+    },
+    "path_mask": {
+      "format": "A8",
+      "width": 5,
+      "height": 5,
+      "values": [
+        0, 72, 180, 72, 0,
+        72, 220, 255, 220, 72,
+        180, 255, 255, 255, 180,
+        72, 220, 255, 220, 72,
+        0, 72, 180, 72, 0
+      ]
+    }
+  },
+  "render_targets": {
+    "path_rt": {
+      "width": 16,
+      "height": 16,
+      "format": "RGBA8888"
+    }
+  },
+  "passes": [
+    {
+      "target": "path_rt",
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 0]
+        },
+        {
+          "op": "blit",
+          "src": "rgb565_tiles",
+          "src_rect": [0, 0, 4, 4],
+          "dst_rect": [1, 1, 14, 14],
+          "filter": "bilinear",
+          "blend": "src_over",
+          "alpha_mode": "straight"
+        },
+        {
+          "op": "fill_path",
+          "points": [[2, 13], [8, 2], [14, 13], [8, 10]],
+          "color": [245, 210, 75, 220],
+          "blend": "src_over"
+        },
+        {
+          "op": "stroke_path_styled",
+          "points": [[2, 3], [13, 3], [13, 12], [2, 12]],
+          "closed": true,
+          "stroke_style": {
+            "thickness": 2,
+            "cap": "round",
+            "join": "bevel",
+            "dash": [3, 1],
+            "dash_phase": 1
+          },
+          "color": [70, 235, 180, 230],
+          "blend": "add"
+        },
+        {
+          "op": "mask_blend",
+          "mask": "path_mask",
+          "mask_rect": [0, 0, 5, 5],
+          "dst_rect": [5, 5, 7, 7],
+          "color": [235, 80, 210, 210],
+          "blend": "src_over"
+        }
+      ]
+    },
+    {
+      "target": "final",
+      "commands": [
+        {
+          "op": "clear",
+          "color": [6, 7, 12, 255]
+        },
+        {
+          "op": "fill_rect",
+          "rect": [2, 2, 28, 20],
+          "color": [18, 25, 37, 255],
+          "blend": "replace"
+        },
+        {
+          "op": "push_state"
+        },
+        {
+          "op": "clip_rect",
+          "rect": [4, 3, 24, 18]
+        },
+        {
+          "op": "set_transform",
+          "transform": [65536, 0, 131072, 0, 65536, 0]
+        },
+        {
+          "op": "set_opacity",
+          "opacity": 218
+        },
+        {
+          "op": "begin_layer",
+          "bounds": [5, 3, 22, 18],
+          "opacity": 220,
+          "blend": "src_over"
+        },
+        {
+          "op": "blit",
+          "src": "path_rt",
+          "src_rect": [0, 0, 16, 16],
+          "dst_rect": [5, 4, 15, 15],
+          "filter": "nearest",
+          "blend": "src_over",
+          "alpha_mode": "straight"
+        },
+        {
+          "op": "reset_transform"
+        },
+        {
+          "op": "mask_blend",
+          "mask": "path_mask",
+          "mask_rect": [0, 0, 5, 5],
+          "dst_rect": [18, 7, 8, 8],
+          "color": [80, 230, 220, 205],
+          "blend": "add"
+        },
+        {
+          "op": "end_layer"
+        },
+        {
+          "op": "pop_state"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [1, 1],
+      "rgba": [6, 7, 12, 255]
+    },
+    {
+      "pixel_not": [14, 11],
+      "rgba": [18, 25, 37, 255]
+    },
+    {
+      "pixel_not": [25, 12],
+      "rgba": [18, 25, 37, 255]
+    },
+    {
+      "pixel": [30, 22],
+      "rgba": [6, 7, 12, 255]
+    }
+  ]
+}

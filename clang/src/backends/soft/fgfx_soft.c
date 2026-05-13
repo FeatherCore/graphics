@@ -1,3 +1,11 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * Software oracle renderer; this path owns pixel-correct fallback behavior.
+ * 软件 oracle 渲染器；这里负责像素正确的兜底行为。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #include "fgfx_soft/fgfx_soft_internal.h"
 
 static fgfx_caps_t soft_get_caps(const fgfx_backend_t *backend)
@@ -6,6 +14,14 @@ static fgfx_caps_t soft_get_caps(const fgfx_backend_t *backend)
 
   (void)backend;
   memset(&caps, 0, sizeof(caps));
+  /*
+   * Soft advertises the complete current FGFX feature set because it is the
+   * correctness oracle. Hardware-shaped backends must not copy this wholesale;
+   * they should expose only what their encoder can represent safely.
+   *
+   * soft 暴露当前 FGFX 的完整能力，因为它是正确性 oracle。硬件形态后端不能
+   * 直接照抄这里的 caps，只能声明自身 encoder 能安全表达的能力。
+   */
   caps.profile_2d = true;
   caps.profile_3d = true;
   caps.surface_formats = (1u << FGFX_FORMAT_RGBA8888) |

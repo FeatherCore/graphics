@@ -1,3 +1,9 @@
+//! FGFX source note / FGFX 源码说明:
+//! Rust non-submit command-encoder scaffold for backend-role previews.
+//! Rust 非 submit 命令编码 scaffold，用于后端角色预览。
+//! Keep comments focused on invariants; keep behavior changes covered by tests.
+//! 注释聚焦不变量；行为变更必须由测试覆盖。
+
 use fgfx_core::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -492,6 +498,11 @@ impl Backend for NemaBackend {
     }
 
     fn render(&self, list: &DisplayList, _target: &mut Surface) -> FgfxResult<Diagnostics> {
+        // Nema-like can encode command-list-shaped scaffolds, but no Rust path
+        // here submits hardware or owns pixels.
+        //
+        // Nema-like 可以编码 command-list 形态的 scaffold，但这里没有任何 Rust
+        // 路径会提交硬件或拥有像素。
         Err(if list.commands.is_empty() {
             FgfxError::unsupported("nema-like backend does not render")
         } else {

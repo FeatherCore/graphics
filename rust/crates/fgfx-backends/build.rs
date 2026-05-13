@@ -1,3 +1,9 @@
+//! FGFX source note / FGFX 源码说明:
+//! Host-side Rust build glue; generated OUT_DIR files are not hand-edited.
+//! 主机侧 Rust 构建胶水；OUT_DIR 生成文件不手工编辑。
+//! Keep comments focused on invariants; keep behavior changes covered by tests.
+//! 注释聚焦不变量；行为变更必须由测试覆盖。
+
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -18,6 +24,11 @@ fn rerun_for_json(dir: &Path) {
 }
 
 fn main() {
+    // Build scripts are allowed to generate test modules under OUT_DIR only;
+    // the checked-in wrapper remains the stable hand-written boundary.
+    //
+    // build script 只能在 OUT_DIR 下生成测试模块；仓库中的 wrapper 才是稳定的
+    // 手写边界。
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let root = manifest_dir.join("../../..");
     let script = root.join("tools/fgfx_vector_codegen.py");

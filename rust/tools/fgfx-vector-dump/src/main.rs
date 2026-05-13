@@ -1,3 +1,9 @@
+//! FGFX source note / FGFX 源码说明:
+//! Host-side Rust tooling/build glue; generated OUT_DIR files are not hand-edited.
+//! 主机侧 Rust 工具/构建胶水；OUT_DIR 生成文件不手工编辑。
+//! Keep comments focused on invariants; keep behavior changes covered by tests.
+//! 注释聚焦不变量；行为变更必须由测试覆盖。
+
 use std::env;
 use std::fs::{self, File};
 use std::io::Write;

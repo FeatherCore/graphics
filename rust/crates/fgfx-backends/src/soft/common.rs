@@ -1,3 +1,9 @@
+//! FGFX source note / FGFX 源码说明:
+//! Rust software oracle renderer and generated-vector test surface.
+//! Rust 软件 oracle 渲染器及生成 vector 测试入口。
+//! Keep comments focused on invariants; keep behavior changes covered by tests.
+//! 注释聚焦不变量；行为变更必须由测试覆盖。
+
 use super::*;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

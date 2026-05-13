@@ -6,11 +6,17 @@ efficient backend work while preserving correct rendering semantics across very
 different hardware blocks such as NemaGFX/NemaP, Dave2D, Vivante, Mali, DMA
 engines, and pure software rendering.
 
+中文：`fgfx` 是面向 MCU/MPU 的轻量、可移植图形协议栈。它的目标是在保持正确渲染语义的
+前提下，把 UI、2D 和 3D 绘制请求转换成适合不同 backend 的工作单元；这些 backend
+可能是 NemaGFX/NemaP、Dave2D、Vivante、Mali、DMA 引擎，也可能是纯软件渲染。
+
 The central design rule is:
 
 ```text
 hardware backends are fast paths; the software backend defines correctness.
 ```
+
+中文核心原则：硬件后端只是快速路径，软件后端定义正确性。
 
 ## Goals
 
@@ -528,6 +534,21 @@ GPU command list: H1 -> H2 -> composite(S1) -> H3 -> H4
 This keeps the main hardware island intact when the unsupported operation does
 not need to read the current framebuffer.
 
+Backend-Aware Command Chain Plan v1 adds the current standalone preview layer
+for these islands. It reads already prepared frame-plan passes, preserves pass
+and dependency order, merges only adjacent work with compatible outcome,
+fallback class, barriers, and encodable state gaps, and records why each chain
+breaks. The preview is exposed through public C/Rust analysis types and
+generated diagnostics only; no renderer, planner execution path, Trace runtime
+event, vector, golden, backend cap, submit path, or hardware target behavior
+uses it yet.
+
+Command Island Stitch Preview v1 then asks whether adjacent native chains can
+remain one hardware island through an independent fallback bridge. It accepts
+only already-planned virtual fallback surfaces and synthetic composites as
+bridge evidence, reports the island and break reason, and still leaves actual
+execution order unchanged.
+
 If an unsupported operation depends on already-rendered framebuffer contents,
 for example backdrop blur or read-modify-write filtering, the planner must
 insert a barrier:
@@ -812,7 +833,9 @@ The first software backend can be conservative and tile-based.  It should be
 written so hardware backends can call it to prepare temporary surfaces, masks,
 or converted resources.
 
-## v0 Implementation Status
+## Implementation Status
+
+Baseline label: `v0`
 
 The first implementation milestone is the software reference backend,
 implemented in both Clang/C and Rust. Rust keeps it under
@@ -1115,6 +1138,10 @@ fgfx-core:
   resource access/hazard diagnostics
   Frame Graph Resource Transition + Barrier Plan v1 for graph-level
   declarative cross-pass resource transitions and barrier diagnostics
+  Frame Graph Dependency Plan v1 for standalone producer/consumer dependency
+  edges without changing execution order
+  Frame Graph Schedule Preview v1 for standalone stable topological pass-order
+  previews layered on dependency edges without changing execution order
   BlitAffine v2 core operation and capability bit for transformed texture blits
   stateful backend ABI for Clang/C and stateful Rust Backend trait usage
   dirty region collection, caller-owned C regions, Rust frame plans, tile splits
@@ -1260,6 +1287,13 @@ correctness:
   nested-layer mask reset feedback, RGB565 path/shape affine feedback,
   texture-atlas vertex-array depth feedback, textured normal-matrix mesh
   feedback, and stencil/alpha mesh feedback vectors; check-all validates 151
+  scenes; Matrix-Guided Software Oracle Coverage v5 adds nested
+  layer/resource/state feedback plus 3D vertex-array, normal-matrix, RGB565
+  material/depth feedback vectors; check-all validates 157 scenes;
+  Matrix-Guided Software Oracle Coverage v6 adds six bounded 2D
+  layer/state/resource/frame-graph feedback vectors; check-all validates 163
+  scenes; Matrix-Guided Software Oracle Coverage v7 adds six 3D
+  resource/material/frame-graph feedback vectors; check-all validates 169
   scenes;
   Fallback Diagnostics
   Ergonomics v1 names trace flag semantics for plan overflow, pass fallback
@@ -1516,6 +1550,16 @@ cache store. Decode failure is reported, but cache miss, policy reject, and
 store failure are not rendering errors. These adapters are optional
 infrastructure for higher layers; default `fgfx-soft`, vector dump, SDL viewer,
 and golden validation still render through the full oracle path.
+Resource Upload Contract v1 adds the backend-neutral boundary between
+CPU-visible resource identity and future backend upload handles. C exposes
+caller-owned upload descriptor/cache helpers; Rust exposes the same model
+through `ResourceUploadBackend`, `ResourceUploadDesc`,
+`ResourceUploadEntry`, and `ResourceUploadCache`. Descriptors validate
+non-zero backend/resource/generation identity, require GPU access, use the
+existing barrier model for surface preparation, and keep barrier overflow
+visible for a later conservative sync. This stage does not upload bytes,
+submit hardware, change backend caps, alter planner behavior, or affect
+vectors and golden output.
 Layer/Offscreen Group Composition v1 adds the first explicit offscreen group
 primitive to the core display list. `begin_layer(bounds, opacity, blend)` maps
 the bounded group into a target-format temporary surface, renders nested
@@ -1698,6 +1742,295 @@ submit hardware work, reorder passes, or change pixels. Trace can emit
 `ResourceTransition` plus graph-level barrier events, and this graph-planning
 stage leaves the golden corpus unchanged.
 
+Frame Graph Dependency Plan v1 adds standalone dependency edges above the same
+hazard/access report. Each legal previous-pass graph-target read becomes a
+dependency edge from producer pass to consumer pass, preserving the source
+access index, command kind, resource identity/generation, and anonymous alias
+marker. Same-pass, future-pass, stale-generation, and overflow cases still fail
+through the existing hazard layer.
+
+Frame Graph Schedule Preview v1 adds a separate schedule analysis layer on top
+of those dependency edges. It performs stable topological ordering with the
+lowest pass index as the tie-breaker, reports per-pass dependency counts, and
+keeps the current valid graph order equal to declared pass order because
+future-pass reads remain invalid. This does not add a scheduler, change
+execution order, alter Trace events, submit hardware, or affect golden pixels.
+
+Frame Graph Schedule Diagnostics v1 exposes that preview in generated
+diagnostic artifacts. Frame-graph scenes get a top-level schedule object with
+dependency edges, ordered steps, and overflow/cycle flags; non-graph scenes
+emit `null`. This keeps strict C/Rust normalized comparison while leaving the
+runtime Trace event schema, planner, execution order, vectors, and golden
+pixels unchanged. The current generated diagnostics summary covers 56 scheduled
+graph scenes, 65 dependency edges, 115 schedule steps, and zero schedule
+overflow/cycle scenes.
+
+Backend-Aware Command Chain Plan v1 adds a separate prepared-frame-plan
+analysis layer for hardware islands / command chains. It reports native,
+software-fallback, software-op, and unsupported chain segments with concrete
+break reasons, fallback/composite counts, estimated submit/context restart
+pressure, and accumulated costs. Generated diagnostics now include a top-level
+`chains` object for both single-list and frame-graph scenes. The current
+`check-all --diag` summary covers all 169 scenes, 228 software-oracle chains,
+56 graph-chain scenes, and zero chain/source-plan overflow scenes. This is
+backend-aware audit scaffolding only and does not change pass execution order,
+planner behavior, Trace runtime event schema, vectors, golden pixels, backend
+caps, hardware target selection, or submit scope.
+
+Command Island Stitch Preview v1 adds the next standalone layer above command
+chains. It identifies native hardware islands that can stitch across
+independent software fallback only when the existing virtual fallback surface
+and synthetic composite metadata form a complete bridge into the following
+native chain. Ordered software, readback, unsupported work, barriers, missing
+bridge metadata, and overflow remain visible island breaks. Generated
+diagnostics now include top-level `islands`; current soft-oracle dumps cover
+all 169 scenes with zero hardware islands, which matches the unselected
+hardware target state.
+
+Backend Preview Diagnostics v1 evaluates every scene against the current
+non-submit backend roles: soft reference, Trace diagnostics, Blitter2D-like,
+and Nema-like. These are backend role previews, not four equivalent rendering
+backend candidates. It prepares a frame plan from each role's current caps,
+then builds command-chain and command-island summaries without calling backend
+render, encode, submit, wait, or fence paths. Each `backend_previews` entry
+declares its role semantics: `soft` is the software oracle that draws pixels,
+`trace` is diagnostics-only and is not a hardware island candidate, and
+Blitter2D-like/Nema-like are non-submit command-encoder scaffolds. The executed
+soft-oracle `plan`/`chains`/`islands` fields remain as the primary diagnostic
+path; the top-level `backend_previews` list is audit-only and reports zero real
+submit entries. The current generated summary covers 169 previews per role
+with zero preview errors or overflows, and shows where the frozen Blitter2D-like
+and Nema-like caps would form native chains/islands before a real target is
+selected. Any future backend candidate scorecard should exclude `trace` from
+hardware-candidate scoring by default while still reporting it as a diagnostics
+baseline.
+
+Chain Readiness and Cost Diagnostics v1 adds a backend-neutral readiness layer
+above prepared command chains and islands. It records per-chain future
+requirements and blockers: GPU-read resources, GPU-write targets, opaque upload
+handles, barriers, readback risk, fallback bridgeability, submit candidacy,
+neutral cost-pressure buckets, and finer break-detail categories such as
+unsupported operation, non-encodable state, barrier requirement, command
+capacity, and semantic ordering. The generated top-level `chain_readiness`
+object follows the executed soft-oracle path, and each backend role preview
+also carries a readiness summary built from that role's current caps. This is
+diagnostic scaffold only: upload handles are reported as future requirements,
+Trace stays diagnostics-only and never reports submit candidates, and no pass
+order, island stitching, render output, Trace runtime event, backend cap,
+hardware target, or submit behavior changes.
+
+Resource Requirement Manifest v1 turns chain readiness into a compact
+per-chain prerequisite list. It is built from a prepared `FramePlan`,
+`CommandChainPlan`, `CommandIslandPlan`, and `CommandChainReadinessPlan`; it
+does not rerun planner classification or alter execution. The public C/Rust
+analysis structs record GPU-read resources, anonymous GPU-write targets, future
+upload-handle needs, barriers, fallback surfaces, synthetic composites, and
+readback risk. Generated diagnostics include top-level
+`resource_requirements` for the executed soft-oracle path plus matching
+manifests in each backend role preview. This is still scaffold only: no upload
+handle is allocated, no fallback surface is executed, no backend submit is
+performed, and Trace remains diagnostics-only.
+
+Island Resource Contract v1 groups chain-level resource prerequisites by
+hardware island. It is built from prepared `CommandChainPlan`,
+`CommandIslandPlan`, and `ResourceRequirementManifest` data and emits
+caller-owned C/Rust contract rows without rerunning planning, allocating
+fallback workspace, creating upload handles, or changing cost-policy/dry-run
+decisions. Generated diagnostics include top-level
+`island_resource_contracts` for the executed soft-oracle path plus matching
+objects in backend role previews. The current soft-oracle path has zero
+hardware island contracts; Blitter2D-like/Nema-like previews expose
+island-level GPU-read/write/upload/barrier/fallback/readback preconditions as
+non-submit analysis data.
+
+Island Resource Contract Drift Gate v1 locks that generated baseline with
+`tools/fgfx_island_resource_contract_drift_check.py`. It keeps top-level
+soft-oracle contracts at zero, applies contract/readiness floors to
+Blitter2D-like/Nema-like, and enforces upload/barrier/readback/overflow
+ceilings from `docs/FGFX_ISLAND_RESOURCE_CONTRACT.md`.
+
+Backend Capability Rule Manifest v1 adds an analysis-only rule layer beside
+prepared frame plans. It records one row per command with stable graph/pass/op
+indices, planned outcome, native/soft support booleans, state-command marker,
+primary blocker, and blocker bitmask. The builder replays state only to
+classify blockers such as unsupported op, source/target format gap,
+non-encodable state, resource gap, 3D state gap, material gap, vertex-layout
+gap, validation failure, texture-feedback gap, or unavailable command-list
+path. Generated diagnostics include top-level `capability_rules` for the
+executed soft-oracle path plus matching objects in each backend role preview.
+The existing boolean planner path remains unchanged and remains the execution
+contract; capability rules explain decisions for audit and future hardware
+selection.
+Capability Rule Drift Gate v1 turns that manifest into a host-side regression
+gate over generated `diagnostics.summary.json`: soft/Trace capability blockers
+must stay at zero, candidate native-supported counts must not drop below the
+documented floors, candidate blocker counts must stay under documented
+ceilings, and rule/source overflow scenes must remain zero.
+
+Backend Candidate Scorecard v1 is the decision-layer report above backend role
+previews, chain readiness, resource requirements, and capability rules. It adds
+`backend_candidate_scorecard` to `diagnostics.summary.json`, using raw metrics
+and hard gates rather than weighted scores. The scorecard keeps `soft` as the
+software oracle baseline,
+keeps `trace` as a diagnostics-recorder baseline with zero submit candidates,
+and compares only the current non-submit Blitter2D-like/Nema-like command
+encoder scaffolds against the documented floor/ceiling policy. This remains a
+host-side audit gate and does not select a backend or alter planner/render
+behavior.
+
+Backend Candidate Selection Preview v1 is the advisory choice layer above the
+scorecard, dry-run encode, and abstract command-list summaries. It adds
+`backend_candidate_selection` to `diagnostics.summary.json`, excludes `soft`
+and `trace`, compares only the current non-submit Blitter2D-like/Nema-like
+scaffolds, and uses deterministic raw-metric tie-breaks. A selected role means
+"best current scaffold candidate for this scene's future-submit-shaped work",
+not runtime backend selection and not real hardware submit.
+
+Selected Candidate Execution Manifest v1 carries that same advisory choice
+back into each generated per-scene diagnostic artifact as
+`selected_execution_manifest`. The manifest records the selected role, candidate
+reasons, excluded baseline roles, compact resource/fallback/workspace-budget
+summaries, and the selected encode-adapter execution units that would form a
+future handoff. It is
+derived from `backend_previews` and remains a non-submit diagnostics artifact,
+not an execution scheduler or backend selector.
+
+Selected Execution Manifest Drift Gate v1 locks that handoff baseline with
+`tools/fgfx_selected_execution_drift_check.py`. It validates selected
+status/role counts, ready execution-unit floors, blocker/packet-pressure
+ceilings, selected workspace-budget pressure/overflow, zero
+real-submit/error/overflow entries, and consistency with Backend Candidate
+Selection v1.
+
+Future Submit Handoff Contract v1 defines `selected_execution_manifest` as the
+canonical advisory handoff payload for a future executor and freezes the
+pre-hardware scaffold boundary. It adds no new per-scene diagnostics layer and
+does not add runtime backend selection, command submission, caps, vectors, or
+golden output changes. The selected-execution drift checker reads the handoff
+freeze table by default so soft/Trace stay excluded, Blitter2D-like/Nema-like
+remain non-submit scaffolds, and selected real-submit/error/overflow counts
+stay zero until a concrete hardware target evidence bundle is selected.
+
+Backend-Neutral Cost Policy Interface v1 adds an advisory policy layer above
+prepared command chains, islands, chain readiness, resource requirements, and
+capability rules. The public C/Rust analysis structs carry conservative
+integer ceilings for submit/context/target/resource/state/barrier/fallback and
+command-capacity pressure plus booleans for missing upload handles, required
+barriers, readback risk, and fallback bridge dependencies. Generated
+diagnostics include top-level `cost_policy` for the executed soft-oracle path
+and matching objects in each backend role preview. `soft` and `trace` are
+blocked by role semantics, while Blitter2D-like/Nema-like accepted decisions
+mean "policy candidate only"; no backend submit, pass ordering, planner
+classification, caps, Trace runtime event, vector, or golden output changes.
+Cost Policy Drift Gate v1 checks the generated `diagnostics.summary.json`
+against the documented policy: top-level soft-oracle advisory decisions remain
+exact, soft/Trace hardware acceptance remains zero, candidate accepted counts
+use floors, blocker counts use ceilings, and all policy overflows remain zero.
+
+Dry-Run Encode Contract v1 adds an analysis-only command-list-shaped readiness
+layer after cost policy. The public C/Rust analysis structs classify each
+prepared chain as `encoded`, `blocked`, or `skipped` using existing chain,
+island, readiness, resource, capability, and cost-policy artifacts. Generated
+diagnostics include top-level `dry_run_encode` for the executed soft-oracle
+path and matching objects in each backend role preview. `soft` and `trace`
+remain zero-encoded baselines; Blitter2D-like/Nema-like encoded rows mean
+non-submit dry-run candidates only. No backend render, encode, submit, upload,
+Trace runtime event, planner order, caps, vector, or golden output changes.
+Dry-Run Encode Drift Gate v1 turns those generated reports into a host-side
+regression gate: top-level dry-run counts stay exact, soft/Trace encoded
+candidates stay zero, Blitter2D-like/Nema-like encoded counts use floors,
+blocker counts use ceilings, and all dry-run overflows remain zero.
+
+Abstract Command-List Manifest v1 adds an analysis-only packet-shape layer
+after dry-run encode and island resource contracts. The public C/Rust analysis
+structs emit one abstract list per island contract plus ordered packet rows for
+target binding, resource/upload placeholders, barriers, fallback bridge markers,
+readback blockers, and planned commands. A list is `ready` only when island
+submit preconditions are satisfied and every native chain in that island has an
+`encoded` dry-run row. These packets are backend-neutral markers only: no SDK
+packet is emitted, no command buffer is mutated, no upload/fallback workspace is
+allocated, and no hardware submit path is called. Generated diagnostics include
+top-level `abstract_command_lists` and matching objects in each backend role
+preview; Trace remains diagnostics-only and Blitter2D-like/Nema-like ready
+lists remain non-submit future-submit readiness markers.
+Abstract Command-List Drift Gate v1 turns those generated reports into a
+host-side regression gate: top-level soft-oracle list/packet counts stay exact,
+soft/Trace ready lists stay zero, Blitter2D-like/Nema-like ready counts use
+floors, packet/blocker counts use ceilings, and all abstract list/packet
+overflows remain zero.
+
+Command-List Capacity Split Preview v1 adds an analysis-only split layer above
+abstract command lists. The public C/Rust analysis structs evaluate a
+backend-neutral capacity policy for total packets, command packets, barrier
+packets, bind packets, fallback bridge packets, and estimated bytes. Ready
+abstract lists remain ready split segments unless a capacity or source blocker
+applies; blocked and skipped lists keep their status. The builder preserves
+source packet order exactly, never duplicates or rewrites packets, and records
+continuation rebind needs instead of inserting synthetic rebind packets.
+Generated diagnostics include top-level `command_list_splits` and matching
+objects in each backend role preview. This is diagnostic packet-shape pressure
+only: it does not change planner order, abstract-list readiness, cost-policy,
+dry-run, candidate selection, backend encode, or submit behavior.
+Command-List Capacity Split Drift Gate v1 checks the generated
+`diagnostics.summary.json` against the documented split policy: top-level
+soft-oracle split segments stay zero, soft/Trace preview ready split segments
+stay zero, candidate ready segment counts use floors, candidate
+segment/blocker pressure uses ceilings, and all split overflows remain zero.
+
+Abstract Encode Adapter Contract v1 adds an analysis-only adapter-walk contract
+above abstract command lists and command-list capacity splits. The public C
+analysis structs and Rust `AbstractEncodeAdapter` trait describe how a future
+backend-specific adapter would consume split segments and packets for target
+binds, resource binds, barriers, commands, fallback bridge markers, and
+readback blockers. Ready split segments are walked in stable packet order;
+blocked/skipped segments keep their status and do not invoke callbacks. This
+does not replace the existing `fgfx_plan_encoder_t` / Rust `PlanEncoder`, which
+continues to walk prepared frame plans. Generated diagnostics include top-level
+`encode_adapter` and matching objects in each backend role preview. Soft and
+Trace remain zero-accepted baselines; Blitter2D-like/Nema-like accepted rows
+are non-submit abstract adapter walks only.
+Abstract Encode Adapter Drift Gate v1 checks the generated
+`diagnostics.summary.json` against the documented encode-adapter policy:
+top-level soft-oracle adapter rows stay zero, soft/Trace accepted rows stay
+zero, candidate accepted counts use floors, candidate item/blocker pressure
+uses ceilings, and all encode-adapter overflows remain zero.
+
+Fallback Placement Policy Preview v1 adds an analysis-only policy layer for
+software-fallback chains after island resource contracts and abstract command
+lists. The public C/Rust analysis structs report whether fallback stays
+ordered direct, can be independently prerendered, can bridge back into a native
+island, is cache-reuse eligible, or is blocked by missing bridge/workspace,
+barrier, readback, resource-contract, abstract-list, or source-overflow
+preconditions. Generated diagnostics include top-level `fallback_placement`
+and matching objects in each backend role preview. The layer does not allocate
+fallback surfaces, render fallback pixels, touch cache state, mutate command
+buffers, change cost-policy/dry-run/selection decisions, or submit work.
+Fallback Placement Drift Gate v1 checks the generated
+`diagnostics.summary.json` against the documented fallback-placement policy:
+top-level soft-oracle placement rows stay zero, soft/Trace preview placement
+rows stay zero, candidate bridge/cache eligibility counts use floors,
+candidate placement/blocker pressure uses ceilings, and all placement
+overflows remain zero.
+
+Fallback Workspace Budget Preview v1 adds an analysis-only budget layer above
+fallback placement. The public C/Rust analysis structs report one budget item
+per fallback placement row, copying graph/chain/island/pass/op ranges,
+fallback kind, placement kind, bridge/cache/preserves-island flags, estimated
+temporary bytes, and synthetic composite pressure. Ordered-direct placements
+are skipped, blocked placements stay blocked, bridge/prerender/cache
+candidates can fit under conservative temporary-byte and composite ceilings,
+and tight-policy unit tests cover over-budget behavior. Generated diagnostics
+include top-level `fallback_workspace_budget` and matching objects in each
+backend role preview. The layer does not allocate fallback surfaces, touch
+cache state, render fallback pixels, mutate command buffers, change
+cost-policy/dry-run/selection decisions, or submit work.
+Fallback Workspace Budget Drift Gate v1 checks the generated
+`diagnostics.summary.json` against the documented workspace-budget policy:
+top-level soft-oracle budget rows stay zero, soft/Trace preview budget rows
+stay zero, candidate bridge/cache eligibility counts use floors, candidate
+item/pressure/blocker/over-budget counts use ceilings, and all budget
+overflows remain zero.
+
 Planner/Frame-Graph Diagnostics Tightening v1 locks the diagnostic shape of
 those existing fields. Trace plan summaries now carry dirty/tile/barrier/pass
 plus fallback-surface and synthetic-composite overflow bits. C/Rust tests assert
@@ -1842,6 +2175,49 @@ route. It adds three more 2D resource/state/layer/frame-graph feedback scenes
 and three more 3D texture/material/mesh/frame-graph feedback scenes, raising
 the committed golden corpus to 151 scenes.
 
+Matrix-Guided Software Oracle Coverage v5 continues the same current-only
+software-oracle route. It adds three more 2D state/resource/layer/frame-graph
+feedback scenes and three more 3D resource/material/frame-graph feedback
+scenes, raising the committed golden corpus to 157 scenes without changing
+runtime APIs, backend caps, planner behavior, Trace schema, or hardware scope.
+
+Matrix-Guided Software Oracle Coverage v6 keeps the same bounded route and
+focuses on the current thinnest 2D intersections. It adds six more
+state/resource/layer/frame-graph feedback scenes for RGB565 layer
+clip/opacity feedback, A8 nested-layer masks, state-stack affine resource
+feedback, path/resource masks, mixed-format edge sampling, and opacity restore
+layer feedback, raising the committed golden corpus to 163 scenes without
+changing runtime APIs, backend caps, planner behavior, Trace schema, or
+hardware scope.
+
+Matrix-Guided Software Oracle Coverage v7 rebalances the bounded route toward
+3D resource/material/frame-graph feedback. It adds six compact two-pass
+software-oracle scenes for RGB565 indexed mesh feedback, interleaved
+vertex-array layer feedback, normal-matrix/cull feedback, stencil/color-mask
+material feedback, sampler wrap/bilinear feedback, and vertex-array-to-mesh
+depth-layer feedback, raising the committed golden corpus to 169 scenes
+without changing runtime APIs, backend caps, planner behavior, Trace schema, or
+hardware scope.
+
+Software Oracle Coverage Convergence Gate v1 codifies the post-v7 corpus as the
+current bounded software-oracle baseline. The 169-scene corpus is considered
+balanced enough for the current scope (`fgfx-2d` 80, `fgfx-3d` 89), capability
+groups are covered but not exhaustive, and future vector additions require a
+named trigger: new command/schema/API surface, renderer regression coverage,
+selected hardware backend capability boundary, or a matrix group falling below
+policy after refactor. The gate is documentation plus host-side drift checking
+only and does not add scenes, APIs, backend caps, planner behavior, Trace schema,
+golden pixel changes, or hardware submit work.
+
+Hardware Target Selection Gate v1 records that no concrete chip/IP target is
+selected yet. It freezes the current Blitter2D-like and Nema-like
+hardware-shaped encoders as validation scaffolds, requires all current backend
+rows to keep `Real submit = no`, and lists the evidence required before target
+specific caps, SDK bindings, register emulators, submit/wait/fence/cache hooks,
+or backend capability expansion can be introduced. This gate is documentation
+plus host-side drift checking only and does not change runtime APIs, backend
+caps, planner behavior, rendering, vectors, golden artifacts, or hardware scope.
+
 Fallback Diagnostics Ergonomics v1 does not add golden scenes and tightens the
 diagnostic artifact contract. Trace plan summaries now use named overflow flag
 bits, pass-begin events classify native, software, unsupported, ordered direct
@@ -1861,7 +2237,8 @@ audited without making diagnostics part of the committed pixel baseline.
 Diagnostic Compare Ergonomics v1 keeps the same generated diagnostics contract
 but makes the artifacts easier to audit. `check-all --diag` now also writes
 `build/golden-check/diagnostics.summary.json` with per-scene target metadata,
-plan stats, graph stats, event counts, event-kind counts, and normalized hashes.
+plan stats, graph stats, event counts, event-kind counts, schedule/chain
+summaries, and normalized hashes.
 If normalized C/Rust diagnostics diverge, it writes
 `build/golden-check/diagnostics.diff.json` with deterministic field-level
 differences before failing. A host-tool CTest covers the diagnostics helper
@@ -1908,7 +2285,7 @@ Conformance Profile Matrix v1 extends the same host-side tooling with
 capability group counts and a generated `docs/FGFX_CONFORMANCE_MATRIX.md`.
 The matrix groups coverage by 2D state, raster, resources, layers, 3D
 primitives, depth/stencil, resources/materials, and frame-graph feedback. It
-guides future vector work and does not describe native hardware support.
+guides future vector review and does not describe native hardware support.
 
 Matrix-Guided Software Oracle Coverage v1 uses that matrix to target thin
 coverage groups without changing the runtime API. It adds six focused 2D/3D
@@ -1929,6 +2306,21 @@ Matrix-Guided Software Oracle Coverage v4 adds resource-atlas layer feedback,
 nested-layer mask reset feedback, RGB565 path/shape affine feedback,
 texture-atlas vertex-array depth feedback, textured normal-matrix mesh
 feedback, and stencil/alpha mesh feedback.
+Matrix-Guided Software Oracle Coverage v5 adds nested 2D
+layer/resource/state feedback plus 3D vertex-array texture/stencil,
+normal-matrix texture, and RGB565 material/depth feedback.
+Matrix-Guided Software Oracle Coverage v6 adds six bounded 2D
+layer/state/resource/frame-graph feedback scenes for RGB565/A8 formats,
+state-stack affine replay, path/resource masks, mixed-format edge sampling,
+and opacity restore behavior.
+Matrix-Guided Software Oracle Coverage v7 adds six bounded 3D
+resource/material/frame-graph feedback scenes for RGB565 indexed meshes,
+interleaved vertex arrays, normal-matrix/cull, stencil/color masks,
+sampler wrap/bilinear filtering, and vertex-array-to-mesh feedback.
+Software Oracle Coverage Convergence Gate v1 freezes the post-v7 169-scene
+corpus as the current bounded baseline for this scope and gates future vector
+growth on named triggers documented in
+`docs/FGFX_SOFTWARE_ORACLE_COVERAGE_CONVERGENCE.md`.
 ```
 
 ## Roadmap Snapshot
@@ -1963,6 +2355,11 @@ current correctness baseline:
   matrix-guided software oracle coverage v2 covered by shared 2D/3D vectors
   matrix-guided software oracle coverage v3 covered by shared 2D/3D vectors
   matrix-guided software oracle coverage v4 covered by shared 2D/3D vectors
+  matrix-guided software oracle coverage v5 covered by shared 2D/3D vectors
+  matrix-guided software oracle coverage v6 covered by shared 2D vectors
+  matrix-guided software oracle coverage v7 covered by shared 3D vectors
+  software-oracle coverage convergence gate covered by a host CTest
+  hardware target selection gate covered by a host CTest
   generated vector catalog covers every committed shared vector scene
   host-side conformance profiles cover all committed shared vector scenes
   host-side conformance matrix covers tier/capability group counts
@@ -1971,11 +2368,114 @@ current correctness baseline:
   diagnostic compare summaries and mismatch diffs covered by a host-tool CTest
   diagnostic trace decoded flags, aggregate summaries, and event-context diffs
   covered by C/Rust trace tests and the host diagnostics helper CTest
+  schedule diagnostics covered by generated C/Rust check-all --diag artifacts
+  command-chain/island diagnostics covered by generated C/Rust check-all --diag artifacts
+  backend role preview diagnostics covered by generated C/Rust check-all --diag artifacts
+  resource requirement manifests covered by C/Rust unit tests and generated check-all --diag artifacts
+  island resource contracts covered by C/Rust unit tests and generated check-all --diag artifacts
+  backend capability rules covered by C/Rust unit tests, generated check-all --diag artifacts, and host diagnostics/drift CTests
+  backend candidate scorecard covered by generated check-all --diag summary and host checker tests
+  backend candidate selection covered by generated check-all --diag summary and host checker tests
+  selected candidate execution manifest covered by generated check-all --diag artifacts and host drift CTest
+  future submit handoff contract covered by the selected-execution host drift CTest
+  backend-neutral cost policy covered by C/Rust unit tests, generated check-all --diag artifacts, and host drift CTest
+  dry-run encode contract covered by C/Rust unit tests and generated check-all --diag artifacts
+  abstract command-list manifest covered by C/Rust unit tests, generated check-all --diag artifacts, and host drift CTest
+  abstract encode adapter contract covered by C/Rust unit tests, generated check-all --diag artifacts, and host drift CTest
+  fallback placement policy preview covered by C/Rust unit tests, generated check-all --diag artifacts, and host drift CTest
+  fallback workspace budget preview covered by C/Rust unit tests, generated check-all --diag artifacts, and host drift CTest
   backend-neutral planner/fallback contract covered by C/Rust table tests
   backend-neutral stateful fallback downgrade covered by C/Rust executor tests
-  151 committed golden scenes
-  C 17/17, Rust workspace 274 tests, check-all 151 scenes
-  check-all --diag 151 normalized diagnostic artifacts
+  169 committed golden scenes
+  C 33/33, Rust workspace 334 tests, check-all 169 scenes
+  check-all --diag 169 normalized diagnostic artifacts
+  check-all --diag schedule summary: 56 graph scenes, 65 dependency edges,
+  115 schedule steps, zero overflow/cycle scenes
+  check-all --diag command-chain summary: 169 scenes, 228 software-oracle
+  chains, 56 graph-chain scenes, zero chain/source-plan overflow scenes
+  check-all --diag command-island summary: 169 scenes, zero hardware islands
+  in the current soft-oracle dump path
+  check-all --diag backend-role-preview summary: 169 previews per current role;
+  Trace is diagnostics-only, hardware-candidate scoring excludes it by default,
+  zero preview errors/overflows/real-submit entries
+  check-all --diag chain-readiness summary: 169 scenes, 228 software-oracle
+  readiness items, 56 future GPU-read/upload-handle requirements, zero
+  top-level submit candidates, zero readiness/source overflow scenes
+  check-all --diag resource-requirement summary: 169 scenes, 130 top-level
+  soft-oracle manifest items, 65 GPU-read resources, 65 future upload-handle
+  requirements, 56 graph manifest scenes, zero requirement overflow scenes
+  check-all --diag island-resource-contract summary: 169 scenes, zero
+  top-level soft-oracle hardware island contracts, 130 unassigned
+  soft-oracle requirements, 56 graph contract scenes, zero
+  contract/requirement/source overflow scenes; backend previews report 235
+  Blitter2D-like contracts and 237 Nema-like contracts, with 212
+  submit-precondition-satisfied contracts in each candidate role
+  check-all --diag island-resource-contract drift gate: top-level counts
+  exact, soft/Trace real-submit entries zero, Blitter2D-like/Nema-like
+  contract/readiness floors and blocker ceilings enforced from docs
+  check-all --diag capability-rule summary: 169 scenes, 1160 top-level
+  soft-oracle rules, 1160 native/soft-supported rules, 434 state-command
+  rules, zero rule/source-pass overflow scenes
+  check-all --diag backend capability-rule preview summary: 1160 rules per
+  role; soft/Trace have zero blockers, Blitter2D-like has 500 native-supported
+  rules, Nema-like has 545 native-supported rules, all with zero rule overflow
+  check-all --diag cost-policy summary: 169 scenes, 228 top-level advisory
+  decisions, zero soft-oracle accepted decisions, 56 missing-upload-handle
+  blockers, zero policy overflow scenes; backend previews report 212 accepted
+  Blitter2D-like decisions and 208 accepted Nema-like decisions as non-submit
+  policy candidates
+  check-all --diag cost-policy drift gate: top-level counts exact, soft/Trace
+  accepted decisions zero, Blitter2D-like/Nema-like accepted floors and blocker
+  ceilings enforced from docs
+  check-all --diag dry-run encode summary: soft/Trace zero-encoded baselines,
+  228 top-level soft-oracle items, zero encoded soft-oracle candidates,
+  Blitter2D-like/Nema-like command-list-shaped candidates reported as
+  non-submit diagnostics (212/208 encoded respectively), zero dry-run overflow
+  scenes, zero real-submit entries
+  check-all --diag dry-run encode drift gate: top-level counts exact,
+  soft/Trace encoded candidates zero, Blitter2D-like/Nema-like encoded floors
+  and blocker ceilings enforced from docs
+  check-all --diag abstract-command-list summary: zero top-level soft-oracle
+  lists, 228 skipped Trace lists, 211 ready Blitter2D-like lists, 208 ready
+  Nema-like lists, zero packet/list overflow scenes, zero real-submit entries
+  check-all --diag abstract-command-list drift gate: top-level counts exact,
+  soft/Trace ready lists zero, Blitter2D-like/Nema-like ready floors and
+  packet/blocker ceilings enforced from docs
+  check-all --diag encode-adapter summary: zero top-level soft-oracle accepted
+  rows, 228 skipped Trace rows, 211 accepted Blitter2D-like adapter rows, 208
+  accepted Nema-like adapter rows, zero adapter/report overflow scenes, zero
+  real-submit entries
+  check-all --diag encode-adapter drift gate: top-level counts exact,
+  soft/Trace accepted rows zero, Blitter2D-like/Nema-like accepted floors and
+  blocker ceilings enforced from docs
+  check-all --diag fallback-placement summary: zero top-level soft-oracle,
+  soft-preview, and Trace-preview placement rows; Blitter2D-like/Nema-like
+  report 296/262 fallback placements, 260/242 ordered-direct rows, and zero
+  placement overflow scenes
+  check-all --diag fallback-placement drift gate: top-level counts exact,
+  soft/Trace placement rows zero, Blitter2D-like/Nema-like bridge/cache floors
+  and placement/blocker ceilings enforced from docs
+  check-all --diag fallback-workspace-budget summary: zero top-level
+  soft-oracle, soft-preview, and Trace-preview budget rows; Blitter2D-like
+  reports 296 rows with 260 skipped, 36 blocked, one bridge/cache candidate,
+  144 estimated temporary bytes, and one synthetic composite; Nema-like
+  reports 262 rows with 242 skipped and 20 blocked; zero budget overflow scenes
+  check-all --diag fallback-workspace-budget drift gate: top-level counts
+  exact, soft/Trace budget rows zero, Blitter2D-like/Nema-like bridge/cache
+  floors and pressure/blocker/over-budget ceilings enforced from docs
+  check-all --diag capability-rule drift gate: top-level counts exact,
+  soft/Trace blockers zero, Blitter2D-like/Nema-like native-supported floors
+  and blocker ceilings enforced from docs
+  check-all --diag backend-candidate scorecard summary: raw metrics only,
+  soft/Trace excluded from hardware-candidate scoring, Blitter2D-like/Nema-like
+  checked against documented current floor/ceiling policy, zero preview errors,
+  zero preview overflows, zero real-submit entries, zero Trace submit candidates
+  check-all --diag backend-candidate selection summary: 168 selected scenes,
+  148 Nema-like advisory choices, 20 Blitter2D-like advisory choices, one
+  blocked scene, zero selected real-submit/error/overflow entries
+  check-all --diag selected-execution manifest summary: 168 selected scenes,
+  212 selected execution units, 212 ready-for-future-submit units, zero
+  selected real-submit/error/overflow entries
   check-all artifacts under build/golden-check/
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and
@@ -1983,76 +2483,21 @@ current correctness baseline:
   large prototype files and C core responsibilities split into maintainable modules
 
 current hardware boundary:
+  no concrete chip/IP target is selected
+  hardware target selection gate is in place
   Trace diagnostics exists
   DMA2D-like blitter encoder exists
   NemaGFX-like 2D command-list encoder exists
   no backend is allowed to claim support for semantics it cannot encode
   these hardware-shaped encoders are frozen validation scaffolds only
+  future submit handoff is defined by selected_execution_manifest only
+  no new horizontal diagnostics scaffold layers are planned before target selection
   no further Blitter2D or Nema-like implementation/hardening happens until a
   concrete chip/IP target is selected
   no real hardware submit, SDK dependency, or register emulator is active yet
 ```
 
-Near-term execution order:
-
-```text
-1. Software oracle edge closure
-   - keep the full soft backend as the correctness oracle for the current
-     protocol before expanding hardware work
-   - add targeted 2D/3D vectors for uncovered state, resource, cache, and
-     fallback combinations
-   - keep pixel output strict through shared C/Rust golden comparison
-
-2. Public API and FFI follow-up audit
-   - v1 complete: C ABI unchanged, Rust runtime errors explicitly typed,
-     fgfx-ffi still a safe placeholder
-   - keep C ABI unchanged unless a versioned break is explicitly planned
-   - keep Rust typed status categories aligned with C status values
-   - keep generated vectors using public APIs rather than private shortcuts
-
-3. Diagnostic artifact ergonomics
-   - make trace/plan/cost/hazard/barrier outputs easier to inspect beside
-     golden pixel artifacts
-   - keep graph hazard and graph barrier plans declarative and auditable
-   - preserve ordered graph semantics until a scheduler is explicitly added
-
-4. Backend-neutral planner/fallback follow-up
-   - v1 complete: C/Rust table tests lock independent fallback, ordered
-     downgrade, cache hints, stable keys, composites, and capacity overflow
-   - v2 complete: bounded 2D fallback under clip, opacity, or transform
-     conservatively downgrades to ordered direct software with C/Rust pixel
-     equivalence tests
-   - keep unsupported work explicit, not silent success
-   - keep Trace diagnostics active as the backend-neutral audit path
-
-5. Golden/vector coverage expansion for remaining edge cases
-   - add targeted vectors for uncovered public state and command combinations
-   - keep strict PPM/RGBA hash comparison
-   - require check-all artifacts for every correctness-changing stage
-
-6. Conformance profile evolution
-   - v1 complete: host-side profile checks group the existing 151 scenes into
-     2D, 3D, resource/material, and frame-graph feedback coverage tiers
-   - matrix v1 complete: capability groups expose current corpus thickness for
-     future software-oracle vector planning
-   - matrix-guided coverage v1 complete: thin layer/resource/material/feedback
-     groups now have six additional shared oracle vectors
-   - matrix-guided coverage v2 complete: follow-up 2D state/resource/layer and
-     3D resource/material/frame-graph feedback groups now have six additional
-     shared oracle vectors
-   - matrix-guided coverage v3 complete: layer/mask/resource and 3D
-     material/feedback groups now have six additional shared oracle vectors
-   - matrix-guided coverage v4 complete: atlas/resource, nested-layer mask,
-     RGB565 path/shape affine, texture-atlas vertex-array, textured mesh, and
-     stencil/alpha feedback groups now have six additional shared oracle
-     vectors
-   - keep profile checks outside the runtime ABI until a versioned profile API
-     is explicitly planned
-   - use derived tiers to guide future vector coverage without touching frozen
-     chip-shaped encoders
-```
-
-Paused future chip-adaptation track:
+Pre-target freeze state:
 
 ```text
 hardware-shaped backend work:
@@ -2060,64 +2505,13 @@ hardware-shaped backend work:
   scaffolds and baseline tests
   no new capability hardening, SDK binding, submit path, register emulator, or
   chip-specific caps are added before a concrete target chip/IP is chosen
+  the hardware target selection gate must be updated in the same change that
+  selects a target
   future backend work should start from that target's documented capabilities
   and then revalidate against the software oracle and shared vectors
 ```
 
-Active plan branches:
-
-```text
-mainline:
-  protocol model, software oracle, shared vectors, golden gate
-
-planner branch:
-  dirty/tile/pass/cost/fallback/frame-graph/resource-hazard/barrier plans
-
-resource branch:
-  resource registry, cache policy, glyph/image helpers, geometry/material
-  identity, render-target feedback
-
-backend-shape branch:
-  Trace diagnostics, generic blitter command buffer, Nema-like command list
-  used as validation scaffolding before real hardware work
-
-integration branch:
-  C ABI, Rust crates, FFI, generated tests, dump/viewer tools, documentation
-
-deferred emulator branch:
-  PC-side register/command-queue emulators for real IP blocks after the
-  protocol and oracle are stable enough to test against
-
-optional higher-level branch:
-  Flight/game/UI integration on top of FGFX display lists and resource handles
-```
-
-Medium-term plan:
-
-```text
-conformance profiles:
-  v1 host-side tiers and matrix are in place for 2D-only, advanced 2D,
-  fixed-function 3D, frame graph, and material/resource support
-
-backend compatibility matrix:
-  document which operations each backend can encode natively, must decompose,
-  must prerender, or must fallback to software
-
-resource upload contract:
-  separate CPU-visible resource identity from future GPU upload handles,
-  cache generations, and ownership/barrier requirements
-
-frame graph evolution:
-  keep ordered graph as v1, then add optional dependency analysis and scheduling
-  only after validation and hazards are solid
-
-diagnostic artifacts:
-  trace/plan/cost/hazard/barrier JSON artifacts generated beside golden pixel
-  artifacts by check-all --diag, with decoded event/flag names plus generated
-  compare, aggregate summary, and event-context mismatch diff reports for audit
-```
-
-Long-term plan:
+After target selection:
 
 ```text
 hardware command encoders:

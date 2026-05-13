@@ -1,4 +1,9 @@
 #![forbid(unsafe_code)]
+//! FGFX source note / FGFX 源码说明:
+//! Rust diagnostics recorder; it reports planning data without rendering pixels.
+//! Rust 诊断记录器；报告计划数据，不绘制像素。
+//! Keep comments focused on invariants; keep behavior changes covered by tests.
+//! 注释聚焦不变量；行为变更必须由测试覆盖。
 
 pub mod trace;
 

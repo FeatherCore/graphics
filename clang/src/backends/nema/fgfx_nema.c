@@ -1,3 +1,11 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * Non-submit command-encoder scaffold; it previews hardware-shaped packets only.
+ * 非 submit 的命令编码 scaffold；这里只预览硬件形态的包。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #include "../../core/fgfx_internal.h"
 
 #include <string.h>
@@ -73,6 +81,13 @@ static fgfx_status_t nema_render(const fgfx_backend_t *backend,
 
   if (diag != NULL)
     {
+      /*
+       * Nema-like mirrors a richer command-list shape but still has no real
+       * submit path. Render remains unsupported so soft stays the pixel oracle.
+       *
+       * Nema-like 只镜像更丰富的 command-list 形态，仍然没有真实 submit 路径。
+       * render 保持 unsupported，确保 soft 仍是像素 oracle。
+       */
       memset(diag, 0, sizeof(*diag));
       diag->op_count = (uint32_t)list->count;
       diag->unsupported_ops = (uint32_t)list->count;

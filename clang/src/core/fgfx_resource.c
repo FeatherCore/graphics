@@ -1,3 +1,11 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * Core FGFX planning/resource implementation shared by all backends.
+ * 所有后端共享的 FGFX 核心计划与资源实现。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #include "fgfx_resource_internal.h"
 
 #include <string.h>
@@ -22,6 +30,14 @@ bool fgfx_surface_has_valid_pixels(const fgfx_surface_t *surface)
 {
   size_t bpp;
 
+  /*
+   * This helper is intentionally conservative: it validates pointer identity,
+   * dimensions, format, and a minimum row stride, but it cannot prove the caller
+   * owns enough backing memory for every row.
+   *
+   * 这个 helper 有意保持保守：它验证指针、尺寸、格式和最小行 stride，但无法
+   * 证明调用方为每一行都提供了足够的底层内存。
+   */
   if (surface == NULL || surface->pixels == NULL ||
       surface->width == 0 || surface->height == 0)
     {
@@ -491,3 +507,281 @@ fgfx_status_t fgfx_resource_registry_set_cache_policy(
   return FGFX_OK;
 }
 
+static uint32_t fgfx_resource_upload_gpu_access(uint32_t access)
+{
+  return access & (FGFX_SURFACE_GPU_READ | FGFX_SURFACE_GPU_WRITE);
+}
+
+static bool fgfx_resource_upload_desc_is_valid(
+                                      const fgfx_resource_upload_desc_t *desc)
+{
+  return desc != NULL && desc->backend.id != 0u &&
+         desc->resource_id != 0u && desc->generation != 0u &&
+         fgfx_resource_upload_gpu_access(desc->prepared_access) != 0u;
+}
+
+static fgfx_resource_kind_t fgfx_surface_resource_kind(
+                                      const fgfx_surface_t *surface)
+{
+  if (surface != NULL && surface->resource_entry != NULL &&
+      surface->resource_entry->valid &&
+      surface->resource_entry->resource_id == surface->resource_id)
+    {
+      return surface->resource_entry->kind;
+    }
+
+  return FGFX_RESOURCE_SURFACE;
+}
+
+fgfx_status_t fgfx_resource_upload_desc_from_surface(
+                                      const fgfx_upload_backend_t *backend,
+                                      fgfx_surface_t *surface,
+                                      uint32_t desired_access,
+                                      fgfx_barrier_plan_t *barriers,
+                                      fgfx_resource_upload_desc_t *desc)
+{
+  uint32_t gpu_access = fgfx_resource_upload_gpu_access(desired_access);
+  fgfx_resource_kind_t kind;
+  fgfx_status_t ret;
+
+  if (desc != NULL)
+    {
+      memset(desc, 0, sizeof(*desc));
+    }
+
+  if (backend == NULL || backend->id == 0u || surface == NULL ||
+      desc == NULL || surface->resource_id == 0u ||
+      surface->generation == 0u || gpu_access == 0u)
+    {
+      return FGFX_ERR_INVALID;
+    }
+
+  kind = fgfx_surface_resource_kind(surface);
+  ret = fgfx_surface_prepare(surface, gpu_access, barriers);
+  if (ret != FGFX_OK)
+    {
+      return ret;
+    }
+
+  desc->backend = *backend;
+  desc->resource_id = surface->resource_id;
+  desc->generation = surface->generation;
+  desc->kind = kind;
+  desc->format = surface->format;
+  desc->width = surface->width;
+  desc->height = surface->height;
+  desc->stride = surface->stride;
+  desc->prepared_access = gpu_access;
+  desc->barrier_overflow = barriers != NULL && barriers->overflow;
+  return FGFX_OK;
+}
+
+fgfx_status_t fgfx_resource_upload_desc_from_entry(
+                                      const fgfx_upload_backend_t *backend,
+                                      const fgfx_resource_entry_t *entry,
+                                      uint32_t prepared_access,
+                                      fgfx_resource_upload_desc_t *desc)
+{
+  uint32_t gpu_access = fgfx_resource_upload_gpu_access(prepared_access);
+
+  if (desc != NULL)
+    {
+      memset(desc, 0, sizeof(*desc));
+    }
+
+  if (backend == NULL || backend->id == 0u || entry == NULL ||
+      desc == NULL || !entry->valid || entry->resource_id == 0u ||
+      entry->generation == 0u || gpu_access == 0u)
+    {
+      return FGFX_ERR_INVALID;
+    }
+
+  desc->backend = *backend;
+  desc->resource_id = entry->resource_id;
+  desc->generation = entry->generation;
+  desc->kind = entry->kind;
+  desc->format = entry->format;
+  desc->width = entry->width;
+  desc->height = entry->height;
+  desc->stride = entry->stride;
+  desc->prepared_access = gpu_access;
+  desc->barrier_overflow = false;
+  return FGFX_OK;
+}
+
+void fgfx_resource_upload_cache_init(
+                                      fgfx_resource_upload_cache_t *cache,
+                                      fgfx_resource_upload_entry_t *entries,
+                                      size_t capacity)
+{
+  if (cache == NULL)
+    {
+      return;
+    }
+
+  cache->entries = entries;
+  cache->count = 0;
+  cache->capacity = capacity;
+  if (entries != NULL && capacity > 0)
+    {
+      memset(entries, 0, capacity * sizeof(entries[0]));
+    }
+}
+
+void fgfx_resource_upload_cache_clear(
+                                      fgfx_resource_upload_cache_t *cache)
+{
+  if (cache == NULL)
+    {
+      return;
+    }
+
+  if (cache->entries != NULL && cache->capacity > 0)
+    {
+      memset(cache->entries, 0,
+             cache->capacity * sizeof(cache->entries[0]));
+    }
+
+  cache->count = 0;
+}
+
+void fgfx_resource_upload_cache_invalidate_resource(
+                                      fgfx_resource_upload_cache_t *cache,
+                                      uint64_t resource_id)
+{
+  size_t i;
+
+  if (cache == NULL || cache->entries == NULL || resource_id == 0u)
+    {
+      return;
+    }
+
+  for (i = 0; i < cache->capacity; i++)
+    {
+      fgfx_resource_upload_entry_t *entry = &cache->entries[i];
+      if (entry->valid && entry->resource_id == resource_id)
+        {
+          memset(entry, 0, sizeof(*entry));
+          if (cache->count > 0)
+            {
+              cache->count--;
+            }
+        }
+    }
+}
+
+static void fgfx_resource_upload_entry_from_desc(
+                                      fgfx_resource_upload_entry_t *entry,
+                                      const fgfx_resource_upload_desc_t *desc,
+                                      uint64_t handle)
+{
+  memset(entry, 0, sizeof(*entry));
+  entry->valid = true;
+  entry->backend = desc->backend;
+  entry->handle = handle;
+  entry->resource_id = desc->resource_id;
+  entry->generation = desc->generation;
+  entry->kind = desc->kind;
+  entry->format = desc->format;
+  entry->width = desc->width;
+  entry->height = desc->height;
+  entry->stride = desc->stride;
+  entry->prepared_access =
+    fgfx_resource_upload_gpu_access(desc->prepared_access);
+}
+
+fgfx_status_t fgfx_resource_upload_cache_store(
+                                      fgfx_resource_upload_cache_t *cache,
+                                      const fgfx_resource_upload_desc_t *desc,
+                                      uint64_t handle,
+                                      fgfx_resource_upload_entry_t *out_entry)
+{
+  fgfx_resource_upload_entry_t *free_entry = NULL;
+  size_t i;
+
+  if (out_entry != NULL)
+    {
+      memset(out_entry, 0, sizeof(*out_entry));
+    }
+
+  if (cache == NULL || cache->entries == NULL ||
+      !fgfx_resource_upload_desc_is_valid(desc) || handle == 0u)
+    {
+      return FGFX_ERR_INVALID;
+    }
+
+  for (i = 0; i < cache->capacity; i++)
+    {
+      fgfx_resource_upload_entry_t *entry = &cache->entries[i];
+      if (entry->valid && entry->backend.id == desc->backend.id &&
+          entry->resource_id == desc->resource_id)
+        {
+          fgfx_resource_upload_entry_from_desc(entry, desc, handle);
+          if (out_entry != NULL)
+            {
+              *out_entry = *entry;
+            }
+          return FGFX_OK;
+        }
+
+      if (!entry->valid && free_entry == NULL)
+        {
+          free_entry = entry;
+        }
+    }
+
+  if (free_entry == NULL)
+    {
+      return FGFX_ERR_NOMEM;
+    }
+
+  fgfx_resource_upload_entry_from_desc(free_entry, desc, handle);
+  cache->count++;
+  if (out_entry != NULL)
+    {
+      *out_entry = *free_entry;
+    }
+  return FGFX_OK;
+}
+
+bool fgfx_resource_upload_cache_lookup(
+                                      const fgfx_resource_upload_cache_t *cache,
+                                      const fgfx_upload_backend_t *backend,
+                                      uint64_t resource_id,
+                                      uint64_t generation,
+                                      uint32_t prepared_access,
+                                      fgfx_resource_upload_entry_t *out_entry)
+{
+  uint32_t gpu_access = fgfx_resource_upload_gpu_access(prepared_access);
+  size_t i;
+
+  if (out_entry != NULL)
+    {
+      memset(out_entry, 0, sizeof(*out_entry));
+    }
+
+  if (cache == NULL || cache->entries == NULL || backend == NULL ||
+      backend->id == 0u || resource_id == 0u || generation == 0u ||
+      gpu_access == 0u)
+    {
+      return false;
+    }
+
+  for (i = 0; i < cache->capacity; i++)
+    {
+      const fgfx_resource_upload_entry_t *entry = &cache->entries[i];
+      if (entry->valid && entry->backend.id == backend->id &&
+          entry->resource_id == resource_id &&
+          entry->generation == generation &&
+          entry->prepared_access == gpu_access)
+        {
+          if (out_entry != NULL)
+            {
+              *out_entry = *entry;
+            }
+          return true;
+        }
+    }
+
+  return false;
+}

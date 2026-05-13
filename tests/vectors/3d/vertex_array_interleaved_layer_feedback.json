@@ -1,0 +1,156 @@
+{
+  "name": "3d-vertex-array-interleaved-layer-feedback",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "render_targets": {
+    "interleaved_rt": {
+      "width": 12,
+      "height": 12,
+      "format": "RGBA8888",
+      "depth": true
+    }
+  },
+  "vertex_arrays": {
+    "interleaved_va": {
+      "primitive": "triangles",
+      "vertex_count": 3,
+      "streams": [
+        {
+          "stride": 48,
+          "f32": [
+            -0.84, -0.78, 0.28, 0.0, 0.0, 1.0, 0.95, 0.32, 0.18, 1.0, 0.0, 1.0,
+             0.84, -0.78, 0.28, 1.0, 0.0, 0.28, 0.95, 0.42, 1.0, 0.0, 0.0, 1.0,
+             0.00,  0.84, 0.28, 0.5, 1.0, 0.25, 0.46, 1.0, 1.0, 0.0, 0.0, 1.0
+          ]
+        }
+      ],
+      "attributes": [
+        {"attribute": "position", "format": "float3", "stream": 0, "offset": 0},
+        {"attribute": "texcoord0", "format": "float2", "stream": 0, "offset": 12},
+        {"attribute": "color0", "format": "float4", "stream": 0, "offset": 20},
+        {"attribute": "normal", "format": "float3", "stream": 0, "offset": 36}
+      ]
+    }
+  },
+  "meshes": {
+    "feedback_mesh": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.76, -0.72, 0.34, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.76, -0.72, 0.34, 1.0, 1.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.00, 0.78, 0.34, 1.0, 0.5, 1.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    }
+  },
+  "passes": [
+    {
+      "target": "interleaved_rt",
+      "materials": {
+        "producer_material": {
+          "mode": "vertex_color",
+          "base_color": [230, 230, 255, 255],
+          "shading": "lambert"
+        }
+      },
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 255],
+          "depth": 1.0
+        },
+        {
+          "op": "draw_vertex_array_material",
+          "vertex_array": "interleaved_va",
+          "material": "producer_material",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "replace",
+          "ambient_light": [28, 28, 28, 255],
+          "lights": [
+            {
+              "type": "directional",
+              "direction": [0.0, 0.0, 1.0],
+              "color": [255, 255, 255, 255]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": "final",
+      "textures": {
+        "feedback_tex": {
+          "render_target": "interleaved_rt"
+        }
+      },
+      "materials": {
+        "feedback_material": {
+          "mode": "textured",
+          "base_color": [235, 235, 255, 220],
+          "texture": "feedback_tex",
+          "texture_filter": "nearest",
+          "shading": "lambert"
+        }
+      },
+      "commands": [
+        {
+          "op": "clear",
+          "color": [4, 6, 11, 255],
+          "depth": 1.0
+        },
+        {
+          "op": "clip_rect",
+          "rect": [4, 4, 24, 24]
+        },
+        {
+          "op": "begin_layer",
+          "bounds": [5, 5, 22, 22],
+          "opacity": 216,
+          "blend": "src_over"
+        },
+        {
+          "op": "draw_mesh_material",
+          "mesh": "feedback_mesh",
+          "material": "feedback_material",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "src_over",
+          "ambient_light": [32, 32, 32, 255],
+          "lights": [
+            {
+              "type": "directional",
+              "direction": [0.0, 0.0, 1.0],
+              "color": [230, 230, 230, 255]
+            }
+          ]
+        },
+        {
+          "op": "end_layer"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [4, 6, 11, 255]
+    },
+    {
+      "pixel_not": [16, 16],
+      "rgba": [4, 6, 11, 255]
+    },
+    {
+      "pixel": [30, 30],
+      "rgba": [4, 6, 11, 255]
+    }
+  ]
+}

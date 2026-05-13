@@ -1,3 +1,11 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * C regression coverage for public semantics and planning invariants.
+ * C 回归测试，覆盖公共语义和计划层不变量。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #include <fgfx/fgfx.h>
 
 #include <assert.h>
@@ -911,6 +919,158 @@ static void test_render_target_texture_feedback_lifecycle(void)
          FGFX_ERR_INVALID);
 }
 
+static void test_resource_upload_desc_from_surface_prepares_gpu_read(void)
+{
+  uint8_t pixels[4 * 4 * 4];
+  fgfx_surface_t surface = rgba_surface(4, 4, pixels);
+  fgfx_upload_backend_t backend = {1};
+  fgfx_barrier_op_t ops[4];
+  fgfx_barrier_plan_t barriers = plan_with_storage(ops, 4);
+  fgfx_resource_upload_desc_t desc;
+
+  memset(pixels, 0, sizeof(pixels));
+  fgfx_surface_set_resource(&surface, 55, 3);
+  assert(fgfx_surface_commit(&surface, FGFX_SURFACE_CPU_WRITE) == FGFX_OK);
+  assert(fgfx_resource_upload_desc_from_surface(
+           &backend, &surface, FGFX_SURFACE_GPU_READ, &barriers,
+           &desc) == FGFX_OK);
+
+  assert(desc.backend.id == 1);
+  assert(desc.resource_id == 55);
+  assert(desc.generation == 4);
+  assert(desc.kind == FGFX_RESOURCE_SURFACE);
+  assert(desc.format == FGFX_FORMAT_RGBA8888);
+  assert(desc.width == 4 && desc.height == 4 && desc.stride == 16);
+  assert(desc.prepared_access == FGFX_SURFACE_GPU_READ);
+  assert(!desc.barrier_overflow);
+  assert(barriers.count == 2);
+  assert(barriers.ops[0] == FGFX_BARRIER_FLUSH_CPU);
+  assert(barriers.ops[1] == FGFX_BARRIER_OWNERSHIP_TRANSFER);
+  assert((surface.state & FGFX_SURFACE_GPU_READ) != 0);
+  assert((surface.state & FGFX_SURFACE_DIRTY_CPU) == 0);
+}
+
+static void test_resource_upload_desc_from_entry_uses_registry_metadata(void)
+{
+  uint8_t pixels[2 * 2 * 4];
+  fgfx_surface_t target = rgba_surface(2, 2, pixels);
+  fgfx_resource_entry_t entries[1];
+  fgfx_resource_registry_t registry;
+  fgfx_upload_backend_t backend = {2};
+  fgfx_resource_upload_desc_t desc;
+  fgfx_resource_entry_t *entry;
+
+  memset(pixels, 0, sizeof(pixels));
+  fgfx_resource_registry_init(&registry, entries, 1);
+  assert(fgfx_resource_registry_register_render_target(&registry, &target,
+                                                       0) == FGFX_OK);
+  entry = fgfx_resource_registry_find(&registry, target.resource_id);
+  assert(entry != NULL);
+
+  assert(fgfx_resource_upload_desc_from_entry(
+           &backend, entry, FGFX_SURFACE_GPU_WRITE, &desc) == FGFX_OK);
+  assert(desc.backend.id == 2);
+  assert(desc.resource_id == target.resource_id);
+  assert(desc.generation == target.generation);
+  assert(desc.kind == FGFX_RESOURCE_RENDER_TARGET);
+  assert(desc.width == 2 && desc.height == 2);
+  assert(desc.prepared_access == FGFX_SURFACE_GPU_WRITE);
+  assert(!desc.barrier_overflow);
+}
+
+static void test_resource_upload_cache_store_lookup_replace_invalidate(void)
+{
+  fgfx_resource_upload_entry_t entries[2];
+  fgfx_resource_upload_cache_t cache;
+  fgfx_resource_upload_entry_t hit;
+  fgfx_resource_upload_desc_t desc;
+  fgfx_upload_backend_t backend = {1};
+  fgfx_upload_backend_t other_backend = {2};
+
+  memset(&desc, 0, sizeof(desc));
+  desc.backend = backend;
+  desc.resource_id = 70;
+  desc.generation = 3;
+  desc.kind = FGFX_RESOURCE_TEXTURE;
+  desc.format = FGFX_FORMAT_RGBA8888;
+  desc.width = 8;
+  desc.height = 4;
+  desc.stride = 32;
+  desc.prepared_access = FGFX_SURFACE_GPU_READ;
+
+  fgfx_resource_upload_cache_init(&cache, entries, 2);
+  assert(fgfx_resource_upload_cache_store(&cache, &desc, 900,
+                                          &hit) == FGFX_OK);
+  assert(cache.count == 1);
+  assert(hit.valid && hit.handle == 900);
+  assert(fgfx_resource_upload_cache_lookup(&cache, &backend, 70, 3,
+                                           FGFX_SURFACE_GPU_READ, &hit));
+  assert(hit.handle == 900);
+  assert(!fgfx_resource_upload_cache_lookup(&cache, &backend, 70, 4,
+                                            FGFX_SURFACE_GPU_READ, &hit));
+  assert(!fgfx_resource_upload_cache_lookup(&cache, &other_backend, 70, 3,
+                                            FGFX_SURFACE_GPU_READ, &hit));
+  assert(!fgfx_resource_upload_cache_lookup(&cache, &backend, 70, 3,
+                                            FGFX_SURFACE_GPU_WRITE, &hit));
+
+  desc.generation = 4;
+  assert(fgfx_resource_upload_cache_store(&cache, &desc, 901,
+                                          NULL) == FGFX_OK);
+  assert(cache.count == 1);
+  assert(!fgfx_resource_upload_cache_lookup(&cache, &backend, 70, 3,
+                                            FGFX_SURFACE_GPU_READ, &hit));
+  assert(fgfx_resource_upload_cache_lookup(&cache, &backend, 70, 4,
+                                           FGFX_SURFACE_GPU_READ, &hit));
+  assert(hit.handle == 901);
+
+  fgfx_resource_upload_cache_invalidate_resource(&cache, 70);
+  assert(cache.count == 0);
+  assert(!fgfx_resource_upload_cache_lookup(&cache, &backend, 70, 4,
+                                            FGFX_SURFACE_GPU_READ, &hit));
+}
+
+static void test_resource_upload_rejects_invalid_and_capacity(void)
+{
+  uint8_t pixels[2 * 2 * 4];
+  fgfx_surface_t surface = rgba_surface(2, 2, pixels);
+  fgfx_upload_backend_t backend = {1};
+  fgfx_upload_backend_t zero_backend = {0};
+  fgfx_barrier_op_t ops[2];
+  fgfx_barrier_plan_t barriers = plan_with_storage(ops, 2);
+  fgfx_resource_upload_entry_t entries[1];
+  fgfx_resource_upload_cache_t cache;
+  fgfx_resource_upload_desc_t desc;
+  fgfx_resource_upload_desc_t other;
+
+  memset(pixels, 0, sizeof(pixels));
+  assert(fgfx_resource_upload_desc_from_surface(
+           &backend, &surface, FGFX_SURFACE_GPU_READ, &barriers,
+           &desc) == FGFX_ERR_INVALID);
+
+  fgfx_surface_set_resource(&surface, 80, 1);
+  assert(fgfx_resource_upload_desc_from_surface(
+           &zero_backend, &surface, FGFX_SURFACE_GPU_READ, &barriers,
+           &desc) == FGFX_ERR_INVALID);
+  assert(fgfx_resource_upload_desc_from_surface(
+           &backend, &surface, FGFX_SURFACE_CPU_READ, &barriers,
+           &desc) == FGFX_ERR_INVALID);
+
+  fgfx_barrier_plan_clear(&barriers);
+  assert(fgfx_resource_upload_desc_from_surface(
+           &backend, &surface, FGFX_SURFACE_GPU_READ, &barriers,
+           &desc) == FGFX_OK);
+  fgfx_resource_upload_cache_init(&cache, entries, 1);
+  assert(fgfx_resource_upload_cache_store(&cache, &desc, 0,
+                                          NULL) == FGFX_ERR_INVALID);
+  assert(fgfx_resource_upload_cache_store(&cache, &desc, 33,
+                                          NULL) == FGFX_OK);
+
+  other = desc;
+  other.resource_id = 81;
+  assert(fgfx_resource_upload_cache_store(&cache, &other, 34,
+                                          NULL) == FGFX_ERR_NOMEM);
+}
+
 int main(void)
 {
   test_cpu_write_to_gpu_read();
@@ -930,6 +1090,10 @@ int main(void)
   test_geometry_resource_registry_lifecycle();
   test_texture_material_resource_registry_lifecycle();
   test_render_target_texture_feedback_lifecycle();
+  test_resource_upload_desc_from_surface_prepares_gpu_read();
+  test_resource_upload_desc_from_entry_uses_registry_metadata();
+  test_resource_upload_cache_store_lookup_replace_invalidate();
+  test_resource_upload_rejects_invalid_and_capacity();
   puts("fgfx Clang/C resource tests passed");
   return 0;
 }

@@ -40,6 +40,9 @@ TOKEN_WORDS = {
 
 
 def load_vectors(root: Path) -> list[tuple[Path, dict]]:
+    # 中文：catalog 的唯一源是 committed vector JSON，不从 golden PPM 反推。
+    # EN: The catalog source of truth is committed vector JSON, not generated
+    #     golden pixels.
     vectors: list[tuple[Path, dict]] = []
     for path in sorted(root.rglob("*.json")):
         with path.open("r", encoding="utf-8") as f:
@@ -98,6 +101,8 @@ def target_label(vector: dict, manifest_scene: dict | None) -> str:
 
 
 def coverage_label(vector: dict) -> str:
+    # 中文：这只是人读摘要，不能作为测试覆盖 gate 的来源。
+    # EN: This is a human-readable summary and must not become a coverage gate.
     name = str(vector.get("name", "unnamed"))
     phrase = scene_phrase(name)
     traits: list[str] = []
@@ -194,6 +199,9 @@ def render_catalog(
     repo_root: Path,
     output_repo_path: Path | None,
 ) -> str:
+    # 中文：Markdown 输出是派生文档；真正的语义仍在 vector/manifest。
+    # EN: Markdown output is derived documentation; vector/manifest data remains
+    #     the semantic source.
     vectors = load_vectors(vectors_root)
     manifest = load_manifest(manifest_path)
     profile_counts = Counter(profile_label(vector) for _, vector in vectors)
@@ -215,6 +223,10 @@ def render_catalog(
         "`tests/golden/manifest.json`. It describes every committed shared",
         "software-oracle scene at the vector level; pixel correctness remains",
         "defined by the committed golden PPM/hash manifest.",
+        "",
+        "中文：本目录由共享 vector JSON 和 golden manifest 生成，用于说明",
+        "当前提交的软件 oracle 场景；像素正确性仍以已提交的 PPM/hash manifest",
+        "为准，而不是由本文档重新定义。",
         "",
         "Regenerate after adding or editing vectors:",
         "",

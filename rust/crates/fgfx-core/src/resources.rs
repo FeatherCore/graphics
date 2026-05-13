@@ -1,3 +1,9 @@
+//! FGFX source note / FGFX 源码说明:
+//! Core Rust planning/resource mirror for the C FGFX contracts.
+//! Rust 侧核心计划/资源实现，与 C FGFX 契约保持镜像。
+//! Keep comments focused on invariants; keep behavior changes covered by tests.
+//! 注释聚焦不变量；行为变更必须由测试覆盖。
+
 use super::error::*;
 use super::types::*;
 use crate::{IndexBuffer, Material, Mesh, Texture, Vertex, VertexBuffer};
@@ -630,6 +636,235 @@ impl ResourceRegistry {
         entry.cache_flags = flags;
         Ok(())
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ResourceUploadBackend {
+    pub id: u32,
+}
+
+impl ResourceUploadBackend {
+    pub const fn new(id: u32) -> Self {
+        Self { id }
+    }
+
+    pub const fn is_valid(self) -> bool {
+        self.id != 0
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ResourceUploadDesc {
+    pub backend: ResourceUploadBackend,
+    pub resource_id: u64,
+    pub generation: u64,
+    pub kind: ResourceKind,
+    pub format: Format,
+    pub width: u32,
+    pub height: u32,
+    pub stride: u32,
+    pub prepared_access: SurfaceState,
+    pub barrier_overflow: bool,
+}
+
+impl ResourceUploadDesc {
+    pub fn from_surface(
+        backend: ResourceUploadBackend,
+        surface: &mut Surface,
+        desired_access: SurfaceState,
+        barriers: &mut BarrierPlan,
+    ) -> FgfxResult<Self> {
+        if !backend.is_valid() || !surface.has_resource_identity() || surface.generation == 0 {
+            return Err(FgfxError::invalid("invalid resource upload descriptor"));
+        }
+
+        let prepared_access = resource_upload_gpu_access(desired_access)?;
+        surface.prepare(prepared_access, barriers);
+        Ok(Self {
+            backend,
+            resource_id: surface.resource_id,
+            generation: surface.generation,
+            kind: ResourceKind::Surface,
+            format: surface.format,
+            width: surface.width,
+            height: surface.height,
+            stride: surface.stride,
+            prepared_access,
+            barrier_overflow: barriers.overflow,
+        })
+    }
+
+    pub fn from_entry(
+        backend: ResourceUploadBackend,
+        entry: &ResourceEntry,
+        prepared_access: SurfaceState,
+    ) -> FgfxResult<Self> {
+        if !backend.is_valid() || !entry.valid || entry.resource_id == 0 || entry.generation == 0 {
+            return Err(FgfxError::invalid("invalid resource upload descriptor"));
+        }
+
+        let prepared_access = resource_upload_gpu_access(prepared_access)?;
+        Ok(Self {
+            backend,
+            resource_id: entry.resource_id,
+            generation: entry.generation,
+            kind: entry.kind,
+            format: entry.format,
+            width: entry.width,
+            height: entry.height,
+            stride: entry.stride,
+            prepared_access,
+            barrier_overflow: false,
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResourceUploadEntry {
+    pub valid: bool,
+    pub backend: ResourceUploadBackend,
+    pub handle: u64,
+    pub resource_id: u64,
+    pub generation: u64,
+    pub kind: ResourceKind,
+    pub format: Format,
+    pub width: u32,
+    pub height: u32,
+    pub stride: u32,
+    pub prepared_access: SurfaceState,
+}
+
+impl ResourceUploadEntry {
+    fn from_desc(desc: ResourceUploadDesc, handle: u64) -> Self {
+        Self {
+            valid: true,
+            backend: desc.backend,
+            handle,
+            resource_id: desc.resource_id,
+            generation: desc.generation,
+            kind: desc.kind,
+            format: desc.format,
+            width: desc.width,
+            height: desc.height,
+            stride: desc.stride,
+            // `store` validates GPU access before constructing entries; this
+            // unwrap keeps the invariant local to the conversion path.
+            //
+            // `store` 会先验证 GPU access，再构造 entry；这里的 unwrap 把该
+            // 不变量限定在转换路径内。
+            prepared_access: resource_upload_gpu_access(desc.prepared_access)
+                .expect("validated resource upload access"),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResourceUploadCache {
+    entries: Vec<ResourceUploadEntry>,
+    capacity: usize,
+}
+
+impl ResourceUploadCache {
+    pub fn new(capacity: usize) -> Self {
+        Self {
+            entries: Vec::with_capacity(capacity),
+            capacity,
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.iter().filter(|entry| entry.valid).count()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    pub fn clear(&mut self) {
+        self.entries.clear();
+    }
+
+    pub fn invalidate_resource(&mut self, resource_id: u64) {
+        if resource_id == 0 {
+            return;
+        }
+
+        for entry in &mut self.entries {
+            if entry.valid && entry.resource_id == resource_id {
+                entry.valid = false;
+            }
+        }
+    }
+
+    pub fn store(&mut self, desc: ResourceUploadDesc, handle: u64) -> FgfxResult<()> {
+        if !resource_upload_desc_is_valid(&desc) || handle == 0 {
+            return Err(FgfxError::invalid("invalid resource upload entry"));
+        }
+
+        if let Some(entry) = self.entries.iter_mut().find(|entry| {
+            entry.valid && entry.backend == desc.backend && entry.resource_id == desc.resource_id
+        }) {
+            *entry = ResourceUploadEntry::from_desc(desc, handle);
+            return Ok(());
+        }
+
+        if let Some(entry) = self.entries.iter_mut().find(|entry| !entry.valid) {
+            *entry = ResourceUploadEntry::from_desc(desc, handle);
+            return Ok(());
+        }
+
+        if self.entries.len() == self.capacity {
+            return Err(FgfxError::no_mem("resource upload cache capacity exceeded"));
+        }
+
+        self.entries
+            .push(ResourceUploadEntry::from_desc(desc, handle));
+        Ok(())
+    }
+
+    pub fn lookup(
+        &self,
+        backend: ResourceUploadBackend,
+        resource_id: u64,
+        generation: u64,
+        prepared_access: SurfaceState,
+    ) -> Option<&ResourceUploadEntry> {
+        if !backend.is_valid() || resource_id == 0 || generation == 0 {
+            return None;
+        }
+
+        let prepared_access = resource_upload_gpu_access(prepared_access).ok()?;
+        self.entries.iter().find(|entry| {
+            entry.valid
+                && entry.backend == backend
+                && entry.resource_id == resource_id
+                && entry.generation == generation
+                && entry.prepared_access == prepared_access
+        })
+    }
+}
+
+fn resource_upload_gpu_access(access: SurfaceState) -> FgfxResult<SurfaceState> {
+    let mut gpu_access = SurfaceState::empty();
+    if access.contains(SurfaceState::GPU_READ) {
+        gpu_access.insert(SurfaceState::GPU_READ);
+    }
+    if access.contains(SurfaceState::GPU_WRITE) {
+        gpu_access.insert(SurfaceState::GPU_WRITE);
+    }
+
+    if gpu_access.0 == 0 {
+        return Err(FgfxError::invalid("resource upload requires GPU access"));
+    }
+
+    Ok(gpu_access)
+}
+
+fn resource_upload_desc_is_valid(desc: &ResourceUploadDesc) -> bool {
+    desc.backend.is_valid()
+        && desc.resource_id != 0
+        && desc.generation != 0
+        && resource_upload_gpu_access(desc.prepared_access).is_ok()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -14,6 +14,9 @@ from typing import Any
 
 ALLOWED_PROFILES = ("fgfx-2d", "fgfx-3d")
 
+# 中文：profile/tier/group 都从 vector JSON 派生，是覆盖统计，不是 runtime cap。
+# EN: Profiles, tiers, and groups are derived from vector JSON for coverage
+#     accounting; they are not runtime capabilities.
 TIER_ORDER = (
     "fgfx-2d-core",
     "fgfx-2d-advanced",
@@ -194,6 +197,9 @@ def load_manifest(path: Path) -> dict[str, dict[str, Any]]:
 
 
 def vector_commands(vector: dict[str, Any]) -> list[dict[str, Any]]:
+    # 中文：frame-graph vector 的 pass 内命令要摊平成同一统计口径。
+    # EN: Frame-graph pass commands are flattened so coverage counts share one
+    #     accounting path.
     if "passes" not in vector:
         return list(vector.get("commands", []))
     commands: list[dict[str, Any]] = []
@@ -213,6 +219,8 @@ def has_render_target_reference(value: Any) -> bool:
 
 
 def derive_tiers(vector: dict[str, Any]) -> list[str]:
+    # 中文：tier 只描述测试语料覆盖面，避免把单个 vector 解读成完整能力声明。
+    # EN: Tiers describe corpus coverage only, not complete capability claims.
     profile = str(vector.get("profile", ""))
     commands = vector_commands(vector)
     ops = {str(command.get("op", "unknown")) for command in commands}
@@ -252,6 +260,9 @@ def command_has_any_key(commands: list[dict[str, Any]], keys: set[str]) -> bool:
 
 
 def derive_capability_groups(vector: dict[str, Any]) -> list[str]:
+    # 中文：capability group 用 schema/command 特征推导，新增字段时要同步这里。
+    # EN: Capability groups are inferred from schema/command traits; new fields
+    #     must update this logic.
     profile = str(vector.get("profile", ""))
     commands = vector_commands(vector)
     ops = {str(command.get("op", "unknown")) for command in commands}
@@ -467,6 +478,10 @@ def render_matrix_markdown(
         "`tests/golden/manifest.json`. It describes host-side corpus coverage",
         "only; it is not a C ABI, Rust API, hardware backend compatibility",
         "promise, or native acceleration claim.",
+        "",
+        "中文：本矩阵由 `tests/vectors/**/*.json` 和",
+        "`tests/golden/manifest.json` 生成，只描述宿主侧软件 oracle 语料覆盖；",
+        "它不是 C ABI、Rust API、硬件后端兼容性承诺，也不表示原生加速能力。",
         "",
         "Regenerate after changing vectors or profile rules:",
         "",

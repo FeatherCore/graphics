@@ -76,6 +76,9 @@ def resolve_obj_index(token: str, vertex_count: int, line_no: int) -> int:
 
 
 def parse_obj(path: Path) -> ObjMesh:
+    # 中文：这是刻意很小的 OBJ 子集转换器；忽略 vt/vn/s/l 不代表 renderer 不支持。
+    # EN: This intentionally supports a small OBJ subset; ignoring vt/vn/s/l
+    #     here is not a renderer capability statement.
     vertices: list[Vec3] = []
     faces: list[ObjFace] = []
     mtllibs: list[str] = []
@@ -240,6 +243,9 @@ def build_vector(
     flip_normals_outward: bool,
     smoke_checks: bool,
 ) -> dict:
+    # 中文：生成的是软件 oracle vector 场景，不导入外部材质或贴图语义。
+    # EN: The output is a software-oracle vector scene; external material/texture
+    #     semantics are not imported.
     mins = [min(v[i] for v in mesh.vertices) for i in range(3)]
     maxs = [max(v[i] for v in mesh.vertices) for i in range(3)]
     center = tuple((mins[i] + maxs[i]) * 0.5 for i in range(3))
@@ -269,6 +275,9 @@ def build_vector(
         source_ref = source_path.name
 
     for face in mesh.faces:
+        # 中文：多边形按 fan triangulation 稳定展开，便于 golden 可重复。
+        # EN: Polygons are expanded with stable fan triangulation for repeatable
+        #     goldens.
         if len(face.vertices) < 3:
             continue
         points = [positions[index] for index in face.vertices]

@@ -1,3 +1,9 @@
+//! FGFX source note / FGFX 源码说明:
+//! Rust non-submit command-encoder scaffold for backend-role previews.
+//! Rust 非 submit 命令编码 scaffold，用于后端角色预览。
+//! Keep comments focused on invariants; keep behavior changes covered by tests.
+//! 注释聚焦不变量；行为变更必须由测试覆盖。
+
 use fgfx_core::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -292,6 +298,11 @@ impl Backend for Blitter2dBackend {
     }
 
     fn render(&self, list: &DisplayList, _target: &mut Surface) -> FgfxResult<Diagnostics> {
+        // This role is an encoder scaffold only; keeping render unsupported
+        // prevents diagnostics previews from becoming pixel-producing paths.
+        //
+        // 该角色只是编码 scaffold；render 保持 unsupported，避免诊断预览被误用成
+        // 像素绘制路径。
         Err(if list.commands.is_empty() {
             FgfxError::unsupported("blitter2d backend does not render")
         } else {

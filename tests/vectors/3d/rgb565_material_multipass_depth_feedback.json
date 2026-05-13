@@ -1,0 +1,173 @@
+{
+  "name": "3d-rgb565-material-multipass-depth-feedback",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "resources": {
+    "rgb565_texels": {
+      "format": "RGB565",
+      "width": 4,
+      "height": 4,
+      "pixels": [
+        [35, 70, 130, 255],
+        [220, 65, 45, 255],
+        [55, 210, 120, 255],
+        [230, 205, 70, 255],
+        [70, 110, 235, 255],
+        [250, 180, 85, 255],
+        [85, 225, 190, 255],
+        [205, 75, 220, 255],
+        [35, 45, 75, 255],
+        [225, 100, 95, 255],
+        [95, 235, 140, 255],
+        [85, 165, 240, 255],
+        [45, 35, 60, 255],
+        [185, 220, 80, 255],
+        [75, 220, 230, 255],
+        [230, 90, 120, 255]
+      ]
+    }
+  },
+  "render_targets": {
+    "rgb_depth_rt": {
+      "width": 12,
+      "height": 12,
+      "format": "RGBA8888",
+      "depth": true
+    }
+  },
+  "meshes": {
+    "textured_tri": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.82, -0.76, 0.28, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.82, -0.76, 0.28, 1.0, 1.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.00, 0.84, 0.28, 1.0, 0.5, 1.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    },
+    "feedback_tri": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.74, -0.70, 0.32, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.74, -0.70, 0.32, 1.0, 1.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.00, 0.76, 0.32, 1.0, 0.5, 1.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    }
+  },
+  "passes": [
+    {
+      "target": "rgb_depth_rt",
+      "textures": {
+        "rgb565_tex": {
+          "surface": "rgb565_texels"
+        }
+      },
+      "materials": {
+        "rgb565_material": {
+          "mode": "textured",
+          "base_color": [235, 235, 255, 245],
+          "texture": "rgb565_tex",
+          "texture_filter": "bilinear",
+          "shading": "lambert"
+        },
+        "depth_overlay": {
+          "mode": "solid_color",
+          "base_color": [255, 45, 45, 255]
+        }
+      },
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 255],
+          "depth": 1.0
+        },
+        {
+          "op": "draw_mesh_material",
+          "mesh": "textured_tri",
+          "material": "rgb565_material",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "replace",
+          "ambient_light": [28, 28, 28, 255],
+          "lights": [
+            {
+              "type": "directional",
+              "direction": [0.0, 0.0, 1.0],
+              "color": [255, 255, 255, 255]
+            }
+          ]
+        },
+        {
+          "op": "draw_mesh_material",
+          "mesh": "textured_tri",
+          "material": "depth_overlay",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "greater",
+          "depth_write": false,
+          "blend": "replace"
+        }
+      ]
+    },
+    {
+      "target": "final",
+      "textures": {
+        "rgb_feedback": {
+          "render_target": "rgb_depth_rt"
+        }
+      },
+      "materials": {
+        "feedback_material": {
+          "mode": "textured",
+          "base_color": [235, 235, 255, 225],
+          "texture": "rgb_feedback",
+          "texture_filter": "nearest"
+        }
+      },
+      "commands": [
+        {
+          "op": "clear",
+          "color": [4, 6, 12, 255],
+          "depth": 1.0
+        },
+        {
+          "op": "clip_rect",
+          "rect": [4, 4, 24, 24]
+        },
+        {
+          "op": "draw_mesh_material",
+          "mesh": "feedback_tri",
+          "material": "feedback_material",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "src_over"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [4, 6, 12, 255]
+    },
+    {
+      "pixel_not": [16, 16],
+      "rgba": [4, 6, 12, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 1.0]
+    },
+    {
+      "pixel": [30, 30],
+      "rgba": [4, 6, 12, 255]
+    }
+  ]
+}

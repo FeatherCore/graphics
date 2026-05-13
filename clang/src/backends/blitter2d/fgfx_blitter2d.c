@@ -1,3 +1,11 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * Non-submit command-encoder scaffold; it previews hardware-shaped packets only.
+ * 非 submit 的命令编码 scaffold；这里只预览硬件形态的包。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #include "../../core/fgfx_internal.h"
 
 #include <string.h>
@@ -73,6 +81,14 @@ static fgfx_status_t blitter_render(const fgfx_backend_t *backend,
 
   if (diag != NULL)
     {
+      /*
+       * Blitter2D-like is an encoder scaffold, not a drawable backend. Runtime
+       * render calls therefore report unsupported ops instead of touching
+       * target pixels.
+       *
+       * Blitter2D-like 是编码 scaffold，不是可绘制后端。因此 runtime render
+       * 调用只报告 unsupported op，不修改目标像素。
+       */
       memset(diag, 0, sizeof(*diag));
       diag->op_count = (uint32_t)list->count;
       diag->unsupported_ops = (uint32_t)list->count;

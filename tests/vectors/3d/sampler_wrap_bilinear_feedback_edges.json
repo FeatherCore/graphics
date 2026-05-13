@@ -1,0 +1,138 @@
+{
+  "name": "3d-sampler-wrap-bilinear-feedback-edges",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "resources": {
+    "tiny_tex": {
+      "format": "RGBA8888",
+      "width": 2,
+      "height": 2,
+      "pixels": [
+        [255, 60, 45, 255],
+        [55, 220, 100, 255],
+        [65, 95, 240, 255],
+        [240, 230, 80, 255]
+      ]
+    }
+  },
+  "render_targets": {
+    "sampler_rt": {
+      "width": 12,
+      "height": 12,
+      "format": "RGBA8888",
+      "depth": true
+    }
+  },
+  "meshes": {
+    "producer_mesh": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.84, -0.78, 0.28, 1.0, -0.35, -0.25, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.84, -0.78, 0.28, 1.0, 1.45, -0.25, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.00, 0.84, 0.28, 1.0, 0.55, 1.45, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    },
+    "feedback_mesh": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.76, -0.72, 0.34, 1.0, -0.15, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.76, -0.72, 0.34, 1.0, 1.15, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.00, 0.78, 0.34, 1.0, 0.5, 1.15, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    }
+  },
+  "passes": [
+    {
+      "target": "sampler_rt",
+      "textures": {
+        "source_tex": {
+          "surface": "tiny_tex"
+        }
+      },
+      "materials": {
+        "producer_material": {
+          "mode": "textured",
+          "base_color": [255, 255, 255, 245],
+          "texture": "source_tex",
+          "texture_filter": "bilinear",
+          "wrap_u": "repeat",
+          "wrap_v": "clamp"
+        }
+      },
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 255],
+          "depth": 1.0
+        },
+        {
+          "op": "draw_mesh_material",
+          "mesh": "producer_mesh",
+          "material": "producer_material",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "replace"
+        }
+      ]
+    },
+    {
+      "target": "final",
+      "textures": {
+        "feedback_tex": {
+          "render_target": "sampler_rt"
+        }
+      },
+      "materials": {
+        "feedback_material": {
+          "mode": "textured",
+          "base_color": [235, 235, 255, 225],
+          "texture": "feedback_tex",
+          "texture_filter": "bilinear",
+          "wrap_u": "clamp",
+          "wrap_v": "clamp"
+        }
+      },
+      "commands": [
+        {
+          "op": "clear",
+          "color": [5, 6, 12, 255],
+          "depth": 1.0
+        },
+        {
+          "op": "draw_mesh_material",
+          "mesh": "feedback_mesh",
+          "material": "feedback_material",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "src_over"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [5, 6, 12, 255]
+    },
+    {
+      "pixel_not": [16, 16],
+      "rgba": [5, 6, 12, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 1.0]
+    },
+    {
+      "pixel": [30, 30],
+      "rgba": [5, 6, 12, 255]
+    }
+  ]
+}

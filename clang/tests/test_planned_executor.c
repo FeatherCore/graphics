@@ -1,3 +1,11 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * C regression coverage for public semantics and planning invariants.
+ * C 回归测试，覆盖公共语义和计划层不变量。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #include <fgfx/fgfx.h>
 
 #include <assert.h>

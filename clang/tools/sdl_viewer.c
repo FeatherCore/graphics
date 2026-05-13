@@ -1,3 +1,11 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * Host-side utility; it may inspect or dump scenes but must not define runtime semantics.
+ * 主机侧工具；可检查或导出场景，但不定义运行时语义。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #include <fgfx/fgfx.h>
 
 #include <SDL.h>
@@ -70,6 +78,42 @@ static int ensure_pixels(uint8_t **pixels, size_t *pixels_size,
   return 0;
 }
 
+static int compute_rgba_frame_size(const fgfx_vector_scene_info_t *scene,
+                                   uint32_t *stride, size_t *needed)
+{
+  size_t row_bytes;
+
+  if (scene == NULL || stride == NULL || needed == NULL)
+    {
+      return -1;
+    }
+
+  /*
+   * Vector dimensions are generated data today, but host tools are still CLI
+   * entrypoints. Keep the allocation math explicit so a malformed generated
+   * scene cannot wrap the framebuffer size.
+   *
+   * 当前 vector 尺寸来自生成数据，但 host 工具仍然是 CLI 入口。这里显式检查
+   * 分配尺寸，避免异常生成场景让 framebuffer 大小发生整数回绕。
+   */
+  if (scene->width > UINT32_MAX / 4u)
+    {
+      fprintf(stderr, "Scene dimensions overflow RGBA stride\n");
+      return -1;
+    }
+
+  row_bytes = (size_t)scene->width * 4u;
+  if (scene->height != 0u && row_bytes > SIZE_MAX / scene->height)
+    {
+      fprintf(stderr, "Scene dimensions overflow framebuffer size\n");
+      return -1;
+    }
+
+  *stride = (uint32_t)row_bytes;
+  *needed = row_bytes * scene->height;
+  return 0;
+}
+
 static int render_scene_to_pixels(size_t index, uint8_t **pixels,
                                   size_t *pixels_size, uint32_t *stride)
 {
@@ -82,8 +126,11 @@ static int render_scene_to_pixels(size_t index, uint8_t **pixels,
       return -1;
     }
 
-  *stride = scene->width * 4u;
-  needed = (size_t)*stride * scene->height;
+  if (compute_rgba_frame_size(scene, stride, &needed) != 0)
+    {
+      return -1;
+    }
+
   if (ensure_pixels(pixels, pixels_size, needed) != 0)
     {
       return -1;

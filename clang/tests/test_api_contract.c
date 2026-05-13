@@ -1,6 +1,15 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * C regression coverage for public semantics and planning invariants.
+ * C 回归测试，覆盖公共语义和计划层不变量。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #include <fgfx/fgfx.h>
 
 #include <assert.h>
+#include <stdint.h>
 #include <string.h>
 
 static fgfx_color_t rgba(uint8_t r, uint8_t g, uint8_t b, uint8_t a)
@@ -52,6 +61,13 @@ static void test_display_list_invalid_and_overflow_contracts(void)
   size_t i;
 
   assert(fgfx_display_list_init(NULL, 1) == FGFX_ERR_INVALID);
+  /*
+   * Public allocation helpers must reject impossible capacities before size
+   * multiplication can wrap.
+   *
+   * 公共分配 helper 必须在 size 乘法回绕前拒绝不可能的容量。
+   */
+  assert(fgfx_display_list_init(&list, SIZE_MAX) == FGFX_ERR_NOMEM);
   assert(fgfx_display_list_init(&list, FGFX_STATE_STACK_MAX + 1u) ==
          FGFX_OK);
   assert(fgfx_dl_pop_state(&list) == FGFX_ERR_INVALID);

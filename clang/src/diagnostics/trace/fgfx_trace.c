@@ -1,3 +1,11 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * Diagnostics recorder; Trace observes planning and never draws pixels.
+ * 诊断记录器；Trace 只观察计划过程，不绘制像素。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #include "../../core/fgfx_internal.h"
 
 #include <string.h>
@@ -174,6 +182,13 @@ static fgfx_status_t trace_render(const fgfx_backend_t *backend,
 
   if (diag != NULL)
     {
+      /*
+       * Trace is intentionally diagnostics-only. It records frame boundaries and
+       * plan events, but never claims pixel ownership or hardware candidacy.
+       *
+       * Trace 有意保持 diagnostics-only。它记录 frame 边界和 plan 事件，但
+       * 不声明像素所有权，也不作为硬件候选。
+       */
       memset(diag, 0, sizeof(*diag));
       diag->op_count = (uint32_t)list->count;
       diag->unsupported_ops = (uint32_t)list->count;

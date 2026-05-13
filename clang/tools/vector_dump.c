@@ -1,3 +1,11 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * Host-side utility; it may inspect or dump scenes but must not define runtime semantics.
+ * 主机侧工具；可检查或导出场景，但不定义运行时语义。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #include <fgfx/fgfx.h>
 
 #include <stdbool.h>
@@ -99,6 +107,41 @@ static void scene_diag_name(const fgfx_vector_scene_info_t *scene,
     }
 }
 
+static int compute_rgba_frame_size(const fgfx_vector_scene_info_t *scene,
+                                   uint32_t *stride, size_t *size)
+{
+  size_t row_bytes;
+
+  if (scene == NULL || stride == NULL || size == NULL)
+    {
+      return -1;
+    }
+
+  /*
+   * The dump tool allocates raw RGBA buffers from generated metadata. Bounds
+   * checking here keeps corrupt metadata from wrapping allocation sizes.
+   *
+   * dump 工具根据生成的元数据分配 RGBA 缓冲区。这里做边界检查，防止损坏的
+   * 元数据让分配大小发生整数回绕。
+   */
+  if (scene->width > UINT32_MAX / 4u)
+    {
+      fprintf(stderr, "Scene dimensions overflow RGBA stride\n");
+      return -1;
+    }
+
+  row_bytes = (size_t)scene->width * 4u;
+  if (scene->height != 0u && row_bytes > SIZE_MAX / scene->height)
+    {
+      fprintf(stderr, "Scene dimensions overflow framebuffer size\n");
+      return -1;
+    }
+
+  *stride = (uint32_t)row_bytes;
+  *size = row_bytes * scene->height;
+  return 0;
+}
+
 static int render_scene(size_t index, uint8_t **pixels, uint32_t *width,
                         uint32_t *height, uint32_t *stride)
 {
@@ -113,8 +156,11 @@ static int render_scene(size_t index, uint8_t **pixels, uint32_t *width,
 
   *width = scene->width;
   *height = scene->height;
-  *stride = scene->width * 4u;
-  size = (size_t)*stride * scene->height;
+  if (compute_rgba_frame_size(scene, stride, &size) != 0)
+    {
+      return -1;
+    }
+
   *pixels = (uint8_t *)malloc(size);
   if (*pixels == NULL)
     {

@@ -1,3 +1,9 @@
+//! FGFX source note / FGFX 源码说明:
+//! Rust diagnostics recorder; it reports planning data without rendering pixels.
+//! Rust 诊断记录器；报告计划数据，不绘制像素。
+//! Keep comments focused on invariants; keep behavior changes covered by tests.
+//! 注释聚焦不变量；行为变更必须由测试覆盖。
+
 use fgfx_backends::{FrameGraph, FrameGraphAccessKind, FrameGraphHazardKind, FrameGraphPlan};
 use fgfx_core::*;
 
@@ -574,6 +580,11 @@ impl Backend for TraceBackend {
     }
 
     fn render(&self, list: &DisplayList, _target: &mut Surface) -> FgfxResult<Diagnostics> {
+        // Trace is a diagnostics recorder, not a rendering backend. It can
+        // replay plan metadata but must never become a submit candidate.
+        //
+        // Trace 是诊断记录器，不是渲染后端。它可以回放 plan 元数据，但绝不能
+        // 成为 submit 候选。
         Err(if list.commands.is_empty() {
             FgfxError::unsupported("trace backend does not render")
         } else {

@@ -1,3 +1,11 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * Core FGFX planning/resource implementation shared by all backends.
+ * 所有后端共享的 FGFX 核心计划与资源实现。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #include "fgfx_context_internal.h"
 
 #include <string.h>
@@ -567,6 +575,329 @@ fgfx_status_t fgfx_frame_graph_analyze_hazards_prepared(
   memset(&stats, 0, sizeof(stats));
   return fgfx_frame_graph_analyze_hazards_range(plan, graph, 0,
                                                 graph->pass_count, &stats);
+}
+
+void fgfx_frame_graph_dependency_plan_init(
+                                  fgfx_frame_graph_dependency_plan_t *plan,
+                                  fgfx_frame_graph_dependency_t *dependencies,
+                                  size_t dependency_capacity,
+                                  uint32_t *schedule,
+                                  size_t schedule_capacity)
+{
+  if (plan == NULL)
+    {
+      return;
+    }
+
+  memset(plan, 0, sizeof(*plan));
+  plan->dependencies = dependencies;
+  plan->dependency_capacity = dependency_capacity;
+  plan->schedule = schedule;
+  plan->schedule_capacity = schedule_capacity;
+}
+
+void fgfx_frame_graph_dependency_plan_clear(
+                                  fgfx_frame_graph_dependency_plan_t *plan)
+{
+  if (plan == NULL)
+    {
+      return;
+    }
+
+  plan->dependency_count = 0u;
+  plan->schedule_count = 0u;
+  plan->dependency_overflow = false;
+  plan->schedule_overflow = false;
+}
+
+static fgfx_status_t fgfx_frame_graph_push_dependency(
+                                  fgfx_frame_graph_dependency_plan_t *plan,
+                                  const fgfx_frame_graph_resource_access_t *access,
+                                  size_t access_index)
+{
+  fgfx_frame_graph_dependency_t *dependency;
+
+  if (plan == NULL || access == NULL)
+    {
+      return FGFX_ERR_INVALID;
+    }
+
+  if (plan->dependencies == NULL ||
+      plan->dependency_count >= plan->dependency_capacity)
+    {
+      plan->dependency_overflow = true;
+      return FGFX_ERR_OVERFLOW;
+    }
+
+  dependency = &plan->dependencies[plan->dependency_count++];
+  memset(dependency, 0, sizeof(*dependency));
+  dependency->producer_pass_index = access->target_pass_index;
+  dependency->consumer_pass_index = access->pass_index;
+  dependency->access_index = (uint32_t)access_index;
+  dependency->command_kind = access->command_kind;
+  dependency->resource_id = access->resource_id;
+  dependency->generation = access->generation;
+  dependency->anonymous = access->anonymous;
+  return FGFX_OK;
+}
+
+fgfx_status_t fgfx_frame_graph_build_dependencies_prepared(
+                                  fgfx_frame_graph_dependency_plan_t *dependencies,
+                                  const fgfx_frame_graph_t *graph,
+                                  const fgfx_frame_graph_hazard_plan_t *hazards)
+{
+  size_t i;
+  fgfx_status_t ret;
+
+  if (dependencies == NULL || graph == NULL || hazards == NULL)
+    {
+      return FGFX_ERR_INVALID;
+    }
+
+  fgfx_frame_graph_dependency_plan_clear(dependencies);
+
+  ret = fgfx_frame_graph_validate_basic(graph);
+  if (ret != FGFX_OK)
+    {
+      return ret;
+    }
+
+  if (hazards->access_overflow || hazards->hazard_overflow)
+    {
+      dependencies->dependency_overflow = true;
+      return FGFX_ERR_OVERFLOW;
+    }
+
+  if (hazards->hazard_count != 0u)
+    {
+      return FGFX_ERR_UNSUPPORTED;
+    }
+
+  for (i = 0; i < hazards->access_count; i++)
+    {
+      const fgfx_frame_graph_resource_access_t *access =
+        &hazards->accesses[i];
+
+      if (access->kind != FGFX_FRAME_GRAPH_ACCESS_SOURCE_READ ||
+          access->target_pass_index == UINT32_MAX)
+        {
+          continue;
+        }
+
+      if (access->pass_index >= graph->pass_count ||
+          access->target_pass_index >= graph->pass_count)
+        {
+          return FGFX_ERR_INVALID;
+        }
+
+      if (access->target_pass_index >= access->pass_index)
+        {
+          return FGFX_ERR_UNSUPPORTED;
+        }
+
+      ret = fgfx_frame_graph_push_dependency(dependencies, access, i);
+      if (ret != FGFX_OK)
+        {
+          return ret;
+        }
+    }
+
+  if (dependencies->schedule == NULL ||
+      dependencies->schedule_capacity < graph->pass_count)
+    {
+      dependencies->schedule_overflow = true;
+      return FGFX_ERR_OVERFLOW;
+    }
+
+  for (i = 0; i < graph->pass_count; i++)
+    {
+      dependencies->schedule[dependencies->schedule_count++] = (uint32_t)i;
+    }
+
+  return FGFX_OK;
+}
+
+void fgfx_frame_graph_schedule_plan_init(
+                                  fgfx_frame_graph_schedule_plan_t *plan,
+                                  fgfx_frame_graph_schedule_step_t *steps,
+                                  size_t step_capacity,
+                                  uint32_t *scratch,
+                                  size_t scratch_capacity)
+{
+  if (plan == NULL)
+    {
+      return;
+    }
+
+  memset(plan, 0, sizeof(*plan));
+  plan->steps = steps;
+  plan->step_capacity = step_capacity;
+  plan->scratch = scratch;
+  plan->scratch_capacity = scratch_capacity;
+}
+
+void fgfx_frame_graph_schedule_plan_clear(
+                                  fgfx_frame_graph_schedule_plan_t *plan)
+{
+  if (plan == NULL)
+    {
+      return;
+    }
+
+  plan->step_count = 0u;
+  plan->scratch_count = 0u;
+  plan->dependency_overflow = false;
+  plan->schedule_overflow = false;
+  plan->scratch_overflow = false;
+  plan->cycle_detected = false;
+}
+
+static uint32_t fgfx_frame_graph_dependency_count_for_pass(
+                                  const fgfx_frame_graph_dependency_plan_t *dependencies,
+                                  uint32_t pass_index)
+{
+  uint32_t count = 0u;
+  size_t i;
+
+  if (dependencies == NULL || dependencies->dependencies == NULL)
+    {
+      return 0u;
+    }
+
+  for (i = 0; i < dependencies->dependency_count; i++)
+    {
+      if (dependencies->dependencies[i].consumer_pass_index == pass_index &&
+          count < UINT32_MAX)
+        {
+          count++;
+        }
+    }
+
+  return count;
+}
+
+fgfx_status_t fgfx_frame_graph_build_schedule_prepared(
+                                  fgfx_frame_graph_schedule_plan_t *schedule,
+                                  const fgfx_frame_graph_t *graph,
+                                  const fgfx_frame_graph_dependency_plan_t *dependencies)
+{
+  size_t i;
+  fgfx_status_t ret;
+
+  if (schedule == NULL || graph == NULL || dependencies == NULL)
+    {
+      return FGFX_ERR_INVALID;
+    }
+
+  fgfx_frame_graph_schedule_plan_clear(schedule);
+
+  ret = fgfx_frame_graph_validate_basic(graph);
+  if (ret != FGFX_OK)
+    {
+      return ret;
+    }
+
+  if (graph->pass_count > UINT32_MAX)
+    {
+      schedule->schedule_overflow = true;
+      return FGFX_ERR_OVERFLOW;
+    }
+
+  if (dependencies->dependency_overflow || dependencies->schedule_overflow)
+    {
+      schedule->dependency_overflow = true;
+      return FGFX_ERR_OVERFLOW;
+    }
+
+  if (dependencies->dependency_count > 0u &&
+      dependencies->dependencies == NULL)
+    {
+      return FGFX_ERR_INVALID;
+    }
+
+  if (schedule->steps == NULL || schedule->step_capacity < graph->pass_count)
+    {
+      schedule->schedule_overflow = true;
+      return FGFX_ERR_OVERFLOW;
+    }
+
+  if (schedule->scratch == NULL ||
+      schedule->scratch_capacity < graph->pass_count)
+    {
+      schedule->scratch_overflow = true;
+      return FGFX_ERR_OVERFLOW;
+    }
+
+  schedule->scratch_count = graph->pass_count;
+  for (i = 0; i < graph->pass_count; i++)
+    {
+      schedule->scratch[i] = 0u;
+    }
+
+  for (i = 0; i < dependencies->dependency_count; i++)
+    {
+      const fgfx_frame_graph_dependency_t *dependency =
+        &dependencies->dependencies[i];
+
+      if (dependency->producer_pass_index >= graph->pass_count ||
+          dependency->consumer_pass_index >= graph->pass_count)
+        {
+          return FGFX_ERR_INVALID;
+        }
+
+      if (schedule->scratch[dependency->consumer_pass_index] ==
+          UINT32_MAX - 1u)
+        {
+          schedule->dependency_overflow = true;
+          return FGFX_ERR_OVERFLOW;
+        }
+
+      schedule->scratch[dependency->consumer_pass_index]++;
+    }
+
+  while (schedule->step_count < graph->pass_count)
+    {
+      size_t selected = graph->pass_count;
+      size_t j;
+
+      for (i = 0; i < graph->pass_count; i++)
+        {
+          if (schedule->scratch[i] == 0u)
+            {
+              selected = i;
+              break;
+            }
+        }
+
+      if (selected == graph->pass_count)
+        {
+          schedule->cycle_detected = true;
+          return FGFX_ERR_UNSUPPORTED;
+        }
+
+      schedule->steps[schedule->step_count].pass_index = (uint32_t)selected;
+      schedule->steps[schedule->step_count].dependency_count =
+        fgfx_frame_graph_dependency_count_for_pass(dependencies,
+                                                   (uint32_t)selected);
+      schedule->step_count++;
+      schedule->scratch[selected] = UINT32_MAX;
+
+      for (j = 0; j < dependencies->dependency_count; j++)
+        {
+          const fgfx_frame_graph_dependency_t *dependency =
+            &dependencies->dependencies[j];
+          uint32_t consumer = dependency->consumer_pass_index;
+
+          if (dependency->producer_pass_index == selected &&
+              schedule->scratch[consumer] != UINT32_MAX &&
+              schedule->scratch[consumer] > 0u)
+            {
+              schedule->scratch[consumer]--;
+            }
+        }
+    }
+
+  return FGFX_OK;
 }
 
 static fgfx_status_t fgfx_frame_graph_validate_basic(
@@ -1377,4 +1708,3 @@ fgfx_status_t fgfx_context_render_frame_graph_planned(
 
   return FGFX_OK;
 }
-

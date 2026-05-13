@@ -1,0 +1,157 @@
+{
+  "name": "3d-stencil-color-mask-material-feedback",
+  "profile": "fgfx-3d",
+  "target": {
+    "width": 32,
+    "height": 32,
+    "format": "RGBA8888",
+    "depth": true
+  },
+  "render_targets": {
+    "stencil_color_rt": {
+      "width": 12,
+      "height": 12,
+      "format": "RGBA8888",
+      "depth": true,
+      "stencil": true
+    }
+  },
+  "meshes": {
+    "stencil_mesh": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.82, -0.80, 0.26, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.82, -0.80, 0.26, 1.0, 1.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.00, 0.84, 0.26, 1.0, 0.5, 1.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    },
+    "feedback_mesh": {
+      "primitive": "triangles",
+      "vertices": [
+        [-0.76, -0.72, 0.34, 1.0, 0.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.76, -0.72, 0.34, 1.0, 1.0, 0.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]],
+        [0.00, 0.78, 0.34, 1.0, 0.5, 1.0, [255, 255, 255, 255], [0.0, 0.0, 1.0]]
+      ]
+    }
+  },
+  "passes": [
+    {
+      "target": "stencil_color_rt",
+      "materials": {
+        "stencil_color": {
+          "mode": "solid_color",
+          "base_color": [70, 190, 235, 255],
+          "shading": "lambert"
+        }
+      },
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 255],
+          "depth": 1.0,
+          "stencil": 0
+        },
+        {
+          "op": "draw_mesh_material",
+          "mesh": "stencil_mesh",
+          "material": "stencil_color",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "replace",
+          "color_write_mask": "none",
+          "stencil": {
+            "enabled": true,
+            "func": "always",
+            "reference": 3,
+            "read_mask": 255,
+            "write_mask": 15,
+            "fail_op": "keep",
+            "depth_fail_op": "keep",
+            "pass_op": "replace"
+          }
+        },
+        {
+          "op": "draw_mesh_material",
+          "mesh": "stencil_mesh",
+          "material": "stencil_color",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "equal",
+          "depth_write": false,
+          "blend": "replace",
+          "color_write_mask": ["r", "g", "b"],
+          "ambient_light": [32, 32, 32, 255],
+          "lights": [
+            {
+              "type": "directional",
+              "direction": [0.0, 0.0, 1.0],
+              "color": [255, 255, 255, 255]
+            }
+          ],
+          "stencil": {
+            "enabled": true,
+            "func": "equal",
+            "reference": 3,
+            "read_mask": 15,
+            "write_mask": 255,
+            "fail_op": "keep",
+            "depth_fail_op": "keep",
+            "pass_op": "incr"
+          }
+        }
+      ]
+    },
+    {
+      "target": "final",
+      "textures": {
+        "feedback_tex": {
+          "render_target": "stencil_color_rt"
+        }
+      },
+      "materials": {
+        "feedback_material": {
+          "mode": "textured",
+          "base_color": [235, 235, 255, 225],
+          "texture": "feedback_tex",
+          "texture_filter": "nearest"
+        }
+      },
+      "commands": [
+        {
+          "op": "clear",
+          "color": [4, 6, 11, 255],
+          "depth": 1.0
+        },
+        {
+          "op": "draw_mesh_material",
+          "mesh": "feedback_mesh",
+          "material": "feedback_material",
+          "mvp": "identity",
+          "cull": "none",
+          "depth_func": "less",
+          "depth_write": true,
+          "blend": "src_over"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [2, 2],
+      "rgba": [4, 6, 11, 255]
+    },
+    {
+      "pixel_not": [16, 16],
+      "rgba": [4, 6, 11, 255]
+    },
+    {
+      "depth_less_than": [16, 16, 1.0]
+    },
+    {
+      "pixel": [30, 30],
+      "rgba": [4, 6, 11, 255]
+    }
+  ]
+}

@@ -1,4 +1,9 @@
 #![forbid(unsafe_code)]
+//! FGFX source note / FGFX 源码说明:
+//! Rust software oracle renderer and generated-vector test surface.
+//! Rust 软件 oracle 渲染器及生成 vector 测试入口。
+//! Keep comments focused on invariants; keep behavior changes covered by tests.
+//! 注释聚焦不变量；行为变更必须由测试覆盖。
 
 use fgfx_core::{
     command_kind_id, AlphaMode, Backend, BarrierPlan, Blend, CacheClass, CachePolicy,
@@ -26,10 +31,11 @@ mod tests;
 pub use common::{read_pixel, write_pixel_raw, LayerWorkspace};
 pub use fallback::{ExecutorStats, FallbackCache, FallbackCacheEntry, PlannedRenderError};
 pub use frame_graph::{
-    FrameGraph, FrameGraphAccessKind, FrameGraphBarrierPlan, FrameGraphHazard,
-    FrameGraphHazardKind, FrameGraphHazardReport, FrameGraphPass, FrameGraphPassCallback,
-    FrameGraphPassPlan, FrameGraphPlan, FrameGraphPlanStats, FrameGraphResourceAccess,
-    FrameGraphResourceTransition, FrameGraphStats, FrameTarget,
+    FrameGraph, FrameGraphAccessKind, FrameGraphBarrierPlan, FrameGraphDependency,
+    FrameGraphDependencyPlan, FrameGraphHazard, FrameGraphHazardKind, FrameGraphHazardReport,
+    FrameGraphPass, FrameGraphPassCallback, FrameGraphPassPlan, FrameGraphPlan,
+    FrameGraphPlanStats, FrameGraphResourceAccess, FrameGraphResourceTransition,
+    FrameGraphSchedulePlan, FrameGraphScheduleStep, FrameGraphStats, FrameTarget,
 };
 
 use common::*;

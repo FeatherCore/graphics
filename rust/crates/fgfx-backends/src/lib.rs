@@ -1,4 +1,9 @@
 #![forbid(unsafe_code)]
+//! FGFX source note / FGFX 源码说明:
+//! Rust backend role wiring; roles remain non-submit unless a target is selected.
+//! Rust 后端角色接线；未选择真实目标前保持 non-submit。
+//! Keep comments focused on invariants; keep behavior changes covered by tests.
+//! 注释聚焦不变量；行为变更必须由测试覆盖。
 
 pub mod blitter2d;
 pub mod nema;
@@ -10,10 +15,11 @@ pub use blitter2d::{
 pub use nema::{NemaBackend, NemaCommand, NemaCommandBuffer, NemaCommandKind};
 pub use soft::{
     ExecutorStats, FallbackCache, FallbackCacheEntry, FrameGraph, FrameGraphAccessKind,
-    FrameGraphBarrierPlan, FrameGraphHazard, FrameGraphHazardKind, FrameGraphHazardReport,
-    FrameGraphPass, FrameGraphPassPlan, FrameGraphPlan, FrameGraphPlanStats,
-    FrameGraphResourceAccess, FrameGraphResourceTransition, FrameGraphStats, FrameTarget,
-    LayerWorkspace, PlannedRenderError, SoftBackend,
+    FrameGraphBarrierPlan, FrameGraphDependency, FrameGraphDependencyPlan, FrameGraphHazard,
+    FrameGraphHazardKind, FrameGraphHazardReport, FrameGraphPass, FrameGraphPassPlan,
+    FrameGraphPlan, FrameGraphPlanStats, FrameGraphResourceAccess, FrameGraphResourceTransition,
+    FrameGraphSchedulePlan, FrameGraphScheduleStep, FrameGraphStats, FrameTarget, LayerWorkspace,
+    PlannedRenderError, SoftBackend,
 };
 
 #[cfg(test)]
@@ -649,6 +655,341 @@ mod tests {
             .any(|access| access.kind == FrameGraphAccessKind::SourceRead
                 && access.target_pass_index == Some(0)));
         assert!(report.hazards.is_empty());
+    }
+
+    #[test]
+    fn frame_graph_dependency_plan_records_previous_feedback_and_schedule() {
+        let mut offscreen = Surface::new(4, 4, Format::Rgba8888).with_resource(301, 7);
+        let mut final_target = Surface::new(4, 4, Format::Rgba8888);
+
+        let mut pass0_list = DisplayList::default();
+        pass0_list.clear(rgba(1, 2, 3, 255));
+        let mut pass1_list = DisplayList::default();
+        pass1_list.commands.push(Command::Blit {
+            src: offscreen.clone(),
+            src_rect: Rect::new(0, 0, 4, 4),
+            dst_rect: Rect::new(0, 0, 4, 4),
+            filter: Filter::Nearest,
+            blend: Blend::Replace,
+            alpha_mode: AlphaMode::Straight,
+        });
+
+        let graph = FrameGraph::new(vec![
+            FrameGraphPass::new(&mut offscreen, pass0_list),
+            FrameGraphPass::new(&mut final_target, pass1_list),
+        ]);
+        let hazards = graph.analyze_hazards_prepared().unwrap();
+        let plan = graph.build_dependencies_prepared().unwrap();
+
+        assert_eq!(plan.dependencies.len(), 1);
+        let dependency = &plan.dependencies[0];
+        assert_eq!(dependency.producer_pass_index, 0);
+        assert_eq!(dependency.consumer_pass_index, 1);
+        assert_eq!(dependency.resource_id, 301);
+        assert_eq!(dependency.generation, 7);
+        assert!(!dependency.anonymous);
+        assert_eq!(
+            dependency.command_kind,
+            hazards.accesses[dependency.access_index as usize].command_kind
+        );
+        assert_eq!(plan.schedule, vec![0, 1]);
+        assert!(!plan.dependency_overflow);
+        assert!(!plan.schedule_overflow);
+
+        let mut cleared = plan.clone();
+        cleared.clear();
+        assert!(cleared.dependencies.is_empty());
+        assert!(cleared.schedule.is_empty());
+    }
+
+    #[test]
+    fn frame_graph_dependency_plan_ignores_external_reads() {
+        let source = Surface::new(4, 4, Format::Rgba8888).with_resource(401, 1);
+        let mut target = Surface::new(4, 4, Format::Rgba8888);
+        let mut list = DisplayList::default();
+        list.commands.push(Command::Blit {
+            src: source,
+            src_rect: Rect::new(0, 0, 4, 4),
+            dst_rect: Rect::new(0, 0, 4, 4),
+            filter: Filter::Nearest,
+            blend: Blend::Replace,
+            alpha_mode: AlphaMode::Straight,
+        });
+
+        let graph = FrameGraph::new(vec![FrameGraphPass::new(&mut target, list)]);
+        let plan = graph.build_dependencies_prepared().unwrap();
+
+        assert!(plan.dependencies.is_empty());
+        assert_eq!(plan.schedule, vec![0]);
+    }
+
+    #[test]
+    fn frame_graph_dependency_plan_capacity_failures_are_explicit() {
+        let mut offscreen = Surface::new(4, 4, Format::Rgba8888).with_resource(501, 1);
+        let mut final_target = Surface::new(4, 4, Format::Rgba8888);
+
+        let mut pass0_list = DisplayList::default();
+        pass0_list.clear(rgba(1, 2, 3, 255));
+        let mut pass1_list = DisplayList::default();
+        pass1_list.commands.push(Command::Blit {
+            src: offscreen.clone(),
+            src_rect: Rect::new(0, 0, 4, 4),
+            dst_rect: Rect::new(0, 0, 4, 4),
+            filter: Filter::Nearest,
+            blend: Blend::Replace,
+            alpha_mode: AlphaMode::Straight,
+        });
+
+        let graph = FrameGraph::new(vec![
+            FrameGraphPass::new(&mut offscreen, pass0_list),
+            FrameGraphPass::new(&mut final_target, pass1_list),
+        ]);
+
+        let err = graph.build_dependencies_prepared_limited(0, 2).unwrap_err();
+        assert_eq!(err.status, FgfxStatus::Overflow);
+        let err = graph.build_dependencies_prepared_limited(1, 1).unwrap_err();
+        assert_eq!(err.status, FgfxStatus::Overflow);
+    }
+
+    #[test]
+    fn frame_graph_dependency_plan_rejects_hazardous_graph() {
+        let mut target = Surface::new(4, 4, Format::Rgba8888).with_resource(601, 1);
+        let source = target.clone();
+        let mut list = DisplayList::default();
+        list.commands.push(Command::Blit {
+            src: source,
+            src_rect: Rect::new(0, 0, 4, 4),
+            dst_rect: Rect::new(0, 0, 4, 4),
+            filter: Filter::Nearest,
+            blend: Blend::Replace,
+            alpha_mode: AlphaMode::Straight,
+        });
+
+        let graph = FrameGraph::new(vec![FrameGraphPass::new(&mut target, list)]);
+        let err = graph.build_dependencies_prepared().unwrap_err();
+        assert_eq!(err.status, FgfxStatus::Unsupported);
+    }
+
+    #[test]
+    fn frame_graph_schedule_preview_orders_previous_feedback_dependency() {
+        let mut offscreen = Surface::new(4, 4, Format::Rgba8888).with_resource(701, 1);
+        let mut final_target = Surface::new(4, 4, Format::Rgba8888);
+
+        let mut pass0_list = DisplayList::default();
+        pass0_list.clear(rgba(1, 2, 3, 255));
+        let mut pass1_list = DisplayList::default();
+        pass1_list.commands.push(Command::Blit {
+            src: offscreen.clone(),
+            src_rect: Rect::new(0, 0, 4, 4),
+            dst_rect: Rect::new(0, 0, 4, 4),
+            filter: Filter::Nearest,
+            blend: Blend::Replace,
+            alpha_mode: AlphaMode::Straight,
+        });
+
+        let graph = FrameGraph::new(vec![
+            FrameGraphPass::new(&mut offscreen, pass0_list),
+            FrameGraphPass::new(&mut final_target, pass1_list),
+        ]);
+        let dependencies = graph.build_dependencies_prepared().unwrap();
+        let schedule = graph.build_schedule_prepared(&dependencies).unwrap();
+
+        assert_eq!(schedule.steps.len(), 2);
+        assert_eq!(schedule.steps[0].pass_index, 0);
+        assert_eq!(schedule.steps[0].dependency_count, 0);
+        assert_eq!(schedule.steps[1].pass_index, 1);
+        assert_eq!(schedule.steps[1].dependency_count, 1);
+        assert!(!schedule.dependency_overflow);
+        assert!(!schedule.schedule_overflow);
+        assert!(!schedule.scratch_overflow);
+        assert!(!schedule.cycle_detected);
+
+        let mut cleared = schedule.clone();
+        cleared.clear();
+        assert!(cleared.steps.is_empty());
+    }
+
+    #[test]
+    fn frame_graph_schedule_preview_preserves_independent_order() {
+        let mut target0 = Surface::new(1, 1, Format::Rgba8888);
+        let mut target1 = Surface::new(1, 1, Format::Rgba8888);
+        let mut target2 = Surface::new(1, 1, Format::Rgba8888);
+        let graph = FrameGraph::new(vec![
+            FrameGraphPass::new(&mut target0, DisplayList::default()),
+            FrameGraphPass::new(&mut target1, DisplayList::default()),
+            FrameGraphPass::new(&mut target2, DisplayList::default()),
+        ]);
+        let dependencies = FrameGraphDependencyPlan::new(0, 0);
+
+        let schedule = graph.build_schedule_prepared(&dependencies).unwrap();
+
+        assert_eq!(
+            schedule
+                .steps
+                .iter()
+                .map(|step| step.pass_index)
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2]
+        );
+        assert!(schedule.steps.iter().all(|step| step.dependency_count == 0));
+    }
+
+    #[test]
+    fn frame_graph_schedule_preview_tracks_multiple_producers() {
+        let mut target0 = Surface::new(1, 1, Format::Rgba8888);
+        let mut target1 = Surface::new(1, 1, Format::Rgba8888);
+        let mut target2 = Surface::new(1, 1, Format::Rgba8888);
+        let graph = FrameGraph::new(vec![
+            FrameGraphPass::new(&mut target0, DisplayList::default()),
+            FrameGraphPass::new(&mut target1, DisplayList::default()),
+            FrameGraphPass::new(&mut target2, DisplayList::default()),
+        ]);
+        let mut dependencies = FrameGraphDependencyPlan::new(2, 0);
+        dependencies.dependencies.push(FrameGraphDependency {
+            producer_pass_index: 0,
+            consumer_pass_index: 2,
+            access_index: 0,
+            command_kind: 0,
+            resource_id: 1,
+            generation: 1,
+            anonymous: false,
+        });
+        dependencies.dependencies.push(FrameGraphDependency {
+            producer_pass_index: 1,
+            consumer_pass_index: 2,
+            access_index: 1,
+            command_kind: 0,
+            resource_id: 2,
+            generation: 1,
+            anonymous: false,
+        });
+
+        let schedule = graph.build_schedule_prepared(&dependencies).unwrap();
+
+        assert_eq!(
+            schedule
+                .steps
+                .iter()
+                .map(|step| step.pass_index)
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2]
+        );
+        assert_eq!(schedule.steps[2].dependency_count, 2);
+    }
+
+    #[test]
+    fn frame_graph_schedule_preview_ignores_external_reads() {
+        let source = Surface::new(4, 4, Format::Rgba8888).with_resource(801, 1);
+        let mut target = Surface::new(4, 4, Format::Rgba8888);
+        let mut list = DisplayList::default();
+        list.commands.push(Command::Blit {
+            src: source,
+            src_rect: Rect::new(0, 0, 4, 4),
+            dst_rect: Rect::new(0, 0, 4, 4),
+            filter: Filter::Nearest,
+            blend: Blend::Replace,
+            alpha_mode: AlphaMode::Straight,
+        });
+
+        let graph = FrameGraph::new(vec![FrameGraphPass::new(&mut target, list)]);
+        let dependencies = graph.build_dependencies_prepared().unwrap();
+        let schedule = graph.build_schedule_prepared(&dependencies).unwrap();
+
+        assert!(dependencies.dependencies.is_empty());
+        assert_eq!(schedule.steps.len(), 1);
+        assert_eq!(schedule.steps[0].pass_index, 0);
+        assert_eq!(schedule.steps[0].dependency_count, 0);
+    }
+
+    #[test]
+    fn frame_graph_schedule_preview_capacity_failures_are_explicit() {
+        let mut target0 = Surface::new(1, 1, Format::Rgba8888);
+        let mut target1 = Surface::new(1, 1, Format::Rgba8888);
+        let graph = FrameGraph::new(vec![
+            FrameGraphPass::new(&mut target0, DisplayList::default()),
+            FrameGraphPass::new(&mut target1, DisplayList::default()),
+        ]);
+        let dependencies = FrameGraphDependencyPlan::new(0, 0);
+
+        let err = graph
+            .build_schedule_prepared_limited(&dependencies, 1, 2)
+            .unwrap_err();
+        assert_eq!(err.status, FgfxStatus::Overflow);
+        let err = graph
+            .build_schedule_prepared_limited(&dependencies, 2, 1)
+            .unwrap_err();
+        assert_eq!(err.status, FgfxStatus::Overflow);
+    }
+
+    #[test]
+    fn frame_graph_schedule_preview_propagates_dependency_overflow() {
+        let mut target = Surface::new(1, 1, Format::Rgba8888);
+        let graph = FrameGraph::new(vec![FrameGraphPass::new(
+            &mut target,
+            DisplayList::default(),
+        )]);
+        let mut dependencies = FrameGraphDependencyPlan::new(0, 0);
+        dependencies.dependency_overflow = true;
+
+        let err = graph.build_schedule_prepared(&dependencies).unwrap_err();
+
+        assert_eq!(err.status, FgfxStatus::Overflow);
+    }
+
+    #[test]
+    fn frame_graph_schedule_preview_rejects_cycles() {
+        let mut target0 = Surface::new(1, 1, Format::Rgba8888);
+        let mut target1 = Surface::new(1, 1, Format::Rgba8888);
+        let graph = FrameGraph::new(vec![
+            FrameGraphPass::new(&mut target0, DisplayList::default()),
+            FrameGraphPass::new(&mut target1, DisplayList::default()),
+        ]);
+        let mut dependencies = FrameGraphDependencyPlan::new(2, 0);
+        dependencies.dependencies.push(FrameGraphDependency {
+            producer_pass_index: 0,
+            consumer_pass_index: 1,
+            access_index: 0,
+            command_kind: 0,
+            resource_id: 1,
+            generation: 1,
+            anonymous: false,
+        });
+        dependencies.dependencies.push(FrameGraphDependency {
+            producer_pass_index: 1,
+            consumer_pass_index: 0,
+            access_index: 1,
+            command_kind: 0,
+            resource_id: 2,
+            generation: 1,
+            anonymous: false,
+        });
+
+        let err = graph.build_schedule_prepared(&dependencies).unwrap_err();
+
+        assert_eq!(err.status, FgfxStatus::Unsupported);
+    }
+
+    #[test]
+    fn frame_graph_schedule_preview_rejects_out_of_range_dependency() {
+        let mut target = Surface::new(1, 1, Format::Rgba8888);
+        let graph = FrameGraph::new(vec![FrameGraphPass::new(
+            &mut target,
+            DisplayList::default(),
+        )]);
+        let mut dependencies = FrameGraphDependencyPlan::new(1, 0);
+        dependencies.dependencies.push(FrameGraphDependency {
+            producer_pass_index: 0,
+            consumer_pass_index: 7,
+            access_index: 0,
+            command_kind: 0,
+            resource_id: 1,
+            generation: 1,
+            anonymous: false,
+        });
+
+        let err = graph.build_schedule_prepared(&dependencies).unwrap_err();
+
+        assert_eq!(err.status, FgfxStatus::Invalid);
     }
 
     #[test]

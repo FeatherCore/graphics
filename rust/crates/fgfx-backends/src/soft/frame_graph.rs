@@ -1,3 +1,9 @@
+//! FGFX source note / FGFX 源码说明:
+//! Rust software oracle renderer and generated-vector test surface.
+//! Rust 软件 oracle 渲染器及生成 vector 测试入口。
+//! Keep comments focused on invariants; keep behavior changes covered by tests.
+//! 注释聚焦不变量；行为变更必须由测试覆盖。
+
 use super::*;
 
 pub enum FrameTarget<'a> {
@@ -145,6 +151,115 @@ pub struct FrameGraphHazardReport {
     pub accesses: Vec<FrameGraphResourceAccess>,
     pub hazards: Vec<FrameGraphHazard>,
     pub overflow: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FrameGraphDependency {
+    pub producer_pass_index: u32,
+    pub consumer_pass_index: u32,
+    pub access_index: u32,
+    pub command_kind: u32,
+    pub resource_id: u64,
+    pub generation: u64,
+    pub anonymous: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FrameGraphDependencyPlan {
+    pub dependencies: Vec<FrameGraphDependency>,
+    pub dependency_capacity: usize,
+    pub schedule: Vec<u32>,
+    pub schedule_capacity: usize,
+    pub dependency_overflow: bool,
+    pub schedule_overflow: bool,
+}
+
+impl FrameGraphDependencyPlan {
+    pub fn new(dependency_capacity: usize, schedule_capacity: usize) -> Self {
+        Self {
+            dependencies: Vec::with_capacity(dependency_capacity),
+            dependency_capacity,
+            schedule: Vec::with_capacity(schedule_capacity),
+            schedule_capacity,
+            dependency_overflow: false,
+            schedule_overflow: false,
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.dependencies.clear();
+        self.schedule.clear();
+        self.dependency_overflow = false;
+        self.schedule_overflow = false;
+    }
+
+    fn push_dependency(
+        &mut self,
+        access: &FrameGraphResourceAccess,
+        access_index: usize,
+    ) -> FgfxResult<()> {
+        if self.dependencies.len() == self.dependency_capacity {
+            self.dependency_overflow = true;
+            return Err(FgfxError::overflow(
+                "frame graph dependency storage overflow",
+            ));
+        }
+
+        let Some(producer_pass_index) = access.target_pass_index else {
+            return Err(FgfxError::invalid(
+                "missing frame graph dependency producer",
+            ));
+        };
+        self.dependencies.push(FrameGraphDependency {
+            producer_pass_index,
+            consumer_pass_index: access.pass_index,
+            access_index: access_index as u32,
+            command_kind: access.command_kind,
+            resource_id: access.resource_id,
+            generation: access.generation,
+            anonymous: access.anonymous,
+        });
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FrameGraphScheduleStep {
+    pub pass_index: u32,
+    pub dependency_count: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FrameGraphSchedulePlan {
+    pub steps: Vec<FrameGraphScheduleStep>,
+    pub step_capacity: usize,
+    pub scratch_capacity: usize,
+    pub dependency_overflow: bool,
+    pub schedule_overflow: bool,
+    pub scratch_overflow: bool,
+    pub cycle_detected: bool,
+}
+
+impl FrameGraphSchedulePlan {
+    pub fn new(step_capacity: usize, scratch_capacity: usize) -> Self {
+        Self {
+            steps: Vec::with_capacity(step_capacity),
+            step_capacity,
+            scratch_capacity,
+            dependency_overflow: false,
+            schedule_overflow: false,
+            scratch_overflow: false,
+            cycle_detected: false,
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.steps.clear();
+        self.dependency_overflow = false;
+        self.schedule_overflow = false;
+        self.scratch_overflow = false;
+        self.cycle_detected = false;
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -550,6 +665,160 @@ impl<'a> FrameGraph<'a> {
         Ok(report)
     }
 
+    fn build_dependencies_from_hazards(
+        &self,
+        hazards: &FrameGraphHazardReport,
+        dependency_capacity: usize,
+        schedule_capacity: usize,
+    ) -> FgfxResult<FrameGraphDependencyPlan> {
+        if !hazards.hazards.is_empty() {
+            return Err(FgfxError::unsupported(
+                "frame graph hazards must be resolved before dependency planning",
+            ));
+        }
+        if hazards.overflow {
+            return Err(FgfxError::overflow("frame graph hazard storage overflow"));
+        }
+
+        let mut plan = FrameGraphDependencyPlan::new(dependency_capacity, schedule_capacity);
+        for (access_index, access) in hazards.accesses.iter().enumerate() {
+            if access.kind != FrameGraphAccessKind::SourceRead {
+                continue;
+            }
+
+            let Some(producer_pass_index) = access.target_pass_index else {
+                continue;
+            };
+            if producer_pass_index as usize >= self.passes.len()
+                || access.pass_index as usize >= self.passes.len()
+            {
+                return Err(FgfxError::invalid("frame graph dependency out of range"));
+            }
+            if producer_pass_index >= access.pass_index {
+                return Err(FgfxError::unsupported(
+                    "invalid frame graph dependency ordering",
+                ));
+            }
+
+            plan.push_dependency(access, access_index)?;
+        }
+
+        if schedule_capacity < self.passes.len() {
+            plan.schedule_overflow = true;
+            return Err(FgfxError::overflow("frame graph schedule storage overflow"));
+        }
+
+        plan.schedule.extend(0..self.passes.len() as u32);
+        Ok(plan)
+    }
+
+    pub fn build_dependencies_prepared(&self) -> FgfxResult<FrameGraphDependencyPlan> {
+        let hazards = self.analyze_hazards_prepared()?;
+        let dependency_capacity = hazards
+            .accesses
+            .iter()
+            .filter(|access| {
+                access.kind == FrameGraphAccessKind::SourceRead
+                    && access.target_pass_index.is_some()
+            })
+            .count();
+        self.build_dependencies_from_hazards(&hazards, dependency_capacity, self.passes.len())
+    }
+
+    pub fn build_dependencies_prepared_limited(
+        &self,
+        dependency_capacity: usize,
+        schedule_capacity: usize,
+    ) -> FgfxResult<FrameGraphDependencyPlan> {
+        let hazards = self.analyze_hazards_prepared()?;
+        self.build_dependencies_from_hazards(&hazards, dependency_capacity, schedule_capacity)
+    }
+
+    fn build_schedule_from_dependencies(
+        &self,
+        dependencies: &FrameGraphDependencyPlan,
+        step_capacity: usize,
+        scratch_capacity: usize,
+    ) -> FgfxResult<FrameGraphSchedulePlan> {
+        if self.passes.is_empty() {
+            return Err(FgfxError::invalid("frame graph has no passes"));
+        }
+        if self.passes.len() > u32::MAX as usize {
+            return Err(FgfxError::overflow("frame graph schedule pass overflow"));
+        }
+
+        let mut plan = FrameGraphSchedulePlan::new(step_capacity, scratch_capacity);
+        if dependencies.dependency_overflow || dependencies.schedule_overflow {
+            plan.dependency_overflow = true;
+            return Err(FgfxError::overflow("frame graph dependency plan overflow"));
+        }
+        if step_capacity < self.passes.len() {
+            plan.schedule_overflow = true;
+            return Err(FgfxError::overflow("frame graph schedule storage overflow"));
+        }
+        if scratch_capacity < self.passes.len() {
+            plan.scratch_overflow = true;
+            return Err(FgfxError::overflow("frame graph schedule scratch overflow"));
+        }
+
+        let mut indegrees = vec![0u32; self.passes.len()];
+        for dependency in &dependencies.dependencies {
+            let producer = dependency.producer_pass_index as usize;
+            let consumer = dependency.consumer_pass_index as usize;
+            if producer >= self.passes.len() || consumer >= self.passes.len() {
+                return Err(FgfxError::invalid("frame graph dependency out of range"));
+            }
+            if indegrees[consumer] == u32::MAX - 1 {
+                return Err(FgfxError::overflow("frame graph dependency count overflow"));
+            }
+            indegrees[consumer] += 1;
+        }
+
+        while plan.steps.len() < self.passes.len() {
+            let Some(pass_index) = indegrees.iter().position(|count| *count == 0) else {
+                plan.cycle_detected = true;
+                return Err(FgfxError::unsupported("frame graph dependency cycle"));
+            };
+            let dependency_count = dependencies
+                .dependencies
+                .iter()
+                .filter(|dependency| dependency.consumer_pass_index as usize == pass_index)
+                .count() as u32;
+            plan.steps.push(FrameGraphScheduleStep {
+                pass_index: pass_index as u32,
+                dependency_count,
+            });
+            indegrees[pass_index] = u32::MAX;
+
+            for dependency in &dependencies.dependencies {
+                if dependency.producer_pass_index as usize == pass_index {
+                    let consumer = dependency.consumer_pass_index as usize;
+                    if indegrees[consumer] != u32::MAX && indegrees[consumer] > 0 {
+                        indegrees[consumer] -= 1;
+                    }
+                }
+            }
+        }
+
+        Ok(plan)
+    }
+
+    pub fn build_schedule_prepared(
+        &self,
+        dependencies: &FrameGraphDependencyPlan,
+    ) -> FgfxResult<FrameGraphSchedulePlan> {
+        self.build_schedule_from_dependencies(dependencies, self.passes.len(), self.passes.len())
+    }
+
+    pub fn build_schedule_prepared_limited(
+        &self,
+        dependencies: &FrameGraphDependencyPlan,
+        step_capacity: usize,
+        scratch_capacity: usize,
+    ) -> FgfxResult<FrameGraphSchedulePlan> {
+        self.build_schedule_from_dependencies(dependencies, step_capacity, scratch_capacity)
+    }
+
     pub(super) fn build_barriers_from_hazards(
         &self,
         pass_plans: &[FrameGraphPassPlan],
@@ -783,5 +1052,49 @@ fn command_source_surfaces(command: &Command) -> Vec<&Surface> {
             material_source_surface(material).into_iter().collect()
         }
         _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dependency_builder_preserves_anonymous_edges_from_hazard_report() {
+        let mut producer = Surface::new(2, 2, Format::Rgba8888);
+        let mut consumer = Surface::new(2, 2, Format::Rgba8888);
+        let mut producer_list = DisplayList::default();
+        let mut consumer_list = DisplayList::default();
+        producer_list.clear(Color::rgba(1, 2, 3, 255));
+        consumer_list.clear(Color::rgba(4, 5, 6, 255));
+        let graph = FrameGraph::new(vec![
+            FrameGraphPass::new(&mut producer, producer_list),
+            FrameGraphPass::new(&mut consumer, consumer_list),
+        ]);
+        let hazards = FrameGraphHazardReport {
+            accesses: vec![FrameGraphResourceAccess {
+                kind: FrameGraphAccessKind::SourceRead,
+                pass_index: 1,
+                op_index: 0,
+                command_kind: 7,
+                target_pass_index: Some(0),
+                resource_id: 0,
+                generation: 0,
+                anonymous: true,
+            }],
+            hazards: Vec::new(),
+            overflow: false,
+        };
+
+        let plan = graph
+            .build_dependencies_from_hazards(&hazards, 1, 2)
+            .unwrap();
+        assert_eq!(plan.dependencies.len(), 1);
+        assert_eq!(plan.dependencies[0].producer_pass_index, 0);
+        assert_eq!(plan.dependencies[0].consumer_pass_index, 1);
+        assert_eq!(plan.dependencies[0].command_kind, 7);
+        assert_eq!(plan.dependencies[0].resource_id, 0);
+        assert!(plan.dependencies[0].anonymous);
+        assert_eq!(plan.schedule, vec![0, 1]);
     }
 }

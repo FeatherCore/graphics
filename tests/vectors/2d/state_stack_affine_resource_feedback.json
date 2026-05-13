@@ -1,0 +1,151 @@
+{
+  "name": "2d-state-stack-affine-resource-feedback",
+  "profile": "fgfx-2d",
+  "target": {
+    "width": 32,
+    "height": 24,
+    "format": "RGBA8888"
+  },
+  "resources": {
+    "affine_src": {
+      "format": "RGBA8888",
+      "width": 3,
+      "height": 3,
+      "pixels": [
+        [225, 70, 80, 230],
+        [245, 215, 80, 220],
+        [70, 195, 235, 230],
+        [75, 230, 140, 240],
+        [235, 90, 205, 230],
+        [80, 125, 245, 220],
+        [40, 55, 85, 255],
+        [200, 230, 85, 225],
+        [235, 95, 95, 230]
+      ]
+    }
+  },
+  "render_targets": {
+    "affine_feedback_rt": {
+      "width": 14,
+      "height": 14,
+      "format": "RGBA8888"
+    }
+  },
+  "passes": [
+    {
+      "target": "affine_feedback_rt",
+      "commands": [
+        {
+          "op": "clear",
+          "color": [0, 0, 0, 0]
+        },
+        {
+          "op": "gradient_rect",
+          "rect": [1, 1, 12, 12],
+          "from": [45, 85, 225, 230],
+          "to": [235, 215, 85, 225],
+          "axis": "horizontal",
+          "blend": "src_over"
+        },
+        {
+          "op": "blit",
+          "src": "affine_src",
+          "src_rect": [0, 0, 3, 3],
+          "dst_rect": [4, 4, 7, 7],
+          "filter": "bilinear",
+          "blend": "add",
+          "alpha_mode": "straight"
+        }
+      ]
+    },
+    {
+      "target": "final",
+      "commands": [
+        {
+          "op": "clear",
+          "color": [6, 8, 13, 255]
+        },
+        {
+          "op": "fill_rect",
+          "rect": [2, 2, 28, 20],
+          "color": [18, 24, 37, 255],
+          "blend": "replace"
+        },
+        {
+          "op": "push_state"
+        },
+        {
+          "op": "clip_rect",
+          "rect": [4, 3, 24, 18]
+        },
+        {
+          "op": "set_opacity",
+          "opacity": 224
+        },
+        {
+          "op": "set_transform",
+          "transform": [65536, 0, 196608, 0, 65536, 65536]
+        },
+        {
+          "op": "begin_layer",
+          "bounds": [5, 3, 22, 18],
+          "opacity": 216,
+          "blend": "src_over"
+        },
+        {
+          "op": "push_state"
+        },
+        {
+          "op": "concat_transform",
+          "transform": [65536, 0, 0, 0, 65536, 65536]
+        },
+        {
+          "op": "blit_affine",
+          "src": "affine_feedback_rt",
+          "src_rect": [0, 0, 14, 14],
+          "dst_bounds": [6, 4, 15, 14],
+          "dst_to_src": [65536, 0, -393216, 0, 65536, -262144],
+          "filter": "bilinear",
+          "blend": "src_over",
+          "alpha_mode": "straight"
+        },
+        {
+          "op": "pop_state"
+        },
+        {
+          "op": "reset_transform"
+        },
+        {
+          "op": "fill_rect",
+          "rect": [18, 7, 6, 6],
+          "color": [245, 220, 80, 170],
+          "blend": "add"
+        },
+        {
+          "op": "end_layer"
+        },
+        {
+          "op": "pop_state"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "pixel": [1, 1],
+      "rgba": [6, 8, 13, 255]
+    },
+    {
+      "pixel_not": [14, 11],
+      "rgba": [18, 24, 37, 255]
+    },
+    {
+      "pixel_not": [20, 10],
+      "rgba": [18, 24, 37, 255]
+    },
+    {
+      "pixel": [30, 22],
+      "rgba": [6, 8, 13, 255]
+    }
+  ]
+}

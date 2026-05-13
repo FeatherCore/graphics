@@ -1,3 +1,9 @@
+//! FGFX source note / FGFX 源码说明:
+//! Rust software oracle renderer and generated-vector test surface.
+//! Rust 软件 oracle 渲染器及生成 vector 测试入口。
+//! Keep comments focused on invariants; keep behavior changes covered by tests.
+//! 注释聚焦不变量；行为变更必须由测试覆盖。
+
 use super::*;
 
 pub(super) fn fill_rect_state(
@@ -877,6 +883,9 @@ pub(super) fn fill_path(
         return;
     }
 
+    // Length was checked above; these unwraps are over non-empty polygon input.
+    //
+    // 上面已经检查长度；这些 unwrap 面对的是非空 polygon 输入。
     let min_x = points.iter().map(|p| p.x).min().unwrap();
     let max_x = points.iter().map(|p| p.x).max().unwrap();
     let min_y = points.iter().map(|p| p.y).min().unwrap();

@@ -33,6 +33,8 @@ def load_json(path: Path) -> dict:
 
 
 def assert_vector_contract(vector: dict) -> None:
+    # 中文：这里检查转换出的 vector schema 稳定性，不比较 golden pixel。
+    # EN: This checks converted vector schema stability, not golden pixels.
     source = vector["source"]
     target = vector["target"]
     mesh = vector["meshes"]["obj_mesh"]

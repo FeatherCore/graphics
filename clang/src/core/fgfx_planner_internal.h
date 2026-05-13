@@ -1,3 +1,11 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * Core FGFX planning/resource implementation shared by all backends.
+ * 所有后端共享的 FGFX 核心计划与资源实现。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #ifndef FGFX_PLANNER_INTERNAL_H
 #define FGFX_PLANNER_INTERNAL_H
 
@@ -34,6 +42,13 @@ fgfx_rect_t fgfx_command_dirty_bounds_state(
 bool fgfx_command_supported_by_caps_state(
                                       const fgfx_command_t *cmd,
                                       const fgfx_caps_t *caps,
+                                      const fgfx_planner_state_t *state,
+                                      const fgfx_surface_t *target);
+void fgfx_capability_rule_evaluate_command(
+                                      fgfx_capability_rule_t *rule,
+                                      const fgfx_command_t *cmd,
+                                      const fgfx_caps_t *caps,
+                                      const fgfx_caps_t *soft_caps,
                                       const fgfx_planner_state_t *state,
                                       const fgfx_surface_t *target);
 fgfx_status_t fgfx_default_estimate(const fgfx_display_list_t *list,

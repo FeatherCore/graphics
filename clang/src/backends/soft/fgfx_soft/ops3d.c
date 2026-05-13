@@ -1,3 +1,11 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * Software oracle renderer; this path owns pixel-correct fallback behavior.
+ * 软件 oracle 渲染器；这里负责像素正确的兜底行为。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #include "fgfx_soft_internal.h"
 
 fgfx_rect_t effective_viewport(const fgfx_surface_t *target,

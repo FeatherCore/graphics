@@ -1,3 +1,11 @@
+/*
+ * FGFX source note / FGFX 源码说明:
+ * Core FGFX planning/resource implementation shared by all backends.
+ * 所有后端共享的 FGFX 核心计划与资源实现。
+ * Keep comments focused on invariants; keep behavior changes covered by tests.
+ * 注释聚焦不变量；行为变更必须由测试覆盖。
+ */
+
 #include "fgfx_resource_internal.h"
 
 #include <string.h>
@@ -449,6 +457,15 @@ fgfx_status_t fgfx_resource_cache_store_surface(
   row_bytes = surface->width * bpp;
   tight_stride = (uint32_t)row_bytes;
   byte_size = row_bytes * surface->height;
+  /*
+   * Cache entries are stored tightly packed regardless of the source stride.
+   * The source surface may be padded; the cache copy normalizes it so future
+   * lookups can expose a predictable stride and byte size.
+   *
+   * cache entry 始终按紧凑布局保存，不沿用源 surface 的 padding。源 surface
+   * 可以有额外 stride；拷贝进 cache 时会归一化，保证后续 lookup 的 stride
+   * 和 byte size 可预测。
+   */
   entry = fgfx_resource_cache_select_entry(cache, cache_class, byte_size,
                                            &evicted, &local_decision);
   if (entry == NULL)
@@ -657,4 +674,3 @@ fgfx_status_t fgfx_image_decode_cached(fgfx_resource_cache_t *cache,
 
   return FGFX_OK;
 }
-

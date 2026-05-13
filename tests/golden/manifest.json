@@ -13,6 +13,15 @@
       "rgba8888_sha256": "b9fc05cc21f93cb31ea7ae8a43f6de1fb0c4b7219d72db0c5ce97b77a2e8a5e7"
     },
     {
+      "name": "2d-a8-mask-nested-layer-feedback",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-a8-mask-nested-layer-feedback.ppm",
+      "ppm_sha256": "602ba4628b30a5fd4892dc5db208607e7780fd526bac2fc2c5383172d0b2cbfd",
+      "rgba8888_sha256": "c407ceede3752f7fa5f6bfe8ed1470f6c0dd02e39c809bcc155894af1fee986e"
+    },
+    {
       "name": "2d-a8-render-target-stroke-mask-feedback",
       "profile": "fgfx-2d",
       "width": 32,
@@ -247,6 +256,15 @@
       "rgba8888_sha256": "99571b862052587ea6cef23d2d404ec8055f275efe108c55b5e3f1f314be4095"
     },
     {
+      "name": "2d-layer-rgb565-clip-opacity-feedback",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-layer-rgb565-clip-opacity-feedback.ppm",
+      "ppm_sha256": "e71e342025e2146ffa89039b890f1a70df2eaec8afa91fbb116540718e706e10",
+      "rgba8888_sha256": "336842eeba95f04afccf359d5ede4c10a3781c395a64175f5e8fc563fdfe1317"
+    },
+    {
       "name": "2d-layer-state-stack-interlock",
       "profile": "fgfx-2d",
       "width": 32,
@@ -337,6 +355,24 @@
       "rgba8888_sha256": "ba104db31c18d38ebb5e22dcca5a61cda049b05579952b38530f97145f22fe78"
     },
     {
+      "name": "2d-nested-layer-resource-clip-opacity-feedback",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-nested-layer-resource-clip-opacity-feedback.ppm",
+      "ppm_sha256": "c70a55ae3ba8491649bc538f8c3caed0216ae383eda5ce125794e03730cc4c75",
+      "rgba8888_sha256": "16df95d9f307ccba109d6aee9053f716a90ea04d7ae4d5503a71480c736b8655"
+    },
+    {
+      "name": "2d-opacity-restore-layer-feedback-edges",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-opacity-restore-layer-feedback-edges.ppm",
+      "ppm_sha256": "c69549028cfd3d6b74926a1bc351b54c234a4ff32f014db16615bcdb90ca4c43",
+      "rgba8888_sha256": "89db362123f66f577670be9c6936f9ddf52d7506ab5c3f5cb816c46f35c7f200"
+    },
+    {
       "name": "2d-path-edges",
       "profile": "fgfx-2d",
       "width": 32,
@@ -353,6 +389,15 @@
       "ppm": "2d-path-even-odd-edges.ppm",
       "ppm_sha256": "9b3cc573aff1e95256b3def16a435fd4558e70fc1f8bb4f10c38dd7e8443b8fc",
       "rgba8888_sha256": "522a0e3ba45785c92c26b6d321d17858672c06308d0581609e6e0cac1d6e64f2"
+    },
+    {
+      "name": "2d-path-mask-layer-resource-feedback",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-path-mask-layer-resource-feedback.ppm",
+      "ppm_sha256": "75b9fc4891cd37c15fbb124dc8d0fff1fdf513553ae22d382e51e005f1c96650",
+      "rgba8888_sha256": "75f1707a8d9d7c08731b18301b32f2f2c737e42159559d6c1794e5245ee993cc"
     },
     {
       "name": "2d-path-shape-affine-feedback-stack",
@@ -472,6 +517,15 @@
       "rgba8888_sha256": "2adbc51672c4facffcd250bbec88a7cb5c3a00a5d1d0ff20c9ad4e7960a76d80"
     },
     {
+      "name": "2d-resource-format-layer-feedback-edges",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-resource-format-layer-feedback-edges.ppm",
+      "ppm_sha256": "cc1cae7354ee6b214a3d8c90e439857aec0af5d2847931cbb9b996aecc6d1fde",
+      "rgba8888_sha256": "b23db0793cc7d3b0b8cf91ed036e3f95a6d9c29c688851f71ad9e200da3a3b08"
+    },
+    {
       "name": "2d-rgb565-a8-layer-state-feedback",
       "profile": "fgfx-2d",
       "width": 32,
@@ -479,6 +533,15 @@
       "ppm": "2d-rgb565-a8-layer-state-feedback.ppm",
       "ppm_sha256": "81d606abd3f46b3e0bf697efdabd2b87d03a8ded0b495b5cc4772be149fb4117",
       "rgba8888_sha256": "aef753a9ce751b163e0ae3faa9f1d68a2d34c6554c5d4a1c3bef5f0acfda4c52"
+    },
+    {
+      "name": "2d-rgb565-mask-path-layer-feedback",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-rgb565-mask-path-layer-feedback.ppm",
+      "ppm_sha256": "5a7f261dd939f6963f4a28ea60baa8bc4e8d6689d46005cf1c5fdbaac9e8413e",
+      "rgba8888_sha256": "746a580d7c5e76d7b6a7804f00874515a419845325e43de14565b8482eba6b5c"
     },
     {
       "name": "2d-rgb565-stroke-affine-layer-feedback",
@@ -569,6 +632,24 @@
       "ppm": "2d-state-restore-affine-mask-layer.ppm",
       "ppm_sha256": "7a25aea9ba5f94a54142ae6183c06539e8c9306cb4db14df5d82e361a349a7a8",
       "rgba8888_sha256": "f232bf5c2e0ca2728f5a4c8e5e79da1d5b0795c557b1a33db9f1e5289fa5c941"
+    },
+    {
+      "name": "2d-state-restore-layer-blit-feedback-edges",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-state-restore-layer-blit-feedback-edges.ppm",
+      "ppm_sha256": "c1079e4a64a04822a83fc4c1c92a4f70eaba1690eddceb8a49308e9205e0cbe0",
+      "rgba8888_sha256": "261bc6676cd6111b48baa7e18104dcb1104bf2eab8240a2d50ba9fec52bb7ea5"
+    },
+    {
+      "name": "2d-state-stack-affine-resource-feedback",
+      "profile": "fgfx-2d",
+      "width": 32,
+      "height": 24,
+      "ppm": "2d-state-stack-affine-resource-feedback.ppm",
+      "ppm_sha256": "e3ef3d997b461ffeec4fbb17ef81823cf67cc5d2da940503f4be4173d5297867",
+      "rgba8888_sha256": "47693fd05744f93a3e6e3138e5457c48d411821add22cfc6078d0a90d75c28e3"
     },
     {
       "name": "2d-stroke-caps-joins-dash",
@@ -931,6 +1012,15 @@
       "rgba8888_sha256": "514a22003ca12a5bcbc67eb9af69ed55dc5c4b9f6f6d124cfc7439b26d0d0a38"
     },
     {
+      "name": "3d-mesh-normal-matrix-texture-feedback",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-mesh-normal-matrix-texture-feedback.ppm",
+      "ppm_sha256": "1eab0b84c19250fe4b2fe69080b85a6919b8fae913ce9bfc569e08b7dd249438",
+      "rgba8888_sha256": "aff8983f8805397256ebc9a35f75c1b389b2913483a7491facb6eed88a9829cb"
+    },
+    {
       "name": "3d-mesh-stencil-normal-feedback",
       "profile": "fgfx-3d",
       "width": 32,
@@ -1048,6 +1138,15 @@
       "rgba8888_sha256": "bb75593769915e78c97c8cf3129b48c1b2ed885f9dff6f9ec013e6febad39586"
     },
     {
+      "name": "3d-normal-matrix-cull-feedback-edges",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-normal-matrix-cull-feedback-edges.ppm",
+      "ppm_sha256": "fd8c6ee265443ac9733273c11ddb2353783cc90d89a695182d9a6b2f5c96d835",
+      "rgba8888_sha256": "4ef61534721cfb29dfd634d91db8aaeb6556e6a213ad444b6381281b72e57b59"
+    },
+    {
       "name": "3d-normal-matrix-nonuniform-scale",
       "profile": "fgfx-3d",
       "width": 32,
@@ -1138,6 +1237,33 @@
       "rgba8888_sha256": "e00aa9b7a5d0d5ecdd4103d926a7c315ec34b311e20c06ab5d1c4c7309669c17"
     },
     {
+      "name": "3d-rgb565-indexed-mesh-feedback-depth",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-rgb565-indexed-mesh-feedback-depth.ppm",
+      "ppm_sha256": "0fba70263f001af7c748ad6a6890ca0085a131da379a21541df899d0e377d193",
+      "rgba8888_sha256": "f535a2246e21b0362aa44091de18fe019b8ba43af01c228e1e1a0baf481bd8ad"
+    },
+    {
+      "name": "3d-rgb565-material-multipass-depth-feedback",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-rgb565-material-multipass-depth-feedback.ppm",
+      "ppm_sha256": "2b4951c5a5d6b66fba69bc61bce56e0a1db5bfd90ef56f74f7f15a715ba51441",
+      "rgba8888_sha256": "8d0637db5e4e08a7e46697c90804d4b5c09dc32c0c1d1b5340e9da7868f2d9cb"
+    },
+    {
+      "name": "3d-sampler-wrap-bilinear-feedback-edges",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-sampler-wrap-bilinear-feedback-edges.ppm",
+      "ppm_sha256": "3a53f2e11d844521ee9b19ebd6af768f2e706be65c8a166fec60f5d657a96eff",
+      "rgba8888_sha256": "3d587eb735a5627d1a42c624d5ec7df216963134ccc66cdbd672e5625d501491"
+    },
+    {
       "name": "3d-stencil-color-mask",
       "profile": "fgfx-3d",
       "width": 32,
@@ -1145,6 +1271,15 @@
       "ppm": "3d-stencil-color-mask.ppm",
       "ppm_sha256": "90c14af5be999d977ab7f4146a02b4e25f3df0c291f9a0b68149cb645bac2497",
       "rgba8888_sha256": "47f0237bfd41475266e9351f2882fb0cff49515ba063131454bd32f2a358e3ec"
+    },
+    {
+      "name": "3d-stencil-color-mask-material-feedback",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-stencil-color-mask-material-feedback.ppm",
+      "ppm_sha256": "4e4cf8133ba7120490c5ab3f91c6c95cbb391cbb5b8e53de8b210a079e4261c1",
+      "rgba8888_sha256": "53caa5c17b1ddadd6b0de5848094e70e4539a5262647d7afaea8378d91194369"
     },
     {
       "name": "3d-stencil-material-texture-feedback",
@@ -1246,6 +1381,15 @@
       "rgba8888_sha256": "d4a54f5d1d1fe46aaae293d61751a325f5fdd97b02c8c427397a49afcd8fc333"
     },
     {
+      "name": "3d-vertex-array-interleaved-layer-feedback",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-vertex-array-interleaved-layer-feedback.ppm",
+      "ppm_sha256": "ea1bca395e303a6edd1b8697be28380eed1e619e358a1d59097a534767fef4f4",
+      "rgba8888_sha256": "2b7358ba53f840c37d00220386a870a5c4e3a26c756d39f9877afe2f9635ba6c"
+    },
+    {
       "name": "3d-vertex-array-material-default-edges",
       "profile": "fgfx-3d",
       "width": 32,
@@ -1307,6 +1451,24 @@
       "ppm": "3d-vertex-array-texture-feedback-depth.ppm",
       "ppm_sha256": "681d253802e471e131d18a8b038d72a5bda548d5c1c3b08d6d9214a1cb333c33",
       "rgba8888_sha256": "5fc11b8d4a56dcf0d7605f4696cea6db93f06236be7f590a2fadd1e84d06a8bd"
+    },
+    {
+      "name": "3d-vertex-array-texture-stencil-layer-feedback",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-vertex-array-texture-stencil-layer-feedback.ppm",
+      "ppm_sha256": "cbe0aca1368344aa0a64eb34a0f87814e14bb598ceaf2f73ef37b0b14c3288b6",
+      "rgba8888_sha256": "f6f984e976108e3d60696db3ff4bb73db5bcf8c5d0e5512e8dd735dd7e655d41"
+    },
+    {
+      "name": "3d-vertex-array-to-mesh-depth-layer-feedback",
+      "profile": "fgfx-3d",
+      "width": 32,
+      "height": 32,
+      "ppm": "3d-vertex-array-to-mesh-depth-layer-feedback.ppm",
+      "ppm_sha256": "c1281b8692bebe09f437760b4c76c9a66f64aa81c8062363ba68a00c4216542f",
+      "rgba8888_sha256": "7c115fe0433669a31ce9744dd04c0f363105ee0dc53b43877b56daf32017f940"
     },
     {
       "name": "3d-vertex-layout-interleaved",
