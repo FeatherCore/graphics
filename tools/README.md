@@ -60,8 +60,10 @@ backend candidate selection.
 
 The planner source-layout checker reads `docs/FGFX_ARCHITECTURE.md` as the
 ownership manifest for C/Rust planner entry and stage files. It enforces line
-ceilings, CMake source registration, Rust `mod` registration, and the rule that
-neutral planner sources do not grow text-included stages, collapse capability
+ceilings, CMake source registration, Rust `mod` registration, reverse
+registration for every `clang/src/core/planner/*.c` and
+`rust/crates/fgfx-core/src/display_plan/*.rs` file, and the rule that neutral
+planner sources do not grow text-included stages, collapse capability
 support back into blocker attribution, merge 2D and 3D/material/vertex support
 rules into one growth point, merge 3D render-state/basic/material/vertex-array
 rules back together, merge blocker attribution back into capability support or
@@ -118,7 +120,7 @@ python3 tools/fgfx_selected_execution_drift_check.py --repo-root . \
 ```
 
 CTest runs the host fixture tests for these tools. The current verified C gate
-count is 34/34.
+count is 35/35.
 
 ## Host Tests
 

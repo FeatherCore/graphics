@@ -238,6 +238,11 @@ add_test(NAME fgfx_planner_source_layout_check
           --check
 )
 
+add_test(NAME fgfx_planner_source_layout_tools
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_planner_source_layout_check.py"
+)
+
 add_test(NAME fgfx_vector_codegen_audit
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/tools/fgfx_vector_codegen_audit.py"

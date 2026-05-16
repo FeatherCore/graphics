@@ -20,6 +20,9 @@ REQUIRED_HEADERS = (
     "Boundary",
 )
 
+PLANNER_C_SOURCE_DIR = Path("clang/src/core/planner")
+DISPLAY_PLAN_RUST_SOURCE_DIR = Path("rust/crates/fgfx-core/src/display_plan")
+
 RUST_MODULE_RE = re.compile(r"(?m)^\s*mod\s+([A-Za-z_][A-Za-z0-9_]*)\s*;")
 
 HARDWARE_BINDING_RE = re.compile(
@@ -58,6 +61,17 @@ def find_layout_table(architecture_md: Path) -> list[dict[str, str]]:
 
 def line_count(path: Path) -> int:
     return len(path.read_text(encoding="utf-8").splitlines())
+
+
+def discover_sources(repo_root: Path, source_dir: Path, suffix: str) -> set[str]:
+    path = repo_root / source_dir
+    if not path.exists():
+        return set()
+    return {
+        source.relative_to(repo_root).as_posix()
+        for source in path.glob(f"*{suffix}")
+        if source.is_file()
+    }
 
 
 def check_source(
@@ -112,6 +126,20 @@ def check_source_registration(
     if stale_inc:
         errors.append("planner .inc files are not allowed: " + ", ".join(stale_inc))
 
+    actual_planner_c = discover_sources(repo_root, PLANNER_C_SOURCE_DIR, ".c")
+    documented_planner_c = {
+        source
+        for source in c_sources
+        if source.startswith(PLANNER_C_SOURCE_DIR.as_posix() + "/")
+        and source.endswith(".c")
+    }
+    undocumented_planner_c = sorted(actual_planner_c - documented_planner_c)
+    if undocumented_planner_c:
+        errors.append(
+            "planner source ownership table missing C planner source(s): "
+            + ", ".join(undocumented_planner_c)
+        )
+
     rust_root = (repo_root / "rust/crates/fgfx-core/src/display_plan.rs").read_text(
         encoding="utf-8"
     )
@@ -130,6 +158,24 @@ def check_source_registration(
         errors.append("display_plan.rs: missing modules: " + ", ".join(missing_rust))
     if unexpected_rust:
         errors.append("display_plan.rs: unexpected modules: " + ", ".join(unexpected_rust))
+
+    actual_display_plan_rust = discover_sources(
+        repo_root, DISPLAY_PLAN_RUST_SOURCE_DIR, ".rs"
+    )
+    documented_display_plan_rust = {
+        source
+        for source in rust_sources
+        if source.startswith(DISPLAY_PLAN_RUST_SOURCE_DIR.as_posix() + "/")
+        and source.endswith(".rs")
+    }
+    undocumented_display_plan_rust = sorted(
+        actual_display_plan_rust - documented_display_plan_rust
+    )
+    if undocumented_display_plan_rust:
+        errors.append(
+            "planner source ownership table missing Rust display_plan source(s): "
+            + ", ".join(undocumented_display_plan_rust)
+        )
     return errors
 
 

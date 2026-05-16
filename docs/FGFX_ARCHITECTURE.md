@@ -1658,8 +1658,10 @@ not share a source owner with encode-readiness diagnostics. The
 CTest reads the table below as the ownership manifest: files must exist, stay
 within their line ceilings, C sources must appear in the CMake source list,
 Rust stage sources must appear as `mod` declarations from `display_plan.rs`,
-and neutral planner code must avoid text-included stages plus direct hardware
-SDK/IP or Trace/diagnostics bindings.
+every `clang/src/core/planner/*.c` and
+`rust/crates/fgfx-core/src/display_plan/*.rs` source file must have an owner row
+in the table, and neutral planner code must avoid text-included stages plus
+direct hardware SDK/IP or Trace/diagnostics bindings.
 Planner Backend View v1 narrows the only allowed backend contact point for
 planning. C extracts a small `fgfx_planner_backend_view_t` from the public
 backend object, carrying only caps, planned backend kind, and the estimate
@@ -2597,7 +2599,7 @@ current correctness baseline:
   backend-neutral planner/fallback contract covered by C/Rust table tests
   backend-neutral stateful fallback downgrade covered by C/Rust executor tests
   169 committed golden scenes
-  C 33/33, Rust workspace 334 tests, check-all 169 scenes
+  C 35/35, Rust workspace 334 tests, check-all 169 scenes
   check-all --diag 169 normalized diagnostic artifacts
   check-all --diag schedule summary: 56 graph scenes, 65 dependency edges,
   115 schedule steps, zero overflow/cycle scenes
