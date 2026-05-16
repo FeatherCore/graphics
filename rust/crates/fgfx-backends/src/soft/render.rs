@@ -144,6 +144,10 @@ impl Backend for SoftBackend {
         "fgfx-backends-soft-rust"
     }
 
+    fn planned_backend(&self) -> PlannedBackend {
+        PlannedBackend::Soft
+    }
+
     fn caps(&self) -> Caps {
         Caps::soft_reference()
     }

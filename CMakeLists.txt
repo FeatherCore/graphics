@@ -24,7 +24,47 @@ add_library(fgfx STATIC
   clang/src/core/fgfx_planned_executor.c
   clang/src/core/fgfx_planner.c
   clang/src/core/fgfx_planner_dirty.c
-  clang/src/core/fgfx_planner_pass.c
+  clang/src/core/planner/fgfx_planner_abstract_blockers.c
+  clang/src/core/planner/fgfx_planner_abstract_commands.c
+  clang/src/core/planner/fgfx_planner_abstract_packets.c
+  clang/src/core/planner/fgfx_planner_capability.c
+  clang/src/core/planner/fgfx_planner_chain_readiness.c
+  clang/src/core/planner/fgfx_planner_chain_resources.c
+  clang/src/core/planner/fgfx_planner_chains.c
+  clang/src/core/planner/fgfx_planner_command_splits.c
+  clang/src/core/planner/fgfx_planner_command_islands.c
+  clang/src/core/planner/fgfx_planner_cost_policy.c
+  clang/src/core/planner/fgfx_planner_dry_run_encode.c
+  clang/src/core/planner/fgfx_planner_encode_adapter.c
+  clang/src/core/planner/fgfx_planner_fallback_placement_bridge.c
+  clang/src/core/planner/fgfx_planner_fallback_placement.c
+  clang/src/core/planner/fgfx_planner_fallback_placement_records.c
+  clang/src/core/planner/fgfx_planner_fallback_workspace.c
+  clang/src/core/planner/fgfx_planner_pass_build.c
+  clang/src/core/planner/fgfx_planner_pass_capability.c
+  clang/src/core/planner/fgfx_planner_pass_classify.c
+  clang/src/core/planner/fgfx_planner_capability_blockers.c
+  clang/src/core/planner/fgfx_planner_capability_blockers_2d.c
+  clang/src/core/planner/fgfx_planner_capability_blockers_3d.c
+  clang/src/core/planner/fgfx_planner_capability_blockers_3d_basic.c
+  clang/src/core/planner/fgfx_planner_capability_blockers_3d_material.c
+  clang/src/core/planner/fgfx_planner_capability_blockers_3d_state.c
+  clang/src/core/planner/fgfx_planner_capability_blockers_3d_vertex.c
+  clang/src/core/planner/fgfx_planner_capability_2d.c
+  clang/src/core/planner/fgfx_planner_capability_3d.c
+  clang/src/core/planner/fgfx_planner_capability_3d_basic.c
+  clang/src/core/planner/fgfx_planner_capability_3d_material.c
+  clang/src/core/planner/fgfx_planner_capability_3d_state.c
+  clang/src/core/planner/fgfx_planner_capability_3d_vertex.c
+  clang/src/core/planner/fgfx_planner_capability_support.c
+  clang/src/core/planner/fgfx_planner_pass_cost.c
+  clang/src/core/planner/fgfx_planner_pass_fallback_cache.c
+  clang/src/core/planner/fgfx_planner_pass_records.c
+  clang/src/core/planner/fgfx_planner_pass_storage.c
+  clang/src/core/planner/fgfx_planner_resource_contracts.c
+  clang/src/core/planner/fgfx_planner_resource_inputs.c
+  clang/src/core/planner/fgfx_planner_resource_records.c
+  clang/src/core/planner/fgfx_planner_resource_requirements.c
   clang/src/core/fgfx_resource.c
   clang/src/core/fgfx_resource_cache.c
   clang/src/core/fgfx_surface_state.c
@@ -189,6 +229,14 @@ add_test(NAME fgfx_hardware_target_gate_check
           --check
 )
 set_tests_properties(fgfx_hardware_target_gate_check PROPERTIES DEPENDS fgfx_backend_matrix_check)
+
+add_test(NAME fgfx_planner_source_layout_check
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/fgfx_planner_source_layout_check.py"
+          --repo-root "${CMAKE_CURRENT_SOURCE_DIR}"
+          --architecture-md docs/FGFX_ARCHITECTURE.md
+          --check
+)
 
 add_test(NAME fgfx_vector_codegen_audit
   COMMAND "${Python3_EXECUTABLE}"

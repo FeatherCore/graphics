@@ -853,9 +853,56 @@ clang/
     fgfx_display_list_3d.c  3D display-list commands
     fgfx_transform.c        transform helpers
     fgfx_planner.c          high-level planner orchestration
+    planner/                staged planner policy/report C modules
+      fgfx_planner_chain_internal.h  private chain/island-stage contracts
+      fgfx_planner_command_islands.c command islands and bridge decisions
+      fgfx_planner_chain_resources.c command-chain resource/state pressure
+      fgfx_planner_chain_readiness.c command-chain readiness diagnostics
+      fgfx_planner_resource_internal.h  private resource-stage contracts
+      fgfx_planner_resource_records.c  resource requirement records
+      fgfx_planner_resource_inputs.c   resource requirement command inputs
+      fgfx_planner_resource_requirements.c  resource requirement plan construction
+      fgfx_planner_resource_contracts.c     island resource contracts
+      fgfx_planner_cost_policy.c    cost policy decisions
+      fgfx_planner_dry_run_encode.c dry-run encode reports
+      fgfx_planner_policy_internal.h  private policy-stage contracts
+      fgfx_planner_abstract_internal.h  private abstract command-list contracts
+      fgfx_planner_abstract_packets.c   abstract command-list packet records
+      fgfx_planner_abstract_blockers.c  abstract command-list blocker mapping
+      fgfx_planner_abstract_commands.c  abstract command-list manifest construction
+      fgfx_planner_command_splits.c     command-list capacity splits
+      fgfx_planner_encode_adapter.c     abstract encode-adapter reports
+      fgfx_planner_fallback_placement_internal.h  private fallback placement contracts
+      fgfx_planner_fallback_placement_bridge.c  fallback bridge lookup
+      fgfx_planner_fallback_placement_records.c fallback placement blockers/summaries
+      fgfx_planner_fallback_placement.c  fallback placement plan construction
+      fgfx_planner_fallback_workspace.c  fallback workspace-budget accounting
+      fgfx_planner_capability.c     capability-rule reports
+      fgfx_planner_capability_support.c  capability support dispatch/shared predicates
+      fgfx_planner_capability_2d.c       2D command capability support
+      fgfx_planner_capability_3d.c       3D capability dispatch
+      fgfx_planner_capability_3d_state.c 3D render-state capability support
+      fgfx_planner_capability_3d_basic.c basic 3D draw capability support
+      fgfx_planner_capability_3d_material.c  material 3D draw capability support
+      fgfx_planner_capability_3d_vertex.c  vertex-array 3D draw capability support
+      fgfx_planner_capability_blockers.c  shared capability blocker helpers
+      fgfx_planner_capability_blockers_2d.c  2D capability blocker attribution
+      fgfx_planner_capability_blockers_3d.c  3D capability blocker dispatch
+      fgfx_planner_capability_blockers_3d_state.c  3D state blocker attribution
+      fgfx_planner_capability_blockers_3d_basic.c  basic 3D draw blockers
+      fgfx_planner_capability_blockers_3d_material.c  material 3D draw blockers
+      fgfx_planner_capability_blockers_3d_vertex.c  vertex-array 3D draw blockers
+      fgfx_planner_chains.c         render-pass to command-chain grouping
+      fgfx_planner_pass_capability.c  capability blocker attribution
+      fgfx_planner_pass_classify.c  pass outcome/access/fallback classification
+      fgfx_planner_pass_cost.c      pass cost estimates
+      fgfx_planner_pass_storage.c   pass/fallback plan storage helpers
+      fgfx_planner_pass_records.c   pass record assembly and overflow plan
+      fgfx_planner_pass_build.c     render-pass construction
+      fgfx_planner_pass_fallback_cache.c  virtual fallback cache planning
     fgfx_geometry.c         rect, region, tile, and geometry helpers
     fgfx_planner_dirty.c    dirty analysis
-    fgfx_planner_pass.c     pass, fallback, and capability planning
+    fgfx_planner_pass_internal.h  private render-pass planner contracts
     fgfx_context.c          context init, default render, workspace entry points
     fgfx_frame_graph.c      ordered frame-graph execution
     fgfx_fallback_cache.c   planned fallback cache
@@ -878,6 +925,52 @@ clang/
 rust/
   crates/fgfx-core/         Rust core model, planner, resources, typed errors,
                             and encoder contract
+    display_plan.rs         public display-list/frame-plan API and module exports
+    display_plan/           staged planner policy/report Rust modules
+      command_traits.rs     command classification helpers
+      state.rs              planner state replay
+      bounds.rs             dirty bounds and viewport clipping
+      capability_support.rs shared capability support dispatch
+      capability_support_2d.rs 2D command capability support
+      capability_support_3d.rs 3D capability dispatch
+      capability_support_3d_state.rs 3D render-state capability support
+      capability_support_3d_basic.rs basic 3D draw capability support
+      capability_support_3d_material.rs material 3D draw capability support
+      capability_support_3d_vertex.rs vertex-array 3D draw capability support
+      capability_blockers.rs shared blocker helpers and state command rules
+      capability_blockers_2d.rs 2D capability blocker attribution
+      capability_blockers_3d.rs 3D capability blocker dispatch
+      capability_blockers_3d_state.rs 3D state blocker attribution
+      capability_blockers_3d_resource.rs mesh/index and vertex-array helpers
+      capability_blockers_3d_basic.rs basic 3D draw blockers
+      capability_blockers_3d_material.rs material 3D draw blockers
+      capability_blockers_3d_vertex.rs vertex-array 3D draw blockers
+      fallback_placement_bridge.rs fallback bridge lookup
+      fallback_placement_records.rs fallback placement blockers/summaries
+      fallback_placement.rs fallback placement plan construction
+      fallback_workspace.rs fallback workspace-budget accounting
+      resource_records.rs resource requirement records
+      resource_inputs.rs  resource requirement command inputs
+      resource_requirements.rs resource requirement plan construction
+      resource_contracts.rs island resource contracts
+      cost_policy.rs      cost policy decisions
+      dry_run_encode.rs   dry-run encode reports
+      abstract_packets.rs abstract command-list packet records
+      abstract_blockers.rs  abstract command-list blocker mapping
+      abstract_commands.rs  abstract command-list manifest construction
+      pass_classify.rs    pass outcome/access/fallback classification
+      pass_cost.rs        pass cost estimates and accumulation
+      pass_records.rs     pass record assembly and overflow plan
+      passes.rs           render-pass construction loop and chain prep
+      chains.rs           planner pipeline facade and chain queries
+      chain_islands.rs    command islands and bridge decisions
+      chain_resources.rs  command-chain resource/state pressure
+      chain_readiness.rs  command-chain readiness diagnostics
+      encode.rs           PlanEncoder callback contract and walker
+      encode_commands.rs  command identity and blend helpers
+      encode_cache.rs     fallback cache-key helpers
+      encode_fallbacks.rs virtual fallback surface construction
+      encode_tiles.rs     region area and tile splitting helpers
   crates/fgfx-backends/     Rust soft, DMA2D-like blitter, Nema-like encoders
     soft/mod.rs             facade and public re-exports
     soft/common.rs          shared pixel, state, layer, and clip helpers
@@ -890,7 +983,7 @@ rust/
   crates/fgfx-ffi/          reserved Rust/Clang ABI bridge
   tools/                    Rust host tools
 tests/vectors/              shared vector schema
-tools/                      host-side test helpers
+tools/                      host-side test helpers, drift gates, layout gates
 ```
 
 The v0 software backend is intentionally a correctness oracle before it is a
@@ -1521,6 +1614,123 @@ with dedicated crates: `fgfx-core` for protocol/planner/resource logic,
 `fgfx-diagnostics` for Trace. The old standalone `fgfx-soft` crate is folded
 into `fgfx-backends::soft` so all render and encoder backends share one crate
 boundary.
+Planner Stage Source Split v1 keeps the same public C ABI, Rust API, planner
+behavior, backend caps, Trace schema, vectors, golden artifacts, and hardware
+target state, but gives the largest planner policy surfaces explicit source
+ownership. Clang/C keeps `fgfx_planner.c` as the orchestration translation unit
+and builds staged policy/report bodies as normal `clang/src/core/planner/*.c`
+compilation units. Rust keeps `display_plan.rs` as the module/API entry point
+and moves analysis, capability, pass, chain, resource, policy, command-list,
+fallback, and encoding stage bodies into `fgfx-core/src/display_plan/*.rs`
+modules. This is a source-layout guardrail before target selection: future
+hardware work should extend caps, cost models, resource/upload contracts,
+encode adapters, and submit backends without folding SDK or submit logic back
+into the neutral planner stages.
+Planner Source Ownership Gate v1 extends that guardrail to the remaining C
+render-pass planner surface and makes the source split testable. C
+render-pass planning now lives directly in named `planner/fgfx_planner_pass_*`
+modules, with pass-private cross-module declarations kept in
+`clang/src/core/fgfx_planner_pass_internal.h` instead of the top-level planner
+header.
+Capability support predicates, blocker attribution, cost estimates, pass
+building, and fallback cache planning each have named C owners. Capability
+support now has a small shared dispatch layer plus separate 2D and
+3D rule groups, with 3D split again into render-state, basic draw, material
+draw, and vertex-array draw predicates. Future hardware targets can extend a
+command family without editing the blocker attribution stage. Capability
+blocker attribution follows the same shape: shared blocker helpers, 2D rules,
+3D dispatch, 3D render-state blockers, basic 3D draw blockers, material
+blockers, and vertex-array blockers are separate source owners. Rust mirrors
+the same boundary by keeping command traits, state replay, dirty bounds, shared
+capability support, 2D capability support, matching 3D support predicates, and
+matching blocker attribution modules in separate `display_plan/*` modules
+instead of a single analysis file. Render-pass construction follows the same
+rule: outcome/access/fallback classification, cost math, storage helpers, and
+pass record assembly are named source owners, leaving the pass build module as
+the sequencing loop. Fallback planning is split between placement decisions
+and workspace-budget accounting so cache/workspace pressure cannot accumulate
+in the same file as placement eligibility. Resource planning is split between
+requirement collection and island-level contracts so upload/readback/barrier
+rules do not grow in one resource file. Policy planning is split between cost
+policy decisions and dry-run encode reporting so submit/cost acceptance does
+not share a source owner with encode-readiness diagnostics. The
+`fgfx_planner_source_layout_check.py`
+CTest reads the table below as the ownership manifest: files must exist, stay
+within their line ceilings, C sources must appear in the CMake source list,
+Rust stage sources must appear as `mod` declarations from `display_plan.rs`,
+and neutral planner code must avoid text-included stages plus direct hardware
+SDK/IP or Trace/diagnostics bindings.
+Planner Backend View v1 narrows the only allowed backend contact point for
+planning. C extracts a small `fgfx_planner_backend_view_t` from the public
+backend object, carrying only caps, planned backend kind, and the estimate
+callback path. Rust exposes the same decision as `Backend::planned_backend()`,
+so `DisplayList::plan_for_backend()` no longer classifies the backend role
+itself. Backend implementations may declare their role, while neutral planner
+stages continue to consume caps, costs, resource contracts, fallback plans, and
+encode-adapter reports rather than SDK handles or diagnostic emitters.
+
+| Stage | C source | Rust source | C max lines | Rust max lines | Boundary |
+| --- | --- | --- | --- | --- | --- |
+| main plan entry | `clang/src/core/fgfx_planner.c` | `rust/crates/fgfx-core/src/display_plan.rs` | `900` | `1500` | `neutral-planner` |
+| C planner internal contract | `clang/src/core/fgfx_planner_internal.h` | `-` | `150` | `-` | `neutral-planner` |
+| C pass internal contract | `clang/src/core/fgfx_planner_pass_internal.h` | `-` | `120` | `-` | `neutral-planner` |
+| C capability internal contract | `clang/src/core/planner/fgfx_planner_capability_internal.h` | `-` | `150` | `-` | `neutral-planner` |
+| C policy internal contract | `clang/src/core/planner/fgfx_planner_policy_internal.h` | `-` | `100` | `-` | `neutral-planner` |
+| dirty bounds | `clang/src/core/fgfx_planner_dirty.c` | `rust/crates/fgfx-core/src/display_plan/bounds.rs` | `900` | `500` | `neutral-planner` |
+| command traits | `-` | `rust/crates/fgfx-core/src/display_plan/command_traits.rs` | `-` | `200` | `neutral-planner` |
+| planner state replay | `-` | `rust/crates/fgfx-core/src/display_plan/state.rs` | `-` | `300` | `neutral-planner` |
+| capability support dispatch | `clang/src/core/planner/fgfx_planner_capability_support.c` | `rust/crates/fgfx-core/src/display_plan/capability_support.rs` | `700` | `300` | `neutral-planner` |
+| 2D capability support | `clang/src/core/planner/fgfx_planner_capability_2d.c` | `rust/crates/fgfx-core/src/display_plan/capability_support_2d.rs` | `300` | `200` | `neutral-planner` |
+| 3D capability dispatch | `clang/src/core/planner/fgfx_planner_capability_3d.c` | `rust/crates/fgfx-core/src/display_plan/capability_support_3d.rs` | `200` | `100` | `neutral-planner` |
+| 3D render-state capability support | `clang/src/core/planner/fgfx_planner_capability_3d_state.c` | `rust/crates/fgfx-core/src/display_plan/capability_support_3d_state.rs` | `200` | `100` | `neutral-planner` |
+| basic 3D draw capability support | `clang/src/core/planner/fgfx_planner_capability_3d_basic.c` | `rust/crates/fgfx-core/src/display_plan/capability_support_3d_basic.rs` | `400` | `300` | `neutral-planner` |
+| material 3D draw capability support | `clang/src/core/planner/fgfx_planner_capability_3d_material.c` | `rust/crates/fgfx-core/src/display_plan/capability_support_3d_material.rs` | `500` | `350` | `neutral-planner` |
+| vertex-array 3D draw capability support | `clang/src/core/planner/fgfx_planner_capability_3d_vertex.c` | `rust/crates/fgfx-core/src/display_plan/capability_support_3d_vertex.rs` | `300` | `200` | `neutral-planner` |
+| capability blocker helpers | `clang/src/core/planner/fgfx_planner_capability_blockers.c` | `rust/crates/fgfx-core/src/display_plan/capability_blockers.rs` | `100` | `100` | `neutral-planner` |
+| 2D capability blockers | `clang/src/core/planner/fgfx_planner_capability_blockers_2d.c` | `rust/crates/fgfx-core/src/display_plan/capability_blockers_2d.rs` | `200` | `150` | `neutral-planner` |
+| 3D capability blocker dispatch | `clang/src/core/planner/fgfx_planner_capability_blockers_3d.c` | `rust/crates/fgfx-core/src/display_plan/capability_blockers_3d.rs` | `120` | `100` | `neutral-planner` |
+| 3D render-state capability blockers | `clang/src/core/planner/fgfx_planner_capability_blockers_3d_state.c` | `rust/crates/fgfx-core/src/display_plan/capability_blockers_3d_state.rs` | `100` | `100` | `neutral-planner` |
+| basic 3D draw capability blockers | `clang/src/core/planner/fgfx_planner_capability_blockers_3d_basic.c` | `rust/crates/fgfx-core/src/display_plan/capability_blockers_3d_basic.rs` | `200` | `150` | `neutral-planner` |
+| material 3D draw capability blockers | `clang/src/core/planner/fgfx_planner_capability_blockers_3d_material.c` | `rust/crates/fgfx-core/src/display_plan/capability_blockers_3d_material.rs` | `250` | `150` | `neutral-planner` |
+| 3D resource blocker helpers | `-` | `rust/crates/fgfx-core/src/display_plan/capability_blockers_3d_resource.rs` | `-` | `100` | `neutral-planner` |
+| vertex-array 3D draw capability blockers | `clang/src/core/planner/fgfx_planner_capability_blockers_3d_vertex.c` | `rust/crates/fgfx-core/src/display_plan/capability_blockers_3d_vertex.rs` | `200` | `150` | `neutral-planner` |
+| C pass capability evaluation | `clang/src/core/planner/fgfx_planner_pass_capability.c` | `-` | `300` | `-` | `neutral-planner` |
+| pass classification | `clang/src/core/planner/fgfx_planner_pass_classify.c` | `rust/crates/fgfx-core/src/display_plan/pass_classify.rs` | `250` | `200` | `neutral-planner` |
+| pass cost | `clang/src/core/planner/fgfx_planner_pass_cost.c` | `rust/crates/fgfx-core/src/display_plan/pass_cost.rs` | `300` | `150` | `neutral-planner` |
+| C pass storage | `clang/src/core/planner/fgfx_planner_pass_storage.c` | `-` | `200` | `-` | `neutral-planner` |
+| pass record assembly | `clang/src/core/planner/fgfx_planner_pass_records.c` | `rust/crates/fgfx-core/src/display_plan/pass_records.rs` | `200` | `150` | `neutral-planner` |
+| pass build loop | `clang/src/core/planner/fgfx_planner_pass_build.c` | `rust/crates/fgfx-core/src/display_plan/passes.rs` | `300` | `500` | `neutral-planner` |
+| C pass fallback cache | `clang/src/core/planner/fgfx_planner_pass_fallback_cache.c` | `-` | `700` | `-` | `neutral-planner` |
+| C chain internal contract | `clang/src/core/planner/fgfx_planner_chain_internal.h` | `-` | `100` | `-` | `neutral-planner` |
+| command islands | `clang/src/core/planner/fgfx_planner_command_islands.c` | `rust/crates/fgfx-core/src/display_plan/chain_islands.rs` | `500` | `350` | `neutral-planner` |
+| command-chain resource pressure | `clang/src/core/planner/fgfx_planner_chain_resources.c` | `rust/crates/fgfx-core/src/display_plan/chain_resources.rs` | `350` | `200` | `neutral-planner` |
+| command-chain readiness | `clang/src/core/planner/fgfx_planner_chain_readiness.c` | `rust/crates/fgfx-core/src/display_plan/chain_readiness.rs` | `350` | `250` | `neutral-planner` |
+| Rust command-chain facade and queries | `-` | `rust/crates/fgfx-core/src/display_plan/chains.rs` | `-` | `500` | `neutral-planner` |
+| C resource internal contract | `clang/src/core/planner/fgfx_planner_resource_internal.h` | `-` | `120` | `-` | `neutral-planner` |
+| resource requirement records | `clang/src/core/planner/fgfx_planner_resource_records.c` | `rust/crates/fgfx-core/src/display_plan/resource_records.rs` | `400` | `400` | `neutral-planner` |
+| resource requirement inputs | `clang/src/core/planner/fgfx_planner_resource_inputs.c` | `rust/crates/fgfx-core/src/display_plan/resource_inputs.rs` | `250` | `250` | `neutral-planner` |
+| resource requirement build | `clang/src/core/planner/fgfx_planner_resource_requirements.c` | `rust/crates/fgfx-core/src/display_plan/resource_requirements.rs` | `250` | `250` | `neutral-planner` |
+| island resource contracts | `clang/src/core/planner/fgfx_planner_resource_contracts.c` | `rust/crates/fgfx-core/src/display_plan/resource_contracts.rs` | `400` | `350` | `neutral-planner` |
+| cost policy | `clang/src/core/planner/fgfx_planner_cost_policy.c` | `rust/crates/fgfx-core/src/display_plan/cost_policy.rs` | `500` | `350` | `neutral-planner` |
+| dry-run encode | `clang/src/core/planner/fgfx_planner_dry_run_encode.c` | `rust/crates/fgfx-core/src/display_plan/dry_run_encode.rs` | `700` | `500` | `neutral-planner` |
+| C abstract command-list internal contract | `clang/src/core/planner/fgfx_planner_abstract_internal.h` | `-` | `100` | `-` | `neutral-planner` |
+| abstract command-list packets | `clang/src/core/planner/fgfx_planner_abstract_packets.c` | `rust/crates/fgfx-core/src/display_plan/abstract_packets.rs` | `250` | `250` | `neutral-planner` |
+| abstract command-list blockers | `clang/src/core/planner/fgfx_planner_abstract_blockers.c` | `rust/crates/fgfx-core/src/display_plan/abstract_blockers.rs` | `250` | `150` | `neutral-planner` |
+| abstract command-list build | `clang/src/core/planner/fgfx_planner_abstract_commands.c` | `rust/crates/fgfx-core/src/display_plan/abstract_commands.rs` | `400` | `350` | `neutral-planner` |
+| command-list splits | `clang/src/core/planner/fgfx_planner_command_splits.c` | `rust/crates/fgfx-core/src/display_plan/splits.rs` | `900` | `700` | `neutral-planner` |
+| encode adapter | `clang/src/core/planner/fgfx_planner_encode_adapter.c` | `rust/crates/fgfx-core/src/display_plan/encode_adapter.rs` | `700` | `700` | `neutral-planner` |
+| C fallback placement internal contract | `clang/src/core/planner/fgfx_planner_fallback_placement_internal.h` | `-` | `100` | `-` | `neutral-planner` |
+| fallback placement bridge lookup | `clang/src/core/planner/fgfx_planner_fallback_placement_bridge.c` | `rust/crates/fgfx-core/src/display_plan/fallback_placement_bridge.rs` | `300` | `150` | `neutral-planner` |
+| fallback placement records | `clang/src/core/planner/fgfx_planner_fallback_placement_records.c` | `rust/crates/fgfx-core/src/display_plan/fallback_placement_records.rs` | `250` | `150` | `neutral-planner` |
+| fallback placement build | `clang/src/core/planner/fgfx_planner_fallback_placement.c` | `rust/crates/fgfx-core/src/display_plan/fallback_placement.rs` | `350` | `300` | `neutral-planner` |
+| fallback workspace budget | `clang/src/core/planner/fgfx_planner_fallback_workspace.c` | `rust/crates/fgfx-core/src/display_plan/fallback_workspace.rs` | `500` | `350` | `neutral-planner` |
+| capability reports | `clang/src/core/planner/fgfx_planner_capability.c` | `rust/crates/fgfx-core/src/display_plan/capability.rs` | `700` | `900` | `neutral-planner` |
+| command-chain grouping | `clang/src/core/planner/fgfx_planner_chains.c` | `-` | `700` | `-` | `neutral-planner` |
+| Rust encode callback contract | `-` | `rust/crates/fgfx-core/src/display_plan/encode.rs` | `-` | `250` | `neutral-planner` |
+| Rust encode command identity | `-` | `rust/crates/fgfx-core/src/display_plan/encode_commands.rs` | `-` | `150` | `neutral-planner` |
+| Rust encode cache keys | `-` | `rust/crates/fgfx-core/src/display_plan/encode_cache.rs` | `-` | `250` | `neutral-planner` |
+| Rust virtual fallback construction | `-` | `rust/crates/fgfx-core/src/display_plan/encode_fallbacks.rs` | `-` | `150` | `neutral-planner` |
+| Rust encode tile helpers | `-` | `rust/crates/fgfx-core/src/display_plan/encode_tiles.rs` | `-` | `100` | `neutral-planner` |
 Resource Cache Users + Glyph Atlas Scaffolding v1 is the first consumer of
 the shared non-fallback cache vocabulary. Clang/C now has a caller-owned
 resource cache with entry storage plus a pixel arena; Rust has an equivalent
@@ -2480,7 +2690,10 @@ current correctness baseline:
   display-list, resource, planner, frame graph, and diagnostic paths in place
   planner/frame-graph diagnostics tightened with field-level C/Rust trace and
   stats assertions
-  large prototype files and C core responsibilities split into maintainable modules
+  planner policy/report stages split into named C and Rust source slices and
+  guarded by the planner source-layout CTest
+  backend role/caps/estimate contact isolated behind C/Rust planner backend
+  view boundaries
 
 current hardware boundary:
   no concrete chip/IP target is selected

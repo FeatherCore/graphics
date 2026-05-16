@@ -183,6 +183,13 @@ pub struct Diagnostics {
 
 pub trait Backend {
     fn name(&self) -> &'static str;
+    fn planned_backend(&self) -> PlannedBackend {
+        if self.name().contains("soft") {
+            PlannedBackend::Soft
+        } else {
+            PlannedBackend::Native
+        }
+    }
     fn caps(&self) -> Caps;
     fn estimate(&self, list: &DisplayList, target: &Surface, plan: &FramePlan) -> CostEstimate {
         CostEstimate::conservative(list, target, plan)

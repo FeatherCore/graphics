@@ -48,6 +48,7 @@ These tools keep the current pre-hardware boundary explicit:
 - `fgfx_backend_matrix_check.py`
 - `fgfx_coverage_convergence_check.py`
 - `fgfx_hardware_target_gate_check.py`
+- `fgfx_planner_source_layout_check.py`
 - `fgfx_backend_scorecard_check.py`
 - `fgfx_backend_candidate_selection_check.py`
 - `fgfx_selected_execution_drift_check.py`
@@ -56,6 +57,28 @@ The selected-execution checker is the final handoff freeze gate. It validates
 the current `selected_execution_manifest` baseline, selected workspace summary,
 soft/Trace exclusion, zero real-submit/error/overflow, and consistency with
 backend candidate selection.
+
+The planner source-layout checker reads `docs/FGFX_ARCHITECTURE.md` as the
+ownership manifest for C/Rust planner entry and stage files. It enforces line
+ceilings, CMake source registration, Rust `mod` registration, and the rule that
+neutral planner sources do not grow text-included stages, collapse capability
+support back into blocker attribution, merge 2D and 3D/material/vertex support
+rules into one growth point, merge 3D render-state/basic/material/vertex-array
+rules back together, merge blocker attribution back into capability support or
+into one monolithic blocker file, merge pass classification/cost/record
+assembly back into the pass build loop, merge fallback placement bridge lookup,
+blocker/summary records, plan construction, and workspace budget accounting
+back into one policy file, merge resource requirement record
+creation, command input collection, plan construction, and island resource
+contracts back into one resource file, merge cost-policy decisions and dry-run
+encode reports back into one policy file,
+merge command-island bridge decisions, chain resource pressure, and readiness
+diagnostics back into one chain/island file, merge abstract command-list packet
+records, blocker mapping, and manifest construction back into one abstract
+command-list file, merge encode callback walking, command identity, cache-key
+helpers, virtual fallback construction, and tile helpers back into one Rust
+encode file, or bind directly to hardware
+SDK/IP names or Trace/diagnostics APIs.
 
 ```sh
 python3 tools/fgfx_selected_execution_drift_check.py \
@@ -95,7 +118,7 @@ python3 tools/fgfx_selected_execution_drift_check.py --repo-root . \
 ```
 
 CTest runs the host fixture tests for these tools. The current verified C gate
-count is 33/33.
+count is 34/34.
 
 ## Host Tests
 
