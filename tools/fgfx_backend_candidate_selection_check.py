@@ -17,9 +17,9 @@ from fgfx_tool_common import (
 )
 
 
-EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nema")
+EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nemap")
 BASELINE_ROLES = ("soft", "trace")
-CANDIDATE_ROLES = ("blitter2d", "nema")
+CANDIDATE_ROLES = ("blitter2d", "nemap")
 
 # 中文：selection preview 只允许在当前两个 non-submit scaffold 中选择；
 # soft/trace 永远是基线，不参与硬件候选比较。
@@ -212,7 +212,7 @@ def validate_schema(selection: dict[str, Any]) -> list[str]:
             "backend_candidate_selection.baseline_roles must be "
             + ", ".join(BASELINE_ROLES)
         )
-    if selection.get("tie_break_order") != ["nema", "blitter2d"]:
+    if selection.get("tie_break_order") != ["nemap", "blitter2d"]:
         errors.append("backend_candidate_selection tie_break_order is invalid")
 
     for field in (

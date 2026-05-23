@@ -93,7 +93,7 @@ Soft and Trace remain baselines:
   candidates.
 - `trace` is diagnostics-only and never reports accepted hardware encode
   candidates.
-- Blitter2D-like and Nema-like may report accepted abstract adapter rows, but
+- Blitter2D-like and nemap may report accepted abstract adapter rows, but
   `real_submit` remains `false`.
 
 The generated summary includes:
@@ -148,10 +148,10 @@ Backend role preview baseline:
 | `soft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 228 | 0 | 0 | 228 | 0 | 1427 | 22832 | 0 | 228 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` | 235 | 211 | 24 | 0 | 211 | 544 | 8704 | 24 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `nema` | 237 | 208 | 29 | 0 | 208 | 597 | 9552 | 29 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `nemap` | 237 | 208 | 29 | 0 | 208 | 597 | 9552 | 29 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 Trace skipped rows are diagnostics classification artifacts, not hardware
-encode candidates. Blitter2D-like and Nema-like accepted rows mean a mock
+encode candidates. Blitter2D-like and nemap accepted rows mean a mock
 abstract adapter could walk the ready split segment; they do not mean a real
 backend command buffer exists.
 

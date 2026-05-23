@@ -16,9 +16,9 @@ from fgfx_tool_common import (
 )
 
 
-EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nema")
+EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nemap")
 BASELINE_ROLES = ("soft", "trace")
-CANDIDATE_ROLES = ("blitter2d", "nema")
+CANDIDATE_ROLES = ("blitter2d", "nemap")
 
 # 中文：scorecard v1 只做 raw metrics + hard gates，不做加权排名。
 # EN: Scorecard v1 is raw metrics plus hard gates, not weighted ranking.

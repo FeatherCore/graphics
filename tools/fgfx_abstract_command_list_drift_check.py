@@ -17,9 +17,9 @@ from fgfx_tool_common import (
 )
 
 
-EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nema")
+EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nemap")
 BASELINE_ROLES = ("soft", "trace")
-CANDIDATE_ROLES = ("blitter2d", "nema")
+CANDIDATE_ROLES = ("blitter2d", "nemap")
 
 # 中文：top-level 是当前 soft-oracle 执行路径；在未接真实硬件前应保持
 # 零 command-list 形状，任何新增 list/packet 都必须显式更新策略。
@@ -114,9 +114,9 @@ ROLE_POLICY_FIELDS = {
     "Overflow": "abstract_overflow_count",
 }
 
-# 中文：soft/trace 是 baseline，要求 exact；blitter2d/nema 是候选 scaffold，
+# 中文：soft/trace 是 baseline，要求 exact；blitter2d/nemap 是候选 scaffold，
 # ready 用 floor，blocked/packet/overflow 压力用 ceiling。
-# EN: soft/trace are exact baselines. blitter2d/nema are candidate scaffolds:
+# EN: soft/trace are exact baselines. blitter2d/nemap are candidate scaffolds:
 # ready counts use floors, while blocked/packet/overflow pressure uses ceilings.
 ROLE_REQUIRED_FIELDS = (
     "abstract_list_count",

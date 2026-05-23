@@ -5523,7 +5523,7 @@ static fgfx_caps_t fgfx_scene_preview_blitter2d_caps(void)
   return caps;
 }
 
-static fgfx_caps_t fgfx_scene_preview_nema_caps(void)
+static fgfx_caps_t fgfx_scene_preview_nemap_caps(void)
 {
   fgfx_caps_t caps;
 
@@ -5633,7 +5633,7 @@ static void fgfx_scene_backend_preview_set_role_semantics(
       preview->records_diagnostics = true;
     }
   else if (role != NULL &&
-           (strcmp(role, "blitter2d") == 0 || strcmp(role, "nema") == 0))
+           (strcmp(role, "blitter2d") == 0 || strcmp(role, "nemap") == 0))
     {
       preview->role_class = "command_encoder_scaffold";
       preview->encodes_commands = true;
@@ -5833,10 +5833,10 @@ static fgfx_status_t fgfx_scene_diag_capture_backend_previews_plan(
   fgfx_trace_buffer_t trace_buffer;
   fgfx_trace_backend_t trace_backend;
   fgfx_blitter2d_backend_t blitter_backend;
-  fgfx_nema_backend_t nema_backend;
+  fgfx_nemap_backend_t nemap_backend;
   fgfx_scene_preview_backend_t trace_preview;
   fgfx_scene_preview_backend_t blitter_preview;
-  fgfx_scene_preview_backend_t nema_preview;
+  fgfx_scene_preview_backend_t nemap_preview;
   const fgfx_backend_t *backend;
   fgfx_caps_t caps;
   fgfx_status_t status;
@@ -5876,14 +5876,14 @@ static fgfx_status_t fgfx_scene_diag_capture_backend_previews_plan(
       return status;
     }
 
-  fgfx_nema_backend_init(&nema_backend, NULL,
-                         fgfx_scene_preview_nema_caps());
-  backend = fgfx_nema_backend_as_backend(&nema_backend);
+  fgfx_nemap_backend_init(&nemap_backend, NULL,
+                         fgfx_scene_preview_nemap_caps());
+  backend = fgfx_nemap_backend_as_backend(&nemap_backend);
   caps = backend->get_caps(backend);
-  fgfx_scene_preview_backend_init(&nema_preview,
-                                  "fgfx-preview-nema-c", caps);
+  fgfx_scene_preview_backend_init(&nemap_preview,
+                                  "fgfx-preview-nemap-c", caps);
   return fgfx_scene_diag_capture_backend_preview_plan(
-      "nema", "Nema-like", target, list, &nema_preview.backend);
+      "nemap", "nemap", target, list, &nemap_preview.backend);
 }
 
 static fgfx_status_t fgfx_scene_diag_capture_backend_previews_graph(
@@ -5892,10 +5892,10 @@ static fgfx_status_t fgfx_scene_diag_capture_backend_previews_graph(
   fgfx_trace_buffer_t trace_buffer;
   fgfx_trace_backend_t trace_backend;
   fgfx_blitter2d_backend_t blitter_backend;
-  fgfx_nema_backend_t nema_backend;
+  fgfx_nemap_backend_t nemap_backend;
   fgfx_scene_preview_backend_t trace_preview;
   fgfx_scene_preview_backend_t blitter_preview;
-  fgfx_scene_preview_backend_t nema_preview;
+  fgfx_scene_preview_backend_t nemap_preview;
   const fgfx_backend_t *backend;
   fgfx_caps_t caps;
   fgfx_status_t status;
@@ -5934,14 +5934,14 @@ static fgfx_status_t fgfx_scene_diag_capture_backend_previews_graph(
       return status;
     }
 
-  fgfx_nema_backend_init(&nema_backend, NULL,
-                         fgfx_scene_preview_nema_caps());
-  backend = fgfx_nema_backend_as_backend(&nema_backend);
+  fgfx_nemap_backend_init(&nemap_backend, NULL,
+                         fgfx_scene_preview_nemap_caps());
+  backend = fgfx_nemap_backend_as_backend(&nemap_backend);
   caps = backend->get_caps(backend);
-  fgfx_scene_preview_backend_init(&nema_preview,
-                                  "fgfx-preview-nema-c", caps);
+  fgfx_scene_preview_backend_init(&nemap_preview,
+                                  "fgfx-preview-nemap-c", caps);
   return fgfx_scene_diag_capture_backend_preview_graph(
-      "nema", "Nema-like", graph, &nema_preview.backend);
+      "nemap", "nemap", graph, &nemap_preview.backend);
 }
 
 static void fgfx_scene_diag_begin(FILE *fp, const char *scene,
@@ -8473,12 +8473,12 @@ static void fgfx_scene_json_backend_previews(
 
 static bool fgfx_scene_selected_role_is_candidate(const char *role)
 {
-  return strcmp(role, "blitter2d") == 0 || strcmp(role, "nema") == 0;
+  return strcmp(role, "blitter2d") == 0 || strcmp(role, "nemap") == 0;
 }
 
 static int fgfx_scene_selected_role_tie_rank(const char *role)
 {
-  if (strcmp(role, "nema") == 0)
+  if (strcmp(role, "nemap") == 0)
     {
       return 0;
     }
@@ -8871,7 +8871,7 @@ static void fgfx_scene_json_selected_execution_manifest(
                                       FILE *fp,
                                       const fgfx_scene_backend_preview_list_t *list)
 {
-  const char *candidate_roles[2] = {"blitter2d", "nema"};
+  const char *candidate_roles[2] = {"blitter2d", "nemap"};
   const char *baseline_roles[2] = {"soft", "trace"};
   const fgfx_scene_backend_preview_t *selected = NULL;
   size_t selected_index = (size_t)-1;
@@ -8944,9 +8944,9 @@ static void fgfx_scene_json_selected_execution_manifest(
   fprintf(fp,
           "{\"version\":1,\"policy\":\"raw_metric_selection\","
           "\"weighted\":false,"
-          "\"candidate_role_names\":[\"blitter2d\",\"nema\"],"
+          "\"candidate_role_names\":[\"blitter2d\",\"nemap\"],"
           "\"baseline_role_names\":[\"soft\",\"trace\"],"
-          "\"tie_break_order\":[\"nema\",\"blitter2d\"],"
+          "\"tie_break_order\":[\"nemap\",\"blitter2d\"],"
           "\"status\":\"%s\",",
           status);
   if (selected != NULL)
@@ -10960,7 +10960,7 @@ fn fgfx_scene_backend_preview_semantics(
     match role {
         "soft" => ("software_oracle", true, false, false, false),
         "trace" => ("diagnostics_recorder", false, false, true, false),
-        "blitter2d" | "nema" => (
+        "blitter2d" | "nemap" => (
             "command_encoder_scaffold",
             false,
             true,
@@ -11757,10 +11757,10 @@ fn fgfx_scene_diag_capture_backend_previews_plan(
         name: "fgfx-preview-blitter2d-rust",
         caps: blitter_caps,
     };
-    let nema_caps = NemaBackend::gfx_like().caps();
-    let nema_preview = FgfxScenePreviewBackend {
-        name: "fgfx-preview-nema-rust",
-        caps: nema_caps,
+    let nemap_caps = NemapBackend::gfx_like().caps();
+    let nemap_preview = FgfxScenePreviewBackend {
+        name: "fgfx-preview-nemap-rust",
+        caps: nemap_caps,
     };
 
     state.backend_previews.push(fgfx_scene_diag_capture_backend_preview_plan(
@@ -11785,11 +11785,11 @@ fn fgfx_scene_diag_capture_backend_previews_plan(
         &blitter_preview,
     )?);
     state.backend_previews.push(fgfx_scene_diag_capture_backend_preview_plan(
-        "nema",
-        "Nema-like",
+        "nemap",
+        "nemap",
         target,
         list,
-        &nema_preview,
+        &nemap_preview,
     )?);
     Ok(())
 }
@@ -11808,10 +11808,10 @@ fn fgfx_scene_diag_capture_backend_previews_graph(
         name: "fgfx-preview-blitter2d-rust",
         caps: blitter_caps,
     };
-    let nema_caps = NemaBackend::gfx_like().caps();
-    let nema_preview = FgfxScenePreviewBackend {
-        name: "fgfx-preview-nema-rust",
-        caps: nema_caps,
+    let nemap_caps = NemapBackend::gfx_like().caps();
+    let nemap_preview = FgfxScenePreviewBackend {
+        name: "fgfx-preview-nemap-rust",
+        caps: nemap_caps,
     };
 
     state.backend_previews.push(fgfx_scene_diag_capture_backend_preview_graph(
@@ -11833,10 +11833,10 @@ fn fgfx_scene_diag_capture_backend_previews_graph(
         &blitter_preview,
     )?);
     state.backend_previews.push(fgfx_scene_diag_capture_backend_preview_graph(
-        "nema",
-        "Nema-like",
+        "nemap",
+        "nemap",
         graph,
-        &nema_preview,
+        &nemap_preview,
     )?);
     Ok(())
 }
@@ -14394,12 +14394,12 @@ fn fgfx_status_name_id(status: i32) -> &'static str {
 }
 
 fn fgfx_selected_role_is_candidate(role: &str) -> bool {
-    role == "blitter2d" || role == "nema"
+    role == "blitter2d" || role == "nemap"
 }
 
 fn fgfx_selected_role_tie_rank(role: &str) -> i32 {
     match role {
-        "nema" => 0,
+        "nemap" => 0,
         "blitter2d" => 1,
         _ => 99,
     }
@@ -14714,7 +14714,7 @@ fn fgfx_json_selected_workspace_budget_summary(
 }
 
 fn fgfx_json_selected_execution_manifest(previews: &[FgfxSceneBackendPreview]) -> String {
-    let candidate_roles = ["blitter2d", "nema"];
+    let candidate_roles = ["blitter2d", "nemap"];
     let baseline_roles = ["soft", "trace"];
     let mut selected: Option<(usize, &FgfxSceneBackendPreview)> = None;
     let mut has_candidate = false;
@@ -14956,9 +14956,9 @@ fn fgfx_json_selected_execution_manifest(previews: &[FgfxSceneBackendPreview]) -
     format!(
         "{{\"version\":1,\"policy\":\"raw_metric_selection\",\
          \"weighted\":false,\
-         \"candidate_role_names\":[\"blitter2d\",\"nema\"],\
+         \"candidate_role_names\":[\"blitter2d\",\"nemap\"],\
          \"baseline_role_names\":[\"soft\",\"trace\"],\
-         \"tie_break_order\":[\"nema\",\"blitter2d\"],\
+         \"tie_break_order\":[\"nemap\",\"blitter2d\"],\
          \"status\":\"{}\",\"selected_role\":{},\
          \"selected_preview_index\":{},\"primary_reason\":\"{}\",\
          \"has_ready_abstract_lists\":{},\

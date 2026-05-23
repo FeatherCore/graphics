@@ -37,11 +37,16 @@ python3 tools/fgfx_hardware_target_gate_check.py \
 | `soft reference` | correctness oracle and golden pixel source | `no` |
 | `Trace diagnostics` | host-side diagnostics and plan/graph audit path | `no` |
 | `Blitter2D-like` | narrow 2D command-buffer validation scaffold | `no` |
-| `Nema-like` | richer 2D command-list validation scaffold | `no` |
+| `nemap` | richer 2D command-list validation scaffold | `no` |
 
 The backend compatibility matrix remains the operation-family reference for
 these rows. This gate only records that no current backend is selected as a real
 hardware target and no current backend may submit work to hardware.
+
+NEMAP's C register/platform contract is intentionally private to backend
+sources, tests, and host diagnostics while this gate stays frozen. STM32 NEMAP
+platform glue is excluded from the default CMake build and is available only
+when `FGFX_WITH_NEMAP_STM32=ON` is requested for target bring-up validation.
 
 ## Pre-Selection Policy
 
@@ -72,5 +77,5 @@ hardware target and no current backend may submit work to hardware.
 | Software-oracle validation plan | `required` |
 
 Future hardware work must update this document and the checker in the same
-change that selects a target. Until then, Blitter2D-like and Nema-like backends
+change that selects a target. Until then, Blitter2D-like and nemap backends
 remain validation scaffolds only.

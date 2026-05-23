@@ -16,6 +16,9 @@ Core:
   policy before a real hardware target is selected.
 - [FGFX_HARDWARE_TARGET_SELECTION.md](FGFX_HARDWARE_TARGET_SELECTION.md) -
   target-unselected gate and evidence required to unfreeze hardware work.
+- [FGFX_NEMAP_BACKEND_TARGET_LAYOUT.md](FGFX_NEMAP_BACKEND_TARGET_LAYOUT.md) -
+  implemented NEMAP backend source layout, support status, unsupported/fallback
+  boundary, and STM32 integration boundary.
 
 Corpus and compatibility:
 

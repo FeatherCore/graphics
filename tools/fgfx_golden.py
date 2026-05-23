@@ -945,7 +945,7 @@ DIAGNOSTIC_BACKEND_PREVIEW_ROLE_SEMANTICS = {
         "records_diagnostics": False,
         "candidate_for_hardware_island": True,
     },
-    "nema": {
+    "nemap": {
         "role_class": "command_encoder_scaffold",
         "draws_pixels": False,
         "encodes_commands": True,
@@ -1826,17 +1826,17 @@ def _validate_selected_execution_manifest(manifest: dict, label: str) -> None:
     if manifest["candidate_role_names"] != list(BACKEND_SELECTION_CANDIDATE_ROLES):
         raise ValueError(
             f"{label}: diagnostics selected_execution_manifest candidate roles "
-            "must be blitter2d, nema"
+            "must be blitter2d, nemap"
         )
     if manifest["baseline_role_names"] != list(BACKEND_SELECTION_BASELINE_ROLES):
         raise ValueError(
             f"{label}: diagnostics selected_execution_manifest baseline roles "
             "must be soft, trace"
         )
-    if manifest["tie_break_order"] != ["nema", "blitter2d"]:
+    if manifest["tie_break_order"] != ["nemap", "blitter2d"]:
         raise ValueError(
             f"{label}: diagnostics selected_execution_manifest tie-break order "
-            "must be nema, blitter2d"
+            "must be nemap, blitter2d"
         )
     if manifest["status"] not in ("selected", "blocked", "no_candidate"):
         raise ValueError(
@@ -2145,10 +2145,10 @@ def validate_diagnostics(diag: dict, label: str) -> None:
         preview.get("role") if isinstance(preview, dict) else None
         for preview in diag["backend_previews"]
     ]
-    if preview_roles != ["soft", "trace", "blitter2d", "nema"]:
+    if preview_roles != ["soft", "trace", "blitter2d", "nemap"]:
         raise ValueError(
             f"{label}: diagnostics backend previews must be "
-            "soft, trace, blitter2d, nema"
+            "soft, trace, blitter2d, nemap"
         )
 
     for preview_index, preview in enumerate(diag["backend_previews"]):
@@ -3952,9 +3952,9 @@ def _scorecard_blockers(totals: dict[str, int]) -> list[dict[str, int]]:
     ]
 
 
-BACKEND_SELECTION_CANDIDATE_ROLES = ("blitter2d", "nema")
+BACKEND_SELECTION_CANDIDATE_ROLES = ("blitter2d", "nemap")
 BACKEND_SELECTION_BASELINE_ROLES = ("soft", "trace")
-BACKEND_SELECTION_TIE_ORDER = {"nema": 0, "blitter2d": 1}
+BACKEND_SELECTION_TIE_ORDER = {"nemap": 0, "blitter2d": 1}
 
 
 BACKEND_SELECTION_OVERFLOW_FIELDS = (
@@ -4060,9 +4060,9 @@ def _selection_candidate_row(preview: dict) -> dict:
 
 def _selection_sort_key(row: dict) -> tuple[int, int, int, int, int]:
     # 中文：确定性 tie-break：ready list 多者优先，其次 dry-run encoded，
-    # 再按 blocker/packet 压力小者优先，最后固定 nema > blitter2d。
+    # 再按 blocker/packet 压力小者优先，最后固定 nemap > blitter2d。
     # EN: Deterministic tie-break: more ready lists, then dry-run encoded,
-    # lower blocker/packet pressure, then stable nema-over-blitter2d order.
+    # lower blocker/packet pressure, then stable nemap-over-blitter2d order.
     metrics = row.get("metrics", {})
     role = str(row.get("role", ""))
     return (
@@ -4474,7 +4474,7 @@ def build_selected_execution_manifest(previews: list[dict]) -> dict:
         "weighted": False,
         "candidate_role_names": list(BACKEND_SELECTION_CANDIDATE_ROLES),
         "baseline_role_names": list(BACKEND_SELECTION_BASELINE_ROLES),
-        "tie_break_order": ["nema", "blitter2d"],
+        "tie_break_order": ["nemap", "blitter2d"],
         "status": status,
         "selected_role": selected_role,
         "selected_preview_index": selected_preview_index,
@@ -4641,7 +4641,7 @@ def build_backend_candidate_selection(summary_scenes: list[dict]) -> dict:
         "scene_count": len(summary_scenes),
         "candidate_roles": list(BACKEND_SELECTION_CANDIDATE_ROLES),
         "baseline_roles": list(BACKEND_SELECTION_BASELINE_ROLES),
-        "tie_break_order": ["nema", "blitter2d"],
+        "tie_break_order": ["nemap", "blitter2d"],
         "status_counts": dict(sorted(status_counts.items())),
         "selected_role_counts": dict(sorted(selected_role_counts.items())),
         "primary_reason_counts": dict(sorted(primary_reason_counts.items())),

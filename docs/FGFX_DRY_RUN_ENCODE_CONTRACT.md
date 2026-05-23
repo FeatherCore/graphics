@@ -38,9 +38,9 @@ Current role handling:
 | `soft` | Software-oracle baseline; never encoded as a hardware candidate. |
 | `trace` | Diagnostics-recorder baseline; may report classification data, never encoded as a hardware candidate. |
 | `blitter2d` | Non-submit command-encoder scaffold; may report encoded dry-run candidates. |
-| `nema` | Non-submit command-list scaffold; may report encoded dry-run candidates. |
+| `nemap` | Non-submit command-list scaffold; may report encoded dry-run candidates. |
 
-Blitter2D-like and Nema-like dry-run `encoded` rows are readiness signals only.
+Blitter2D-like and nemap dry-run `encoded` rows are readiness signals only.
 They do not imply real command emission, real hardware ownership, fences,
 waits, cache operations, or submit support.
 
@@ -134,7 +134,7 @@ Backend role preview dry-run reports:
 | `soft` | 228 | 0 | 0 | 228 | 228 | 228 | 56 | 0 | 0 | 0 | 0 |
 | `trace` | 228 | 0 | 0 | 228 | 228 | 0 | 56 | 0 | 0 | 0 | 0 |
 | `blitter2d` | 532 | 212 | 24 | 296 | 0 | 296 | 60 | 238 | 296 | 0 | 0 |
-| `nema` | 499 | 208 | 29 | 262 | 0 | 262 | 60 | 223 | 262 | 0 | 0 |
+| `nemap` | 499 | 208 | 29 | 262 | 0 | 262 | 60 | 223 | 262 | 0 | 0 |
 
 Candidate-role encoded counts are raw diagnostics and scorecard inputs. They
 are not weighted rankings and should not be treated as hardware performance

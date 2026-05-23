@@ -53,10 +53,12 @@ pub(super) fn capability_rule_for_command(
             capability_add_blocker(&mut rule, CapabilityBlocker::StateNotEncodable);
         }
         if command_is_2d_draw(command) {
-            if state.state.transform != Transform2d::identity() && !caps.transform_2d {
+            if state.state.transform != Transform2d::identity()
+                && !command_transform_supported_by_caps(command, caps)
+            {
                 capability_add_blocker(&mut rule, CapabilityBlocker::StateNotEncodable);
             }
-            if state.state.opacity != 255 && !caps.opacity {
+            if state.state.opacity != 255 && !command_opacity_supported_by_caps(command, caps) {
                 capability_add_blocker(&mut rule, CapabilityBlocker::StateNotEncodable);
             }
         }

@@ -73,7 +73,7 @@ def sample_policy_text(
 | `soft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` | {blitter_segment_ceiling} | {blitter_ready_floor} | {blitter_blocked_ceiling} | 0 | {blitter_ready_floor} | {blitter_split_ceiling} | 0 | 0 | 0 | {blitter_split_ceiling} | 0 | 0 | 0 | 0 |
-| `nema` | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `nemap` | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 """
 
 
@@ -216,13 +216,13 @@ def test_checker_rejects_missing_schema() -> None:
     ]
 
     missing_role = copy.deepcopy(sample_summary())
-    del missing_role["aggregate"]["backend_preview_role_totals"]["nema"][
+    del missing_role["aggregate"]["backend_preview_role_totals"]["nemap"][
         "command_list_split_ready_count"
     ]
     errors = fgfx_command_list_split_drift_check.validate_summary(
         missing_role, parse_policy_text(sample_policy_text())
     )
-    assert "nema missing command_list_split_ready_count" in errors
+    assert "nemap missing command_list_split_ready_count" in errors
 
 
 def main() -> None:

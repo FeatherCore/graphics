@@ -9,7 +9,11 @@ Current state:
 - The software oracle corpus is converged for the current scope: 169 scenes.
 - `soft` is the pixel-rendering correctness oracle.
 - `trace` is diagnostics-only, not a drawable backend.
-- Blitter2D-like and Nema-like remain non-submit command-encoder scaffolds.
+- Blitter2D-like remains a non-submit command-encoder scaffold.
+- NEMAP is a private command-stream validation scaffold by default. Its C
+  register/platform contract stays out of `fgfx.h`, STM32 glue is opt-in via
+  `-DFGFX_WITH_NEMAP_STM32=ON`, and real submit stays frozen until a concrete
+  board owns lifecycle and synchronization.
 - The future hardware handoff boundary is the existing
   `selected_execution_manifest`; no new horizontal diagnostics scaffold should
   be added before a concrete hardware target is selected.
@@ -53,13 +57,13 @@ python3 tools/fgfx_golden.py check-all --diag \
 
 Current verified baseline:
 
-- C gates: 33/33
+- C gates: 35/35
 - Rust workspace: 334 tests
 - Vector corpus: 169 scenes
 - Normalized diagnostics: 169 artifacts
 - Selected execution: 168 selected scenes, 1 blocked scene, 0 no-candidate
   scenes
-- Selected roles: `blitter2d=20`, `nema=148`
+- Selected roles: `blitter2d=20`, `nemap=148`
 - Ready selected execution units: 212
 - Real submit / preview errors / preview overflows: 0
 

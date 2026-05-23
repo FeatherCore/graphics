@@ -59,13 +59,13 @@ Current `check-all --diag` baseline:
 | Blitter2D-like preview requirements | 676 |
 | Blitter2D-like preview GPU-write targets | 236 |
 | Blitter2D-like preview barrier requirements | 238 |
-| Nema-like preview requirements | 630 |
-| Nema-like preview GPU-write targets | 237 |
-| Nema-like preview barrier requirements | 223 |
+| nemap preview requirements | 630 |
+| nemap preview GPU-write targets | 237 |
+| nemap preview barrier requirements | 223 |
 
 `soft` remains the software-oracle baseline. `trace` may report diagnostic
 classification requirements, but it is diagnostics-only and never a hardware
-submit candidate. Blitter2D-like and Nema-like remain non-submit command-encoder
+submit candidate. Blitter2D-like and nemap remain non-submit command-encoder
 scaffolds until a concrete hardware target is selected.
 
 Island Resource Contract v1 consumes this chain-level manifest and groups only

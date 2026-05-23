@@ -34,7 +34,7 @@ Current role handling:
 | `soft` | Software-oracle baseline; always excluded from hardware policy acceptance. |
 | `trace` | Diagnostics-recorder baseline; always excluded from hardware policy acceptance. |
 | `blitter2d` | Non-submit command-encoder scaffold; may produce advisory accepted decisions. |
-| `nema` | Non-submit command-encoder scaffold; may produce advisory accepted decisions. |
+| `nemap` | Non-submit command-encoder scaffold; may produce advisory accepted decisions. |
 
 ## Conservative Default
 
@@ -59,7 +59,7 @@ concrete chip/IP target provides real weights.
 
 The generated backend role previews set the policy hardware-candidate flag from
 role semantics: `soft` and `trace` are blocked by role, while Blitter2D-like
-and Nema-like are evaluated as non-submit scaffold candidates.
+and nemap are evaluated as non-submit scaffold candidates.
 
 ## Decision Reasons
 
@@ -126,7 +126,7 @@ Backend role preview policy decisions:
 | `soft` | 228 | 0 | 228 | 228 | 228 | 228 | 56 | 0 | 0 | 0 |
 | `trace` | 228 | 0 | 228 | 228 | 0 | 56 | 56 | 0 | 0 | 0 |
 | `blitter2d` | 532 | 212 | 320 | 0 | 296 | 319 | 60 | 238 | 1 | 0 |
-| `nema` | 499 | 208 | 291 | 0 | 262 | 287 | 60 | 223 | 0 | 0 |
+| `nemap` | 499 | 208 | 291 | 0 | 262 | 287 | 60 | 223 | 0 | 0 |
 
 These counts are descriptive, not a performance ranking. Future hardware target
 selection may replace the conservative defaults with target-specific ceilings

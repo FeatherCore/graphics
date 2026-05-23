@@ -9,7 +9,7 @@ performance ranking and does not select a real hardware target.
 
 中文：本文定义当前宿主侧 backend candidate scorecard 策略。它只是基于已生成
 diagnostics 的审计/报告层，不是硬件性能排名，也不会选择真实硬件目标。
-`soft` 和 `trace` 是 baseline，`blitter2d` 和 `nema` 仍只是 non-submit scaffold。
+`soft` 和 `trace` 是 baseline，`blitter2d` 和 `nemap` 仍只是 non-submit scaffold。
 
 ## Policy
 
@@ -30,7 +30,7 @@ Current role classes:
 | `soft` | `software_oracle_baseline` | `no` | Pixel correctness oracle only. |
 | `trace` | `diagnostics_recorder_baseline` | `no` | Diagnostics recorder only; it must never report submit candidates. |
 | `blitter2d` | `hardware_candidate_scaffold` | `yes` | Non-submit 2D command-encoder scaffold. |
-| `nema` | `hardware_candidate_scaffold` | `yes` | Non-submit command-list scaffold. |
+| `nemap` | `hardware_candidate_scaffold` | `yes` | Non-submit command-list scaffold. |
 
 Hard gates:
 
@@ -53,7 +53,7 @@ same change.
 | Role | Preview floor | Native island floor | Submit candidate floor | Software fallback ceiling | Barrier blocker ceiling | Upload requirement ceiling | Readback risk ceiling | Unsupported ceiling |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `blitter2d` | 169 | 235 | 213 | 296 | 238 | 60 | 0 | 0 |
-| `nema` | 169 | 237 | 212 | 262 | 223 | 60 | 0 | 0 |
+| `nemap` | 169 | 237 | 212 | 262 | 223 | 60 | 0 | 0 |
 
 Current generated scorecard expectations:
 
@@ -62,14 +62,14 @@ Current generated scorecard expectations:
 | `soft` | 169 | 0 | 0 | 0 | 228 | 0 | 0 | 56 | 130 | 1160 | 0 |
 | `trace` | 169 | 0 | 0 | 0 | 228 | 0 | 0 | 56 | 358 | 1160 | 0 |
 | `blitter2d` | 169 | 235 | 213 | 212 | 320 | 296 | 238 | 60 | 676 | 500 | 0 |
-| `nema` | 169 | 237 | 212 | 208 | 291 | 262 | 223 | 60 | 630 | 545 | 0 |
+| `nemap` | 169 | 237 | 212 | 208 | 291 | 262 | 223 | 60 | 630 | 545 | 0 |
 
 Current capability-rule blocker expectations for candidate roles:
 
 | Role | Rules | `op_unsupported` | `state_not_encodable` | `resource_not_encodable` | `three_d_state_unsupported` | `material_unsupported` | `vertex_layout_unsupported` | Rule overflow |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `blitter2d` | 1160 | 219 | 365 | 83 | 145 | 93 | 32 | 0 |
-| `nema` | 1160 | 77 | 365 | 83 | 145 | 93 | 32 | 0 |
+| `nemap` | 1160 | 77 | 365 | 83 | 145 | 93 | 32 | 0 |
 
 Current cost-policy expectations:
 
@@ -78,7 +78,7 @@ Current cost-policy expectations:
 | `soft` | 228 | 0 | 228 | 56 | 0 | 0 | 0 |
 | `trace` | 228 | 0 | 228 | 56 | 0 | 0 | 0 |
 | `blitter2d` | 532 | 212 | 320 | 60 | 238 | 0 | 0 |
-| `nema` | 499 | 208 | 291 | 60 | 223 | 0 | 0 |
+| `nemap` | 499 | 208 | 291 | 60 | 223 | 0 | 0 |
 
 Current island-resource-contract expectations:
 
@@ -87,7 +87,7 @@ Current island-resource-contract expectations:
 | `soft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 228 | 358 | 172 | 65 | 0 | 0 | 0 |
 | `blitter2d` | 235 | 264 | 212 | 2 | 24 | 0 | 0 |
-| `nema` | 237 | 265 | 212 | 3 | 22 | 0 | 0 |
+| `nemap` | 237 | 265 | 212 | 3 | 22 | 0 | 0 |
 
 Current dry-run encode expectations:
 
@@ -96,7 +96,7 @@ Current dry-run encode expectations:
 | `soft` | 228 | 0 | 0 | 228 | 56 | 0 | 0 | 0 | 0 |
 | `trace` | 228 | 0 | 0 | 228 | 56 | 0 | 0 | 0 | 0 |
 | `blitter2d` | 532 | 212 | 24 | 296 | 60 | 238 | 296 | 0 | 0 |
-| `nema` | 499 | 208 | 29 | 262 | 60 | 223 | 262 | 0 | 0 |
+| `nemap` | 499 | 208 | 29 | 262 | 60 | 223 | 262 | 0 | 0 |
 
 Current abstract command-list expectations:
 
@@ -105,7 +105,7 @@ Current abstract command-list expectations:
 | `soft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 228 | 0 | 0 | 228 | 0 | 1427 | 228 | 130 | 0 | 1069 | 56 | 0 | 56 | 0 |
 | `blitter2d` | 235 | 211 | 24 | 0 | 211 | 544 | 236 | 4 | 22 | 280 | 2 | 21 | 23 | 0 |
-| `nema` | 237 | 208 | 29 | 0 | 208 | 597 | 237 | 6 | 22 | 332 | 3 | 22 | 25 | 0 |
+| `nemap` | 237 | 208 | 29 | 0 | 208 | 597 | 237 | 6 | 22 | 332 | 3 | 22 | 25 | 0 |
 
 Current fallback-placement expectations:
 
@@ -114,7 +114,7 @@ Current fallback-placement expectations:
 | `soft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` | 296 | 260 | 0 | 36 | 1 | 1 | 1 | 217 | 1 | 1 | 0 |
-| `nema` | 262 | 242 | 0 | 20 | 0 | 0 | 0 | 201 | 0 | 0 | 0 |
+| `nemap` | 262 | 242 | 0 | 20 | 0 | 0 | 0 | 201 | 0 | 0 | 0 |
 
 Current fallback-workspace-budget expectations:
 
@@ -123,7 +123,7 @@ Current fallback-workspace-budget expectations:
 | `soft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` | 296 | 0 | 36 | 260 | 0 | 1 | 1 | 1 | 1 | 144 | 1 | 36 | 0 |
-| `nema` | 262 | 0 | 20 | 242 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 20 | 0 |
+| `nemap` | 262 | 0 | 20 | 242 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 20 | 0 |
 
 Current abstract encode-adapter expectations:
 
@@ -132,7 +132,7 @@ Current abstract encode-adapter expectations:
 | `soft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 228 | 0 | 0 | 228 | 0 | 1427 | 22832 | 0 | 228 | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` | 235 | 211 | 24 | 0 | 211 | 544 | 8704 | 24 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `nema` | 237 | 208 | 29 | 0 | 208 | 597 | 9552 | 29 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `nemap` | 237 | 208 | 29 | 0 | 208 | 597 | 9552 | 29 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 Detailed cost-policy drift is checked separately by
 `tools/fgfx_cost_policy_drift_check.py` against

@@ -113,7 +113,7 @@ Backend role preview policy:
 | `soft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 228 | 358 | 172 | 65 | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` | 235 | 264 | 212 | 2 | 24 | 0 | 0 | 0 | 0 |
-| `nema` | 237 | 265 | 212 | 3 | 22 | 0 | 0 | 0 | 0 |
+| `nemap` | 237 | 265 | 212 | 3 | 22 | 0 | 0 | 0 | 0 |
 
 These counts are raw diagnostics and scorecard inputs. They do not imply real
 upload ownership, fallback workspace allocation, command emission, fences,

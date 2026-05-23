@@ -39,7 +39,7 @@ def sample_summary() -> dict:
 def sample_policy_text(
     *,
     selected_scenes: int = 1,
-    nema_selected: int = 1,
+    nemap_selected: int = 1,
     ready_floor: int = 1,
     execution_unit_floor: int = 1,
     accepted_floor: int = 1,
@@ -95,7 +95,7 @@ def sample_policy_text(
 | `soft` | 0 |
 | `trace` | 0 |
 | `blitter2d` | 0 |
-| `nema` | {nema_selected} |
+| `nemap` | {nemap_selected} |
 
 | Reason | Count |
 | --- | ---: |
@@ -146,7 +146,7 @@ def test_policy_parse() -> None:
 
     assert policy["top_level"]["Scenes"] == 1
     assert policy["top_level"]["Ready for future submit units"] == 2
-    assert policy["roles"]["nema"] == 1
+    assert policy["roles"]["nemap"] == 1
     assert policy["reasons"]["ready_abstract_list"] == 1
     assert policy["workspace"]["Workspace budget rows"] == 1
     assert policy["workspace"]["Temporary bytes"] == 256
@@ -181,7 +181,7 @@ def test_checker_rejects_selected_count_regression() -> None:
 def test_checker_rejects_selected_role_regression() -> None:
     summary = sample_summary()
     roles = summary["aggregate"]["selected_execution_selected_role_counts"]
-    roles["nema"] = 0
+    roles["nemap"] = 0
     roles["blitter2d"] = 1
 
     errors = fgfx_selected_execution_drift_check.validate_summary(
@@ -192,7 +192,7 @@ def test_checker_rejects_selected_role_regression() -> None:
         "differs from policy 0"
     ) in errors
     assert (
-        "nema selected_execution_selected_role_count=0 differs from policy 1"
+        "nemap selected_execution_selected_role_count=0 differs from policy 1"
         in errors
     )
 
@@ -328,7 +328,7 @@ def test_checker_rejects_missing_handoff_policy() -> None:
 def test_checker_rejects_handoff_candidate_regression() -> None:
     summary = sample_summary()
     roles = summary["aggregate"]["selected_execution_selected_role_counts"]
-    roles["nema"] = 0
+    roles["nemap"] = 0
 
     errors = fgfx_selected_execution_drift_check.validate_summary(
         summary, parse_policy_text(sample_policy_text())
@@ -344,7 +344,7 @@ def test_checker_rejects_candidate_selection_mismatch() -> None:
     selection = summary["aggregate"]["backend_candidate_selection"]
     selection["selected_scene_count"] = 0
     selection["status_counts"]["selected"] = 0
-    selection["selected_role_counts"]["nema"] = 0
+    selection["selected_role_counts"]["nemap"] = 0
     selection["primary_reason_counts"]["ready_abstract_list"] = 0
 
     errors = fgfx_selected_execution_drift_check.validate_summary(
@@ -355,7 +355,7 @@ def test_checker_rejects_candidate_selection_mismatch() -> None:
         "backend_candidate_selection 0"
     ) in errors
     assert (
-        "selected execution role nema=1 does not match "
+        "selected execution role nemap=1 does not match "
         "backend_candidate_selection 0"
     ) in errors
     assert (

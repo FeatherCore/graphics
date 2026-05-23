@@ -28,7 +28,7 @@ Each generated `*.diag.json` artifact contains a top-level
 Backend Candidate Selection v1:
 
 - `soft` and `trace` are excluded baselines.
-- `blitter2d` and `nema` are the only selectable non-submit scaffolds.
+- `blitter2d` and `nemap` are the only selectable non-submit scaffolds.
 - selection remains advisory and `real_submit` must stay `false`.
 
 ## Manifest Shape
@@ -89,7 +89,7 @@ Selected-role baseline:
 | `soft` | 0 |
 | `trace` | 0 |
 | `blitter2d` | 20 |
-| `nema` | 148 |
+| `nemap` | 148 |
 
 Primary-reason baseline:
 

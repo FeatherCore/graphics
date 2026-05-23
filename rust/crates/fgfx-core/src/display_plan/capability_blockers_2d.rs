@@ -16,23 +16,22 @@ pub(super) fn capability_add_2d_blockers(
         Command::FillRect { .. } => !caps.fill_rect,
         Command::StrokeRect { .. } => !caps.stroke_rect,
         Command::StrokeRectStyled { style, .. } => {
-            !caps.stroke_rect || !caps.stroke_style || (style.has_dash() && !caps.dash_stroke)
+            !caps.stroke_rect || !rect_stroke_style_supported_by_caps(*style, caps)
         }
         Command::FillRoundedRect { .. } | Command::StrokeRoundedRect { .. } => !caps.rounded_rect,
         Command::FillRoundedRectRadii { .. } => !caps.rounded_rect || !caps.corner_radii,
         Command::StrokeRoundedRectRadii { style, .. } => {
             !caps.rounded_rect
                 || !caps.corner_radii
-                || !caps.stroke_style
-                || (style.has_dash() && !caps.dash_stroke)
+                || !rounded_rect_radii_stroke_supported_by_caps(*style, caps)
         }
         Command::FillEllipse { .. } | Command::StrokeEllipse { .. } => !caps.ellipse,
         Command::StrokeEllipseStyled { style, .. } => {
-            !caps.ellipse || !caps.stroke_style || (style.has_dash() && !caps.dash_stroke)
+            !caps.ellipse || !ellipse_stroke_style_supported_by_caps(*style, caps)
         }
         Command::Line { .. } => !caps.line,
         Command::LineStyled { style, .. } => {
-            !caps.line || !caps.stroke_style || (style.has_dash() && !caps.dash_stroke)
+            !caps.line || !line_stroke_style_supported_by_caps(*style, caps)
         }
         Command::Blit {
             src_rect,

@@ -17,7 +17,7 @@ from fgfx_tool_common import (
 )
 
 
-EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nema")
+EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nemap")
 BASELINE_ROLES = ("soft", "trace")
 
 # 中文：fallback placement 解释软件兜底能否桥接回硬件 island，不执行兜底。

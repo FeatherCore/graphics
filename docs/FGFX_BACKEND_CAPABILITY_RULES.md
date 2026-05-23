@@ -66,7 +66,7 @@ Capability rules follow backend role preview semantics:
 | `soft` | `software_oracle` | `no` | Pixel oracle baseline; capability blockers should remain zero for committed vectors. |
 | `trace` | `diagnostics_recorder` | `no` | Diagnostics-only baseline, currently classified from soft caps; it must never be scored as a hardware candidate. |
 | `blitter2d` | `command_encoder_scaffold` | `yes` | Non-submit 2D command-encoder scaffold. |
-| `nema` | `command_encoder_scaffold` | `yes` | Non-submit command-list scaffold. |
+| `nemap` | `command_encoder_scaffold` | `yes` | Non-submit command-list scaffold. |
 
 ## Drift Policy
 
@@ -102,7 +102,7 @@ Backend role preview summary:
 | `soft` | 1160 | 1160 | 1160 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 1160 | 1160 | 1160 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` | 1160 | 500 | 1160 | 219 | 365 | 83 | 145 | 93 | 32 | 0 |
-| `nema` | 1160 | 545 | 1160 | 77 | 365 | 83 | 145 | 93 | 32 | 0 |
+| `nemap` | 1160 | 545 | 1160 | 77 | 365 | 83 | 145 | 93 | 32 | 0 |
 
 These counts are explanatory diagnostics, not backend support promises. A
 future change may update the baseline when it changes caps intentionally,

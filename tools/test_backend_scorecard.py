@@ -39,14 +39,14 @@ def sample_summary() -> dict:
 def sample_policy_text(
     *,
     blitter_native_floor: int = 1,
-    nema_barrier_ceiling: int = 1,
+    nemap_barrier_ceiling: int = 1,
 ) -> str:
     return f"""# Test Scorecard Policy
 
 | Role | Preview floor | Native island floor | Submit candidate floor | Software fallback ceiling | Barrier blocker ceiling | Upload requirement ceiling | Readback risk ceiling | Unsupported ceiling |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `blitter2d` | 1 | {blitter_native_floor} | 1 | 0 | 1 | 0 | 0 | 0 |
-| `nema` | 1 | 1 | 1 | 0 | {nema_barrier_ceiling} | 0 | 0 | 0 |
+| `nemap` | 1 | 1 | 1 | 0 | {nemap_barrier_ceiling} | 0 | 0 | 0 |
 """
 
 
@@ -62,7 +62,7 @@ def test_scorecard_summary_shape() -> None:
     scorecard = summary["aggregate"]["backend_candidate_scorecard"]
     assert scorecard["policy"] == "raw_gates"
     assert scorecard["weighted"] is False
-    assert scorecard["candidate_roles"] == ["blitter2d", "nema"]
+    assert scorecard["candidate_roles"] == ["blitter2d", "nemap"]
     assert scorecard["baseline_roles"] == ["soft", "trace"]
     assert "score" not in scorecard
     assert "rank" not in scorecard
@@ -130,11 +130,11 @@ def test_scorecard_checker_reports_policy_drift() -> None:
         in errors
     )
 
-    barrier_policy = parse_policy_text(sample_policy_text(nema_barrier_ceiling=0))
+    barrier_policy = parse_policy_text(sample_policy_text(nemap_barrier_ceiling=0))
     barrier_errors = fgfx_backend_scorecard_check.validate_summary(
         summary, barrier_policy
     )
-    assert "nema needs_barrier_count=1 above policy ceiling 0" in barrier_errors
+    assert "nemap needs_barrier_count=1 above policy ceiling 0" in barrier_errors
 
 
 def test_scorecard_checker_requires_scorecard() -> None:

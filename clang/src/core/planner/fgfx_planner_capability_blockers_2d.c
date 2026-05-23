@@ -31,10 +31,9 @@ void fgfx_capability_rule_add_2d_blockers(
         missing_op = !caps->stroke_rect;
         break;
       case FGFX_CMD_STROKE_RECT_STYLED:
-        missing_op = !caps->stroke_rect || !caps->stroke_style ||
-                     (fgfx_stroke_style_has_dash(
-                        &cmd->u.stroke_rect_styled.style) &&
-                      !caps->dash_stroke);
+        missing_op = !caps->stroke_rect ||
+                     !fgfx_rect_stroke_style_supported_by_caps(
+                        &cmd->u.stroke_rect_styled.style, caps);
         break;
       case FGFX_CMD_FILL_ROUNDED_RECT:
       case FGFX_CMD_STROKE_ROUNDED_RECT:
@@ -45,28 +44,25 @@ void fgfx_capability_rule_add_2d_blockers(
         break;
       case FGFX_CMD_STROKE_ROUNDED_RECT_RADII:
         missing_op = !caps->rounded_rect || !caps->corner_radii ||
-                     !caps->stroke_style ||
-                     (fgfx_stroke_style_has_dash(
-                        &cmd->u.stroke_rounded_rect_radii.style) &&
-                      !caps->dash_stroke);
+                     !fgfx_rounded_rect_radii_stroke_supported_by_caps(
+                        &cmd->u.stroke_rounded_rect_radii.style, caps);
         break;
       case FGFX_CMD_FILL_ELLIPSE:
       case FGFX_CMD_STROKE_ELLIPSE:
         missing_op = !caps->ellipse;
         break;
       case FGFX_CMD_STROKE_ELLIPSE_STYLED:
-        missing_op = !caps->ellipse || !caps->stroke_style ||
-                     (fgfx_stroke_style_has_dash(
-                        &cmd->u.stroke_ellipse_styled.style) &&
-                      !caps->dash_stroke);
+        missing_op = !caps->ellipse ||
+                     !fgfx_ellipse_stroke_style_supported_by_caps(
+                        &cmd->u.stroke_ellipse_styled.style, caps);
         break;
       case FGFX_CMD_LINE:
         missing_op = !caps->line;
         break;
       case FGFX_CMD_LINE_STYLED:
-        missing_op = !caps->line || !caps->stroke_style ||
-                     (fgfx_stroke_style_has_dash(&cmd->u.line_styled.style) &&
-                      !caps->dash_stroke);
+        missing_op = !caps->line ||
+                     !fgfx_line_stroke_style_supported_by_caps(
+                        &cmd->u.line_styled.style, caps);
         break;
       case FGFX_CMD_BLIT:
         missing_op = !caps->blit ||

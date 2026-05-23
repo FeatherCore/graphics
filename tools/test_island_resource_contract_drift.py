@@ -77,7 +77,7 @@ def sample_policy_text(
 | `soft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | {trace_contracts} | {trace_requirements} | {trace_submit} | {trace_uploads} | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` | {blitter_contract_floor} | {blitter_requirement_ceiling} | {blitter_submit_floor} | {blitter_upload_ceiling} | {blitter_barrier_ceiling} | 0 | 0 | 0 | 0 |
-| `nema` | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `nemap` | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 """
 
 
@@ -245,13 +245,13 @@ def test_checker_rejects_missing_schema() -> None:
     )
 
     missing_role = copy.deepcopy(sample_summary())
-    del missing_role["aggregate"]["backend_preview_role_totals"]["nema"][
+    del missing_role["aggregate"]["backend_preview_role_totals"]["nemap"][
         "island_resource_contract_count"
     ]
     errors = fgfx_island_resource_contract_drift_check.validate_summary(
         missing_role, parse_policy_text(sample_policy_text())
     )
-    assert "nema missing island_resource_contract_count" in errors
+    assert "nemap missing island_resource_contract_count" in errors
 
 
 def main() -> None:

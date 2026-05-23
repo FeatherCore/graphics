@@ -17,7 +17,7 @@ from fgfx_tool_common import (
 )
 
 
-EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nema")
+EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nemap")
 BASELINE_ROLES = ("soft", "trace")
 
 # 中文：workspace budget 只统计未来 fallback surface/cache 的临时资源压力。

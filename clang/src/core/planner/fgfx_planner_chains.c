@@ -91,10 +91,14 @@ static bool fgfx_state_command_encodable(const fgfx_command_t *cmd,
       case FGFX_CMD_SET_TRANSFORM:
       case FGFX_CMD_CONCAT_TRANSFORM:
         return fgfx_transform2d_is_identity(cmd->u.transform.transform) ||
-               caps->transform_2d;
+               caps->transform_2d || caps->fill_rect_transform ||
+               caps->stroke_rect_transform || caps->line_transform ||
+               caps->blit_transform || caps->mask_transform ||
+               caps->gradient_transform;
 
       case FGFX_CMD_SET_OPACITY:
-        return cmd->u.set_opacity.opacity == 255u || caps->opacity;
+        return cmd->u.set_opacity.opacity == 255u ||
+               caps->opacity || caps->texture_opacity;
 
       case FGFX_CMD_BEGIN_LAYER:
       case FGFX_CMD_END_LAYER:

@@ -12,9 +12,9 @@ from typing import Any
 from fgfx_tool_common import parse_int_cell, parse_markdown_tables, read_json
 
 
-EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nema")
+EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nemap")
 BASELINE_ROLES = ("soft", "trace")
-CANDIDATE_ROLES = ("blitter2d", "nema")
+CANDIDATE_ROLES = ("blitter2d", "nemap")
 
 # 中文：capability rules 是“为什么当前 caps 能/不能原生编码”的解释层。
 # EN: Capability rules explain current caps decisions; this checker must not

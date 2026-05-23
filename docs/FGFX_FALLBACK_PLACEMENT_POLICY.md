@@ -83,7 +83,7 @@ Current 169-scene baseline:
 | `soft` preview | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` preview | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` preview | 296 | 260 | 0 | 36 | 1 | 1 | 1 | 217 | 1 | 1 | 0 |
-| `nema` preview | 262 | 242 | 0 | 20 | 0 | 0 | 0 | 201 | 0 | 0 | 0 |
+| `nemap` preview | 262 | 242 | 0 | 20 | 0 | 0 | 0 | 201 | 0 | 0 | 0 |
 
 The following tables are the drift policy consumed by
 `tools/fgfx_fallback_placement_drift_check.py`. Top-level counts are exact.
@@ -131,11 +131,11 @@ Backend role preview fallback-placement policy:
 | `soft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` | 296 | 260 | 36 | 1 | 1 | 1 | 1 | 217 | 1 | 1 | 0 | 0 | 0 |
-| `nema` | 262 | 242 | 20 | 0 | 0 | 0 | 0 | 201 | 0 | 0 | 0 | 0 | 0 |
+| `nemap` | 262 | 242 | 20 | 0 | 0 | 0 | 0 | 201 | 0 | 0 | 0 | 0 | 0 |
 
 The top-level soft-oracle path has no hardware islands and therefore no
 placement rows. Trace remains diagnostics-only and is not a hardware-candidate
-placement path. Blitter2D-like and Nema-like rows are non-submit scaffold
+placement path. Blitter2D-like and nemap rows are non-submit scaffold
 analysis only.
 
 ## Relationship To Adjacent Layers

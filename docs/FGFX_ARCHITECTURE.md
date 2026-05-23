@@ -919,7 +919,7 @@ clang/
     fgfx_soft/ops3d.c       3D clip, raster, depth/stencil, and material helpers
     fgfx_soft_internal.h    private soft-backend implementation contract
   src/backends/blitter2d/   generic DMA2D-like 2D blitter encoder
-  src/backends/nema/        NemaGFX-like command-list encoder
+  src/backends/nemap/        NemaGFX-like command-list encoder
   src/diagnostics/trace/    trace event recorder for planner/encoder diagnostics
   tests/                    Clang/C smoke, planner, encoder, and vector tests
 rust/
@@ -971,7 +971,7 @@ rust/
       encode_cache.rs     fallback cache-key helpers
       encode_fallbacks.rs virtual fallback surface construction
       encode_tiles.rs     region area and tile splitting helpers
-  crates/fgfx-backends/     Rust soft, DMA2D-like blitter, Nema-like encoders
+  crates/fgfx-backends/     Rust soft, DMA2D-like blitter, nemap encoders
     soft/mod.rs             facade and public re-exports
     soft/common.rs          shared pixel, state, layer, and clip helpers
     soft/ops2d.rs           2D raster, path, stroke, blit, and mask helpers
@@ -1504,7 +1504,7 @@ and does not submit hardware work. NemaGFX-like Affine Blit v2 adds a real
 pixel-center coordinates, plus explicit source clipping, filter, blend, and
 alpha-mode state. The software oracle implements deterministic nearest and
 bilinear affine sampling; DMA2D-like blitter caps intentionally reject it and
-fall back to ordered software; the Nema-like encoder reports native
+fall back to ordered software; the nemap encoder reports native
 `blit_affine` capability and emits deterministic `BlitAffine` commands into
 its in-memory command list. The JSON vector corpus now includes
 `2d-affine-blit`, with strict C/Rust PPM and raw RGBA golden hashes.
@@ -1540,9 +1540,17 @@ area operations. Clang/C and Rust both use a fixed state-stack depth of 32.
 The software oracle replays state consistently for fills, lines, gradients,
 blits, affine blits, masks, paths, and 3D scissor. The planner also replays
 state for dirty bounds, tile bounds, pass grouping, and fallback
-classification; generic blitter and Nema-like caps stay conservative for
+classification; generic blitter and nemap caps stay conservative for
 `transform_2d` and `opacity` so they do not claim native support before the
-hardware-shaped encoders can honor that state. New shared vectors cover nested
+hardware-shaped encoders can honor that state. NEMAP exposes only the narrow
+`fill_rect_transform`, `stroke_rect_transform`, `line_transform`,
+`blit_transform`, `mask_transform`, and `gradient_transform` subsets for
+`SetTransform + FillRect`, `SetTransform + StrokeRect`, `SetTransform + Line`,
+solid butt/square/round and dashed butt `SetTransform + LineStyled`, solid butt/square bevel
+`SetTransform + StrokeRectStyled`, `SetTransform + Blit`, `SetTransform +
+MaskBlend`, and `SetTransform + GradientRect`; other transformed 2D commands
+still fall back unless a backend declares full `transform_2d`.
+New shared vectors cover nested
 clip/transform/opacity, transformed blit/mask/path behavior, and 3D clip
 scissor, with committed strict golden PPM and raw RGBA hashes.
 Path/State Oracle Tightening v1 closes the main remaining state corner for the
@@ -1610,7 +1618,7 @@ DMA2D-like blitter and NemaGFX-like command-list scaffolds live under
 `backends/`, while Trace lives under `diagnostics/` because it records planner
 behavior instead of modeling a hardware target. Rust mirrors the same split
 with dedicated crates: `fgfx-core` for protocol/planner/resource logic,
-`fgfx-backends` for soft/blitter2d/nema implementations, and
+`fgfx-backends` for soft/blitter2d/nemap implementations, and
 `fgfx-diagnostics` for Trace. The old standalone `fgfx-soft` crate is folded
 into `fgfx-backends::soft` so all render and encoder backends share one crate
 boundary.
@@ -1811,7 +1819,7 @@ profile with rounded-rectangle and ellipse/circle fill/stroke commands.
 Clang/C and Rust both use deterministic pixel-center software rasterization,
 apply the current 2D clip, affine transform, opacity, blend, and layer
 workspace, and treat non-invertible transforms as no-op draws. Soft caps
-advertise `rounded_rect` and `ellipse`; blitter/Nema-like hardware-shaped
+advertise `rounded_rect` and `ellipse`; blitter/nemap hardware-shaped
 encoders keep those caps disabled for now, so planner output records ordered
 software fallback instead of pretending native shape support. Three shared
 vectors cover rounded rects, ellipse/circle strokes, and transformed layer
@@ -1824,11 +1832,27 @@ The existing unstyled APIs keep their original byte-identical semantics; the
 new styled APIs are separate display-list operations. The software oracle
 applies clip, affine transform, opacity, blend, and layer workspace to the new
 operations, while non-invertible transforms remain no-op draws. Soft caps
-advertise `stroke_style`, `dash_stroke`, and `corner_radii`; blitter/Nema-like
-hardware-shaped encoders keep those caps disabled and report ordered software
-fallback. Four shared vectors cover cap/join/dash behavior, independent corner
-radii, styled ellipse dashes, and styled strokes through transform/layer
-composition.
+advertise `stroke_style`, `dash_stroke`, and `corner_radii`; NEMAP advertises
+only the narrower `line_stroke_style` solid butt/square/round line subset,
+`line_dash_stroke` dashed butt line subset,
+`rect_stroke_style` solid butt/square bevel rectangle subset, and
+`rect_dash_stroke` dashed butt/bevel rectangle subset. NEMAP also
+advertises `rounded_rect_radii_stroke` only for solid per-corner rounded
+rectangle strokes with butt caps and bevel joins, plus
+`rounded_rect_radii_dash_stroke` only for dashed butt/bevel per-corner rounded
+rectangle strokes under identity transform. The dashed rounded-radii path uses
+the same four-arc, 5-step-per-corner closed polyline as the software oracle and
+emits on-dash segments as NEMAP styled-line quads. NEMAP advertises
+`ellipse_stroke_style` only for solid thickness-only ellipse strokes with butt
+caps and bevel joins. The separate `ellipse_dash_stroke` cap covers only
+dashed butt/bevel `StrokeEllipseStyled` under identity transform; it samples the
+same 40-point closed ellipse path as the software oracle and emits on-dash
+segments as NEMAP styled-line quads. NEMAP has a narrow
+`stroke_rect_transform` fast path for
+unstyled transformed rectangle strokes, while keeping the broad styled-shape
+caps disabled. Four shared vectors cover cap/join/dash behavior, independent
+corner radii, styled ellipse dashes, and styled strokes through
+transform/layer composition.
 
 3D Viewport/Sampler/Clip Oracle v1 adds the next fixed-function 3D state
 surface without introducing shaders or hardware emulation. `fgfx_3d_state_t`
@@ -2001,18 +2025,18 @@ hardware target state.
 
 Backend Preview Diagnostics v1 evaluates every scene against the current
 non-submit backend roles: soft reference, Trace diagnostics, Blitter2D-like,
-and Nema-like. These are backend role previews, not four equivalent rendering
+and nemap. These are backend role previews, not four equivalent rendering
 backend candidates. It prepares a frame plan from each role's current caps,
 then builds command-chain and command-island summaries without calling backend
 render, encode, submit, wait, or fence paths. Each `backend_previews` entry
 declares its role semantics: `soft` is the software oracle that draws pixels,
 `trace` is diagnostics-only and is not a hardware island candidate, and
-Blitter2D-like/Nema-like are non-submit command-encoder scaffolds. The executed
+Blitter2D-like/nemap are non-submit command-encoder scaffolds. The executed
 soft-oracle `plan`/`chains`/`islands` fields remain as the primary diagnostic
 path; the top-level `backend_previews` list is audit-only and reports zero real
 submit entries. The current generated summary covers 169 previews per role
 with zero preview errors or overflows, and shows where the frozen Blitter2D-like
-and Nema-like caps would form native chains/islands before a real target is
+and nemap caps would form native chains/islands before a real target is
 selected. Any future backend candidate scorecard should exclude `trace` from
 hardware-candidate scoring by default while still reporting it as a diagnostics
 baseline.
@@ -2051,14 +2075,14 @@ fallback workspace, creating upload handles, or changing cost-policy/dry-run
 decisions. Generated diagnostics include top-level
 `island_resource_contracts` for the executed soft-oracle path plus matching
 objects in backend role previews. The current soft-oracle path has zero
-hardware island contracts; Blitter2D-like/Nema-like previews expose
+hardware island contracts; Blitter2D-like/nemap previews expose
 island-level GPU-read/write/upload/barrier/fallback/readback preconditions as
 non-submit analysis data.
 
 Island Resource Contract Drift Gate v1 locks that generated baseline with
 `tools/fgfx_island_resource_contract_drift_check.py`. It keeps top-level
 soft-oracle contracts at zero, applies contract/readiness floors to
-Blitter2D-like/Nema-like, and enforces upload/barrier/readback/overflow
+Blitter2D-like/nemap, and enforces upload/barrier/readback/overflow
 ceilings from `docs/FGFX_ISLAND_RESOURCE_CONTRACT.md`.
 
 Backend Capability Rule Manifest v1 adds an analysis-only rule layer beside
@@ -2085,7 +2109,7 @@ previews, chain readiness, resource requirements, and capability rules. It adds
 and hard gates rather than weighted scores. The scorecard keeps `soft` as the
 software oracle baseline,
 keeps `trace` as a diagnostics-recorder baseline with zero submit candidates,
-and compares only the current non-submit Blitter2D-like/Nema-like command
+and compares only the current non-submit Blitter2D-like/nemap command
 encoder scaffolds against the documented floor/ceiling policy. This remains a
 host-side audit gate and does not select a backend or alter planner/render
 behavior.
@@ -2093,7 +2117,7 @@ behavior.
 Backend Candidate Selection Preview v1 is the advisory choice layer above the
 scorecard, dry-run encode, and abstract command-list summaries. It adds
 `backend_candidate_selection` to `diagnostics.summary.json`, excludes `soft`
-and `trace`, compares only the current non-submit Blitter2D-like/Nema-like
+and `trace`, compares only the current non-submit Blitter2D-like/nemap
 scaffolds, and uses deterministic raw-metric tie-breaks. A selected role means
 "best current scaffold candidate for this scene's future-submit-shaped work",
 not runtime backend selection and not real hardware submit.
@@ -2119,7 +2143,7 @@ canonical advisory handoff payload for a future executor and freezes the
 pre-hardware scaffold boundary. It adds no new per-scene diagnostics layer and
 does not add runtime backend selection, command submission, caps, vectors, or
 golden output changes. The selected-execution drift checker reads the handoff
-freeze table by default so soft/Trace stay excluded, Blitter2D-like/Nema-like
+freeze table by default so soft/Trace stay excluded, Blitter2D-like/nemap
 remain non-submit scaffolds, and selected real-submit/error/overflow counts
 stay zero until a concrete hardware target evidence bundle is selected.
 
@@ -2131,7 +2155,7 @@ command-capacity pressure plus booleans for missing upload handles, required
 barriers, readback risk, and fallback bridge dependencies. Generated
 diagnostics include top-level `cost_policy` for the executed soft-oracle path
 and matching objects in each backend role preview. `soft` and `trace` are
-blocked by role semantics, while Blitter2D-like/Nema-like accepted decisions
+blocked by role semantics, while Blitter2D-like/nemap accepted decisions
 mean "policy candidate only"; no backend submit, pass ordering, planner
 classification, caps, Trace runtime event, vector, or golden output changes.
 Cost Policy Drift Gate v1 checks the generated `diagnostics.summary.json`
@@ -2145,12 +2169,12 @@ prepared chain as `encoded`, `blocked`, or `skipped` using existing chain,
 island, readiness, resource, capability, and cost-policy artifacts. Generated
 diagnostics include top-level `dry_run_encode` for the executed soft-oracle
 path and matching objects in each backend role preview. `soft` and `trace`
-remain zero-encoded baselines; Blitter2D-like/Nema-like encoded rows mean
+remain zero-encoded baselines; Blitter2D-like/nemap encoded rows mean
 non-submit dry-run candidates only. No backend render, encode, submit, upload,
 Trace runtime event, planner order, caps, vector, or golden output changes.
 Dry-Run Encode Drift Gate v1 turns those generated reports into a host-side
 regression gate: top-level dry-run counts stay exact, soft/Trace encoded
-candidates stay zero, Blitter2D-like/Nema-like encoded counts use floors,
+candidates stay zero, Blitter2D-like/nemap encoded counts use floors,
 blocker counts use ceilings, and all dry-run overflows remain zero.
 
 Abstract Command-List Manifest v1 adds an analysis-only packet-shape layer
@@ -2163,11 +2187,11 @@ submit preconditions are satisfied and every native chain in that island has an
 packet is emitted, no command buffer is mutated, no upload/fallback workspace is
 allocated, and no hardware submit path is called. Generated diagnostics include
 top-level `abstract_command_lists` and matching objects in each backend role
-preview; Trace remains diagnostics-only and Blitter2D-like/Nema-like ready
+preview; Trace remains diagnostics-only and Blitter2D-like/nemap ready
 lists remain non-submit future-submit readiness markers.
 Abstract Command-List Drift Gate v1 turns those generated reports into a
 host-side regression gate: top-level soft-oracle list/packet counts stay exact,
-soft/Trace ready lists stay zero, Blitter2D-like/Nema-like ready counts use
+soft/Trace ready lists stay zero, Blitter2D-like/nemap ready counts use
 floors, packet/blocker counts use ceilings, and all abstract list/packet
 overflows remain zero.
 
@@ -2199,7 +2223,7 @@ blocked/skipped segments keep their status and do not invoke callbacks. This
 does not replace the existing `fgfx_plan_encoder_t` / Rust `PlanEncoder`, which
 continues to walk prepared frame plans. Generated diagnostics include top-level
 `encode_adapter` and matching objects in each backend role preview. Soft and
-Trace remain zero-accepted baselines; Blitter2D-like/Nema-like accepted rows
+Trace remain zero-accepted baselines; Blitter2D-like/nemap accepted rows
 are non-submit abstract adapter walks only.
 Abstract Encode Adapter Drift Gate v1 checks the generated
 `diagnostics.summary.json` against the documented encode-adapter policy:
@@ -2422,7 +2446,7 @@ only and does not add scenes, APIs, backend caps, planner behavior, Trace schema
 golden pixel changes, or hardware submit work.
 
 Hardware Target Selection Gate v1 records that no concrete chip/IP target is
-selected yet. It freezes the current Blitter2D-like and Nema-like
+selected yet. It freezes the current Blitter2D-like and nemap
 hardware-shaped encoders as validation scaffolds, requires all current backend
 rows to keep `Real submit = no`, and lists the evidence required before target
 specific caps, SDK bindings, register emulators, submit/wait/fence/cache hooks,
@@ -2472,7 +2496,7 @@ Backend-Neutral Planner/Fallback Contract v1 does not add golden scenes or
 hardware work. It locks the current planner contract with C/Rust table-driven
 tests for safe bounded 2D independent fallback, cache hints, stable resource
 keys, synthetic composites, no-composite downgrade, unsafe state, shape, 3D,
-and fallback-surface/composite capacity overflow. Blitter2D and Nema-like
+and fallback-surface/composite capacity overflow. Blitter2D and nemap
 encoders remain frozen validation scaffolds; this work only strengthens the
 backend-neutral planner and fallback semantics.
 
@@ -2620,70 +2644,70 @@ current correctness baseline:
   top-level soft-oracle hardware island contracts, 130 unassigned
   soft-oracle requirements, 56 graph contract scenes, zero
   contract/requirement/source overflow scenes; backend previews report 235
-  Blitter2D-like contracts and 237 Nema-like contracts, with 212
+  Blitter2D-like contracts and 237 nemap contracts, with 212
   submit-precondition-satisfied contracts in each candidate role
   check-all --diag island-resource-contract drift gate: top-level counts
-  exact, soft/Trace real-submit entries zero, Blitter2D-like/Nema-like
+  exact, soft/Trace real-submit entries zero, Blitter2D-like/nemap
   contract/readiness floors and blocker ceilings enforced from docs
   check-all --diag capability-rule summary: 169 scenes, 1160 top-level
   soft-oracle rules, 1160 native/soft-supported rules, 434 state-command
   rules, zero rule/source-pass overflow scenes
   check-all --diag backend capability-rule preview summary: 1160 rules per
   role; soft/Trace have zero blockers, Blitter2D-like has 500 native-supported
-  rules, Nema-like has 545 native-supported rules, all with zero rule overflow
+  rules, nemap has 545 native-supported rules, all with zero rule overflow
   check-all --diag cost-policy summary: 169 scenes, 228 top-level advisory
   decisions, zero soft-oracle accepted decisions, 56 missing-upload-handle
   blockers, zero policy overflow scenes; backend previews report 212 accepted
-  Blitter2D-like decisions and 208 accepted Nema-like decisions as non-submit
+  Blitter2D-like decisions and 208 accepted nemap decisions as non-submit
   policy candidates
   check-all --diag cost-policy drift gate: top-level counts exact, soft/Trace
-  accepted decisions zero, Blitter2D-like/Nema-like accepted floors and blocker
+  accepted decisions zero, Blitter2D-like/nemap accepted floors and blocker
   ceilings enforced from docs
   check-all --diag dry-run encode summary: soft/Trace zero-encoded baselines,
   228 top-level soft-oracle items, zero encoded soft-oracle candidates,
-  Blitter2D-like/Nema-like command-list-shaped candidates reported as
+  Blitter2D-like/nemap command-list-shaped candidates reported as
   non-submit diagnostics (212/208 encoded respectively), zero dry-run overflow
   scenes, zero real-submit entries
   check-all --diag dry-run encode drift gate: top-level counts exact,
-  soft/Trace encoded candidates zero, Blitter2D-like/Nema-like encoded floors
+  soft/Trace encoded candidates zero, Blitter2D-like/nemap encoded floors
   and blocker ceilings enforced from docs
   check-all --diag abstract-command-list summary: zero top-level soft-oracle
   lists, 228 skipped Trace lists, 211 ready Blitter2D-like lists, 208 ready
-  Nema-like lists, zero packet/list overflow scenes, zero real-submit entries
+  nemap lists, zero packet/list overflow scenes, zero real-submit entries
   check-all --diag abstract-command-list drift gate: top-level counts exact,
-  soft/Trace ready lists zero, Blitter2D-like/Nema-like ready floors and
+  soft/Trace ready lists zero, Blitter2D-like/nemap ready floors and
   packet/blocker ceilings enforced from docs
   check-all --diag encode-adapter summary: zero top-level soft-oracle accepted
   rows, 228 skipped Trace rows, 211 accepted Blitter2D-like adapter rows, 208
-  accepted Nema-like adapter rows, zero adapter/report overflow scenes, zero
+  accepted nemap adapter rows, zero adapter/report overflow scenes, zero
   real-submit entries
   check-all --diag encode-adapter drift gate: top-level counts exact,
-  soft/Trace accepted rows zero, Blitter2D-like/Nema-like accepted floors and
+  soft/Trace accepted rows zero, Blitter2D-like/nemap accepted floors and
   blocker ceilings enforced from docs
   check-all --diag fallback-placement summary: zero top-level soft-oracle,
-  soft-preview, and Trace-preview placement rows; Blitter2D-like/Nema-like
+  soft-preview, and Trace-preview placement rows; Blitter2D-like/nemap
   report 296/262 fallback placements, 260/242 ordered-direct rows, and zero
   placement overflow scenes
   check-all --diag fallback-placement drift gate: top-level counts exact,
-  soft/Trace placement rows zero, Blitter2D-like/Nema-like bridge/cache floors
+  soft/Trace placement rows zero, Blitter2D-like/nemap bridge/cache floors
   and placement/blocker ceilings enforced from docs
   check-all --diag fallback-workspace-budget summary: zero top-level
   soft-oracle, soft-preview, and Trace-preview budget rows; Blitter2D-like
   reports 296 rows with 260 skipped, 36 blocked, one bridge/cache candidate,
-  144 estimated temporary bytes, and one synthetic composite; Nema-like
+  144 estimated temporary bytes, and one synthetic composite; nemap
   reports 262 rows with 242 skipped and 20 blocked; zero budget overflow scenes
   check-all --diag fallback-workspace-budget drift gate: top-level counts
-  exact, soft/Trace budget rows zero, Blitter2D-like/Nema-like bridge/cache
+  exact, soft/Trace budget rows zero, Blitter2D-like/nemap bridge/cache
   floors and pressure/blocker/over-budget ceilings enforced from docs
   check-all --diag capability-rule drift gate: top-level counts exact,
-  soft/Trace blockers zero, Blitter2D-like/Nema-like native-supported floors
+  soft/Trace blockers zero, Blitter2D-like/nemap native-supported floors
   and blocker ceilings enforced from docs
   check-all --diag backend-candidate scorecard summary: raw metrics only,
-  soft/Trace excluded from hardware-candidate scoring, Blitter2D-like/Nema-like
+  soft/Trace excluded from hardware-candidate scoring, Blitter2D-like/nemap
   checked against documented current floor/ceiling policy, zero preview errors,
   zero preview overflows, zero real-submit entries, zero Trace submit candidates
   check-all --diag backend-candidate selection summary: 168 selected scenes,
-  148 Nema-like advisory choices, 20 Blitter2D-like advisory choices, one
+  148 nemap advisory choices, 20 Blitter2D-like advisory choices, one
   blocked scene, zero selected real-submit/error/overflow entries
   check-all --diag selected-execution manifest summary: 168 selected scenes,
   212 selected execution units, 212 ready-for-future-submit units, zero
@@ -2707,7 +2731,7 @@ current hardware boundary:
   these hardware-shaped encoders are frozen validation scaffolds only
   future submit handoff is defined by selected_execution_manifest only
   no new horizontal diagnostics scaffold layers are planned before target selection
-  no further Blitter2D or Nema-like implementation/hardening happens until a
+  no further Blitter2D or nemap implementation/hardening happens until a
   concrete chip/IP target is selected
   no real hardware submit, SDK dependency, or register emulator is active yet
 ```
@@ -2716,7 +2740,7 @@ Pre-target freeze state:
 
 ```text
 hardware-shaped backend work:
-  Blitter2D and Nema-like encoders remain in the tree as historical validation
+  Blitter2D and nemap encoders remain in the tree as historical validation
   scaffolds and baseline tests
   no new capability hardening, SDK binding, submit path, register emulator, or
   chip-specific caps are added before a concrete target chip/IP is chosen
@@ -2730,7 +2754,7 @@ After target selection:
 
 ```text
 hardware command encoders:
-  mature DMA2D-like, Nema-like, Dave2D-like, Vivante/Mali-style paths as
+  mature DMA2D-like, nemap, Dave2D-like, Vivante/Mali-style paths as
   separate backends with explicit caps and fallback behavior
 
 register-level emulators:
@@ -2762,7 +2786,7 @@ FGFX should be a small, portable graphics protocol stack with:
 
 The default render path still uses the soft correctness backend, but explicit
 planner and encoder tests can target Trace, the generic blitter backend, or the
-Nema-like command-list backend. The backend/capability interfaces are kept
+nemap command-list backend. The backend/capability interfaces are kept
 explicit so NemaGFX, DMA2D, Dave2D, Vivante, and Mali backends can be added
 without redesigning the core model.
 
@@ -2866,7 +2890,7 @@ Initial target backend families:
 
 ```text
 soft        reference software renderer
-nema        Think Silicon NemaGFX / NemaP / NemaDC
+nemap        Think Silicon NemaGFX / NemaP / NemaDC
 dave2d      Renesas Dave2D
 vivante     Vivante GC355 2D path and related 3D-capable families where useful
 mali        Arm Mali class 3D GPU path, long-term

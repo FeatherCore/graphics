@@ -17,7 +17,7 @@ from fgfx_tool_common import (
 )
 
 
-EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nema")
+EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nemap")
 BASELINE_ROLES = ("soft", "trace")
 
 # 中文：encode_adapter 只是抽象 packet walker，不是 SDK/register/command buffer。

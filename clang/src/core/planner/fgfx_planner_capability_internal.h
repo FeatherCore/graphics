@@ -10,6 +10,8 @@
 #include "../fgfx_planner_internal.h"
 
 bool fgfx_planner_pass_transform2d_is_identity(fgfx_transform2d_t transform);
+bool fgfx_command_transform_supported_by_caps(const fgfx_command_t *cmd,
+                                      const fgfx_caps_t *caps);
 bool fgfx_caps_support_format(uint32_t formats, fgfx_format_t format);
 bool fgfx_caps_support_blend(const fgfx_caps_t *caps, fgfx_blend_t blend);
 void fgfx_capability_rule_evaluate_command(
@@ -30,8 +32,22 @@ bool fgfx_material_supported_by_caps(const fgfx_material_t *material,
                                       const fgfx_3d_state_t *state,
                                       const fgfx_caps_t *caps);
 bool fgfx_stroke_style_has_dash(const fgfx_stroke_style_t *style);
+bool fgfx_line_stroke_style_supported_by_caps(
+                                      const fgfx_stroke_style_t *style,
+                                      const fgfx_caps_t *caps);
+bool fgfx_rect_stroke_style_supported_by_caps(
+                                      const fgfx_stroke_style_t *style,
+                                      const fgfx_caps_t *caps);
+bool fgfx_rounded_rect_radii_stroke_supported_by_caps(
+                                      const fgfx_stroke_style_t *style,
+                                      const fgfx_caps_t *caps);
+bool fgfx_ellipse_stroke_style_supported_by_caps(
+                                      const fgfx_stroke_style_t *style,
+                                      const fgfx_caps_t *caps);
 bool fgfx_command_source_formats_supported_by_caps(
                                       const fgfx_command_t *cmd,
+                                      const fgfx_caps_t *caps);
+bool fgfx_command_opacity_supported_by_caps(const fgfx_command_t *cmd,
                                       const fgfx_caps_t *caps);
 bool fgfx_index_buffer_supported_by_caps(
                                       const fgfx_index_buffer_t *indices,

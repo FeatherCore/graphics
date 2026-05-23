@@ -203,10 +203,154 @@ bool fgfx_planner_pass_transform2d_is_identity(fgfx_transform2d_t transform)
   return memcmp(&transform, &id, sizeof(transform)) == 0;
 }
 
+bool fgfx_command_transform_supported_by_caps(const fgfx_command_t *cmd,
+                                      const fgfx_caps_t *caps)
+{
+  if (cmd == NULL || caps == NULL)
+    {
+      return false;
+    }
+
+  return caps->transform_2d ||
+         (cmd->kind == FGFX_CMD_FILL_RECT && caps->fill_rect_transform) ||
+         (cmd->kind == FGFX_CMD_STROKE_RECT &&
+          caps->stroke_rect_transform) ||
+         (cmd->kind == FGFX_CMD_LINE && caps->line_transform) ||
+         (cmd->kind == FGFX_CMD_LINE_STYLED &&
+          (caps->line_stroke_style || caps->line_dash_stroke) &&
+          caps->line_transform) ||
+         (cmd->kind == FGFX_CMD_STROKE_RECT_STYLED &&
+          (caps->rect_stroke_style || caps->rect_dash_stroke) &&
+          caps->line_transform &&
+          fgfx_rect_stroke_style_supported_by_caps(
+              &cmd->u.stroke_rect_styled.style, caps)) ||
+         (cmd->kind == FGFX_CMD_BLIT && caps->blit_transform) ||
+         (cmd->kind == FGFX_CMD_MASK_BLEND && caps->mask_transform) ||
+         (cmd->kind == FGFX_CMD_GRADIENT_RECT && caps->gradient_transform);
+}
+
 bool fgfx_stroke_style_has_dash(
                                       const fgfx_stroke_style_t *style)
 {
   return style != NULL && style->dash_count > 0;
+}
+
+bool fgfx_line_stroke_style_supported_by_caps(
+                                      const fgfx_stroke_style_t *style,
+                                      const fgfx_caps_t *caps)
+{
+  if (style == NULL || caps == NULL)
+    {
+      return false;
+    }
+
+  if (caps->stroke_style &&
+      (!fgfx_stroke_style_has_dash(style) || caps->dash_stroke))
+    {
+      return true;
+    }
+
+  if (!fgfx_stroke_style_has_dash(style))
+    {
+      return caps->line_stroke_style &&
+             (style->cap == FGFX_STROKE_CAP_BUTT ||
+              style->cap == FGFX_STROKE_CAP_SQUARE ||
+              style->cap == FGFX_STROKE_CAP_ROUND);
+    }
+
+  return caps->line_dash_stroke &&
+         style->thickness > 0 &&
+         style->cap == FGFX_STROKE_CAP_BUTT;
+}
+
+bool fgfx_rect_stroke_style_supported_by_caps(
+                                      const fgfx_stroke_style_t *style,
+                                      const fgfx_caps_t *caps)
+{
+  if (style == NULL || caps == NULL)
+    {
+      return false;
+    }
+
+  if (caps->stroke_style &&
+      (!fgfx_stroke_style_has_dash(style) || caps->dash_stroke))
+    {
+      return true;
+    }
+
+  if (!fgfx_stroke_style_has_dash(style))
+    {
+      return caps->rect_stroke_style &&
+             style->thickness > 0 &&
+             style->join == FGFX_STROKE_JOIN_BEVEL &&
+             (style->cap == FGFX_STROKE_CAP_BUTT ||
+              style->cap == FGFX_STROKE_CAP_SQUARE);
+    }
+
+  return caps->rect_dash_stroke &&
+         style->thickness > 0 &&
+         style->join == FGFX_STROKE_JOIN_BEVEL &&
+         style->cap == FGFX_STROKE_CAP_BUTT;
+}
+
+bool fgfx_rounded_rect_radii_stroke_supported_by_caps(
+                                      const fgfx_stroke_style_t *style,
+                                      const fgfx_caps_t *caps)
+{
+  if (style == NULL || caps == NULL)
+    {
+      return false;
+    }
+
+  if (caps->stroke_style &&
+      (!fgfx_stroke_style_has_dash(style) || caps->dash_stroke))
+    {
+      return true;
+    }
+
+  if (style->thickness <= 0 ||
+      style->cap != FGFX_STROKE_CAP_BUTT ||
+      style->join != FGFX_STROKE_JOIN_BEVEL)
+    {
+      return false;
+    }
+
+  if (fgfx_stroke_style_has_dash(style))
+    {
+      return caps->rounded_rect_radii_dash_stroke;
+    }
+
+  return caps->rounded_rect_radii_stroke;
+}
+
+bool fgfx_ellipse_stroke_style_supported_by_caps(
+                                      const fgfx_stroke_style_t *style,
+                                      const fgfx_caps_t *caps)
+{
+  if (style == NULL || caps == NULL)
+    {
+      return false;
+    }
+
+  if (caps->stroke_style &&
+      (!fgfx_stroke_style_has_dash(style) || caps->dash_stroke))
+    {
+      return true;
+    }
+
+  if (style->thickness <= 0 ||
+      style->cap != FGFX_STROKE_CAP_BUTT ||
+      style->join != FGFX_STROKE_JOIN_BEVEL)
+    {
+      return false;
+    }
+
+  if (fgfx_stroke_style_has_dash(style))
+    {
+      return caps->ellipse_dash_stroke;
+    }
+
+  return caps->ellipse_stroke_style;
 }
 
 bool fgfx_caps_support_format(uint32_t formats,
@@ -319,6 +463,25 @@ bool fgfx_command_source_formats_supported_by_caps(
 
       default:
         return true;
+    }
+}
+
+bool fgfx_command_opacity_supported_by_caps(const fgfx_command_t *cmd,
+                                      const fgfx_caps_t *caps)
+{
+  if (cmd == NULL || caps == NULL)
+    {
+      return false;
+    }
+
+  switch (cmd->kind)
+    {
+      case FGFX_CMD_BLIT:
+      case FGFX_CMD_BLIT_AFFINE:
+        return caps->texture_opacity;
+
+      default:
+        return caps->opacity;
     }
 }
 
@@ -445,12 +608,13 @@ bool fgfx_command_supported_by_caps_state(
   if (fgfx_command_is_2d_draw(cmd))
     {
       if (!fgfx_planner_pass_transform2d_is_identity(state->state.transform) &&
-          !caps->transform_2d)
+          !fgfx_command_transform_supported_by_caps(cmd, caps))
         {
           return false;
         }
 
-      if (state->state.opacity != 255 && !caps->opacity)
+      if (state->state.opacity != 255 &&
+          !fgfx_command_opacity_supported_by_caps(cmd, caps))
         {
           return false;
         }

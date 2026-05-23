@@ -23,7 +23,7 @@ EXPECTED_BACKENDS = (
     "soft reference",
     "Trace diagnostics",
     "Blitter2D-like",
-    "Nema-like",
+    "nemap",
 )
 
 REQUIRED_UNFREEZE_EVIDENCE = (

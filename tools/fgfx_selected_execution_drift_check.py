@@ -17,9 +17,9 @@ from fgfx_tool_common import (
 )
 
 
-EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nema")
+EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nemap")
 BASELINE_ROLES = ("soft", "trace")
-CANDIDATE_ROLES = ("blitter2d", "nema")
+CANDIDATE_ROLES = ("blitter2d", "nemap")
 STATUSES = ("selected", "blocked", "no_candidate")
 
 # 中文：selected_execution 是当前最终 handoff 边界；这里的 exact/floor/ceiling

@@ -30,9 +30,9 @@ The only selectable roles are the current non-submit command-encoder scaffolds:
 | `soft` | Software-oracle baseline; always excluded from hardware candidate selection. |
 | `trace` | Diagnostics-recorder baseline; always excluded from hardware candidate selection. |
 | `blitter2d` | Non-submit command-encoder scaffold; may be selected as advisory future-submit candidate. |
-| `nema` | Non-submit command-list scaffold; may be selected as advisory future-submit candidate. |
+| `nemap` | Non-submit command-list scaffold; may be selected as advisory future-submit candidate. |
 
-`blitter2d` and `nema` selections are future-submit readiness signals only.
+`blitter2d` and `nemap` selections are future-submit readiness signals only.
 They do not mean real command buffers, SDK packets, fences, waits, cache
 operations, or hardware submit exist.
 
@@ -41,7 +41,7 @@ operations, or hardware submit exist.
 Selection uses raw metrics only. It does not emit weighted scores or rankings.
 A role is selectable for a scene only when all conditions hold:
 
-- role is `blitter2d` or `nema`
+- role is `blitter2d` or `nemap`
 - `candidate_for_hardware_island == true`
 - `real_submit == false`
 - preview status is OK
@@ -54,7 +54,7 @@ When both roles are selectable, the deterministic tie-break is:
 2. higher `dry_run_encoded_count`
 3. lower `abstract_blocked_count`
 4. lower `abstract_packet_count`
-5. stable role order: `nema`, then `blitter2d`
+5. stable role order: `nemap`, then `blitter2d`
 
 The final tie-break intentionally prefers the richer command-list scaffold when
 all raw metrics are otherwise equal.
@@ -110,7 +110,7 @@ Selected-role current baseline:
 | Role | Selected floor | Ready abstract-list floor | Dry-run encoded floor | Blocked ceiling | Packet ceiling | Real submit ceiling | Preview overflow ceiling |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `blitter2d` | 20 | 30 | 30 | 2 | 77 | 0 | 0 |
-| `nema` | 148 | 182 | 182 | 17 | 451 | 0 | 0 |
+| `nemap` | 148 | 182 | 182 | 17 | 451 | 0 | 0 |
 
 Current 169-scene status totals are:
 

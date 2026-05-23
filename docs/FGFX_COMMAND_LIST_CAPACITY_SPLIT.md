@@ -123,7 +123,7 @@ and overflow counts are ceilings. Soft and Trace rows are exact.
 | `soft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 228 | 0 | 0 | 228 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` | 235 | 211 | 24 | 0 | 211 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `nema` | 237 | 208 | 29 | 0 | 208 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `nemap` | 237 | 208 | 29 | 0 | 208 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ## Legal Update Triggers
 

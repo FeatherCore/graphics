@@ -26,9 +26,13 @@ static bool fgfx_capability_state_command_encodable(
       case FGFX_CMD_SET_TRANSFORM:
       case FGFX_CMD_CONCAT_TRANSFORM:
         return fgfx_planner_pass_transform2d_is_identity(cmd->u.transform.transform) ||
-               caps->transform_2d;
+               caps->transform_2d || caps->fill_rect_transform ||
+               caps->stroke_rect_transform || caps->line_transform ||
+               caps->blit_transform || caps->mask_transform ||
+               caps->gradient_transform;
       case FGFX_CMD_SET_OPACITY:
-        return cmd->u.set_opacity.opacity == 255u || caps->opacity;
+        return cmd->u.set_opacity.opacity == 255u ||
+               caps->opacity || caps->texture_opacity;
       case FGFX_CMD_BEGIN_LAYER:
       case FGFX_CMD_END_LAYER:
         return caps->layer;
@@ -149,12 +153,13 @@ void fgfx_capability_rule_evaluate_command(
       if (fgfx_command_is_2d_draw(cmd))
         {
           if (!fgfx_planner_pass_transform2d_is_identity(state->state.transform) &&
-              !caps->transform_2d)
+              !fgfx_command_transform_supported_by_caps(cmd, caps))
             {
               fgfx_capability_rule_add_blocker(
                   rule, FGFX_CAPABILITY_BLOCKER_STATE_NOT_ENCODABLE);
             }
-          if (state->state.opacity != 255u && !caps->opacity)
+          if (state->state.opacity != 255u &&
+              !fgfx_command_opacity_supported_by_caps(cmd, caps))
             {
               fgfx_capability_rule_add_blocker(
                   rule, FGFX_CAPABILITY_BLOCKER_STATE_NOT_ENCODABLE);

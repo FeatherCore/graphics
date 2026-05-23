@@ -52,5 +52,5 @@ exposes the same model through `ResourceUploadBackend`, `ResourceUploadDesc`,
 
 No current backend consumes these handles. The soft backend remains the pixel
 correctness oracle, Trace remains diagnostics-only, and the Blitter2D-like and
-Nema-like scaffolds continue to emit only their existing command/diagnostic
+nemap scaffolds continue to emit only their existing command/diagnostic
 records.

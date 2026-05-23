@@ -17,7 +17,7 @@ from fgfx_tool_common import (
 )
 
 
-EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nema")
+EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nemap")
 BASELINE_ROLES = ("soft", "trace")
 
 # 中文：island resource contract 汇总未来 submit 前置资源/同步，不做 upload/submit。

@@ -581,23 +581,38 @@ typedef struct
   bool clip;
   bool clear;
   bool fill_rect;
+  bool fill_rect_transform;
   bool stroke_rect;
+  bool stroke_rect_transform;
   bool stroke_style;
+  bool line_stroke_style;
+  bool line_dash_stroke;
+  bool rect_stroke_style;
+  bool rect_dash_stroke;
   bool dash_stroke;
   bool rounded_rect;
   bool corner_radii;
+  bool rounded_rect_radii_stroke;
+  bool rounded_rect_radii_dash_stroke;
   bool ellipse;
+  bool ellipse_stroke_style;
+  bool ellipse_dash_stroke;
   bool line;
+  bool line_transform;
   bool blit;
   bool blit_scale;
   bool blit_affine;
+  bool blit_transform;
   bool filter_nearest;
   bool filter_bilinear;
   bool mask;
+  bool mask_transform;
   bool path;
   bool gradient;
+  bool gradient_transform;
   bool transform_2d;
   bool opacity;
+  bool texture_opacity;
   bool layer;
   bool depth_stencil;
   bool viewport_3d;
@@ -842,71 +857,6 @@ typedef struct
   fgfx_caps_t caps;
   fgfx_blitter2d_cmd_buffer_t *commands;
 } fgfx_blitter2d_backend_t;
-
-typedef enum
-{
-  FGFX_NEMA_CMD_SET_TARGET = 0,
-  FGFX_NEMA_CMD_SET_CLIP = 1,
-  FGFX_NEMA_CMD_FILL = 2,
-  FGFX_NEMA_CMD_STROKE_RECT = 3,
-  FGFX_NEMA_CMD_LINE = 4,
-  FGFX_NEMA_CMD_BLIT = 5,
-  FGFX_NEMA_CMD_BLIT_AFFINE = 6,
-  FGFX_NEMA_CMD_GRADIENT = 7,
-  FGFX_NEMA_CMD_MASK_BLEND = 8,
-  FGFX_NEMA_CMD_BARRIER = 9,
-  FGFX_NEMA_CMD_SOFTWARE_HANDOFF = 10,
-  FGFX_NEMA_CMD_FALLBACK_SURFACE = 11,
-  FGFX_NEMA_CMD_COMPOSITE = 12,
-  FGFX_NEMA_CMD_UNSUPPORTED = 13,
-  FGFX_NEMA_CMD_OVERFLOW = 14
-} fgfx_nema_cmd_kind_t;
-
-typedef struct
-{
-  fgfx_nema_cmd_kind_t kind;
-  uint32_t op_index;
-  uint32_t op_count;
-  fgfx_rect_t rect;
-  fgfx_rect_t src_rect;
-  fgfx_rect_t dst_rect;
-  fgfx_transform2d_t transform;
-  const fgfx_surface_t *src;
-  const fgfx_surface_t *mask;
-  fgfx_color_t color;
-  fgfx_color_t c0;
-  fgfx_color_t c1;
-  fgfx_blend_t blend;
-  fgfx_filter_t filter;
-  fgfx_alpha_mode_t alpha_mode;
-  fgfx_barrier_op_t barrier;
-  int32_t thickness;
-  int32_t x0;
-  int32_t y0;
-  int32_t x1;
-  int32_t y1;
-  bool vertical;
-  uint32_t surface_id;
-  fgfx_format_t format;
-  uint32_t stride;
-  uint32_t estimated_bytes;
-  uint32_t backend_kind;
-} fgfx_nema_cmd_t;
-
-typedef struct
-{
-  fgfx_nema_cmd_t *commands;
-  size_t count;
-  size_t capacity;
-  bool overflow;
-} fgfx_nema_cmd_buffer_t;
-
-typedef struct
-{
-  fgfx_backend_t backend;
-  fgfx_caps_t caps;
-  fgfx_nema_cmd_buffer_t *commands;
-} fgfx_nema_backend_t;
 
 typedef struct
 {
@@ -3529,19 +3479,6 @@ fgfx_status_t fgfx_blitter2d_encode_plan(
                                  const fgfx_display_list_t *list,
                                  const fgfx_surface_t *target,
                                  const fgfx_frame_plan_t *plan);
-void fgfx_nema_cmd_buffer_init(fgfx_nema_cmd_buffer_t *buffer,
-                               fgfx_nema_cmd_t *commands,
-                               size_t capacity);
-void fgfx_nema_cmd_buffer_clear(fgfx_nema_cmd_buffer_t *buffer);
-void fgfx_nema_backend_init(fgfx_nema_backend_t *backend,
-                            fgfx_nema_cmd_buffer_t *commands,
-                            fgfx_caps_t caps);
-const fgfx_backend_t *fgfx_nema_backend_as_backend(
-                            const fgfx_nema_backend_t *backend);
-fgfx_status_t fgfx_nema_encode_plan(fgfx_nema_backend_t *backend,
-                                    const fgfx_display_list_t *list,
-                                    const fgfx_surface_t *target,
-                                    const fgfx_frame_plan_t *plan);
 
 const fgfx_backend_t *fgfx_soft_backend(void);
 

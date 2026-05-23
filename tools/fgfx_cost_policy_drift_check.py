@@ -12,9 +12,9 @@ from typing import Any
 from fgfx_tool_common import parse_int_cell, parse_markdown_tables, read_json
 
 
-EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nema")
+EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nemap")
 BASELINE_ROLES = ("soft", "trace")
-CANDIDATE_ROLES = ("blitter2d", "nema")
+CANDIDATE_ROLES = ("blitter2d", "nemap")
 
 # 中文：cost_policy 是 advisory gate，不代表真实 submit 或运行时 backend 选择。
 # EN: Cost policy is advisory diagnostics only, not real submission or runtime

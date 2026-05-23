@@ -12,9 +12,9 @@ from typing import Any
 from fgfx_tool_common import parse_int_cell, parse_markdown_tables, read_json
 
 
-EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nema")
+EXPECTED_ROLES = ("soft", "trace", "blitter2d", "nemap")
 BASELINE_ROLES = ("soft", "trace")
-CANDIDATE_ROLES = ("blitter2d", "nema")
+CANDIDATE_ROLES = ("blitter2d", "nemap")
 
 # 中文：dry-run encode 只验证“像 command-list 一样可走通”，不生成真实命令。
 # EN: Dry-run encode validates command-list-shaped viability only; it emits no
@@ -290,8 +290,8 @@ def validate_roles(
             if int(totals.get("dry_run_encoded_count", 0) or 0) != 0:
                 errors.append(f"{role} must not have dry-run encoded candidates")
         else:
-            # 中文：Blitter2D/Nema 是 non-submit scaffold，用 floor/ceiling 防回归。
-            # EN: Blitter2D/Nema are non-submit scaffolds guarded by floors and
+            # 中文：Blitter2D/NEMAP 是 non-submit scaffold，用 floor/ceiling 防回归。
+            # EN: Blitter2D/NEMAP are non-submit scaffolds guarded by floors and
             #     ceilings.
             for field in CANDIDATE_FLOOR_FIELDS:
                 actual = int(totals.get(field, 0) or 0)

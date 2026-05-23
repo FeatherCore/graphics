@@ -42,16 +42,16 @@ in the C and Rust contracts. Current backends do not produce those outcomes.
 | `soft reference` | `fgfx_soft_backend()` | `SoftBackend` | built-in full soft caps | `software oracle` | `not claimed` | `no` |
 | `Trace diagnostics` | `fgfx_trace_backend_init()` | `TraceBackend::new()` | caller-supplied caps | `trace only` | trace events | `no` |
 | `Blitter2D-like` | `fgfx_blitter2d_backend_init()` | `Blitter2dBackend::dma2d_like()` | caller/default narrow 2D caps | `unsupported` | command buffer | `no` |
-| `Nema-like` | `fgfx_nema_backend_init()` | `NemaBackend::gfx_like()` | caller/default 2D command-list caps | `unsupported` | command list | `no` |
+| `nemap` | `fgfx_nemap_backend_init()` | `NemapBackend::gfx_like()` | caller/default 2D command-list caps | `unsupported` | command list | `no` |
 
 ## Operation Family Compatibility
 
-| Operation family | `soft reference` | `Trace diagnostics` | `Blitter2D-like` | `Nema-like` |
+| Operation family | `soft reference` | `Trace diagnostics` | `Blitter2D-like` | `nemap` |
 | --- | --- | --- | --- | --- |
 | 2D clear/fill | `software oracle` | `trace only` | `native encode` | `native encode` |
 | 2D stroke/line | `software oracle` | `trace only` | `software handoff` | `native encode` |
 | 2D state clip | `software oracle` | `trace only` | `native encode` | `native encode` |
-| 2D transforms/opacity/layers | `software oracle` | `trace only` | `software handoff` | `software handoff` |
+| 2D transforms/opacity/layers | `software oracle` | `trace only` | `software handoff` | `opacity subset; transform/layer handoff` |
 | Gradients and masks | `software oracle` | `trace only` | `software handoff` | `native encode` |
 | Paths and styled shapes | `software oracle` | `trace only` | `software handoff` | `software handoff` |
 | Basic blit | `software oracle` | `trace only` | `native encode` | `native encode` |
@@ -64,10 +64,14 @@ in the C and Rust contracts. Current backends do not produce those outcomes.
 ## Notes
 
 - `soft reference` is the only backend in this matrix that renders pixels.
-- Trace, Blitter2D-like, and Nema-like backends are validation scaffolds. They
-  are useful for planner, encoder, and diagnostics contracts, but they do not
-  submit work to hardware.
-- The C Blitter2D-like and Nema-like initializers accept caller-provided caps.
+- Trace, Blitter2D-like, and nemap backends are validation scaffolds. They
+  are useful for planner, encoder, and diagnostics contracts, but no concrete
+  hardware target is selected yet. NEMAP has an explicit platform-ops submit
+  scaffold, but its C register/platform symbols are private to backend sources
+  and host tools, with STM32 glue excluded from the default build unless
+  `FGFX_WITH_NEMAP_STM32=ON`. The backend matrix keeps real submit frozen at
+  `no` until the hardware-target gate is intentionally updated.
+- The C Blitter2D-like and nemap initializers accept caller-provided caps.
   The matrix records the current backend family behavior and Rust defaults, not
   a chip-specific capability table.
 - Hardware-shaped backends must not advertise a capability until their encoder

@@ -5,10 +5,30 @@ project(fgfx LANGUAGES C)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 option(FGFX_WITH_SDL_VIEWER "Build optional SDL host vector viewer" OFF)
+option(FGFX_WITH_NEMAP_STM32
+       "Build optional STM32 NEMAP platform glue" OFF)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
+
+set(FGFX_NEMAP_SOURCES
+  clang/src/backends/nemap/fgfx_nemap_backend.c
+  clang/src/backends/nemap/fgfx_nemap_caps.c
+  clang/src/backends/nemap/fgfx_nemap_command_stream.c
+  clang/src/backends/nemap/fgfx_nemap_formats.c
+  clang/src/backends/nemap/fgfx_nemap_platform_control.c
+  clang/src/backends/nemap/platform/fgfx_nemap_platform_null.c
+)
+
+if(FGFX_WITH_NEMAP_STM32)
+  list(APPEND FGFX_NEMAP_SOURCES
+    clang/src/backends/nemap/platform/stm32/fgfx_nemap_stm32_common.c
+    clang/src/backends/nemap/platform/stm32/fgfx_nemap_stm32h7rs.c
+    clang/src/backends/nemap/platform/stm32/fgfx_nemap_stm32u5.c
+    clang/src/backends/nemap/platform/stm32/fgfx_nemap_stm32n6.c
+  )
+endif()
 
 add_library(fgfx STATIC
   clang/src/core/fgfx_display_list.c
@@ -74,11 +94,15 @@ add_library(fgfx STATIC
   clang/src/backends/soft/fgfx_soft/ops2d.c
   clang/src/backends/soft/fgfx_soft/ops3d.c
   clang/src/backends/blitter2d/fgfx_blitter2d.c
-  clang/src/backends/nema/fgfx_nema.c
+  ${FGFX_NEMAP_SOURCES}
   clang/src/diagnostics/trace/fgfx_trace.c
 )
 
 target_include_directories(fgfx PUBLIC clang/include)
+
+if(FGFX_WITH_NEMAP_STM32)
+  target_compile_definitions(fgfx PRIVATE FGFX_WITH_NEMAP_STM32=1)
+endif()
 
 if(NOT MSVC)
   target_compile_options(fgfx PRIVATE -Wall -Wextra -Wpedantic)
@@ -165,9 +189,13 @@ add_executable(fgfx_clang_encoder_contract clang/tests/test_encoder_contract.c)
 target_link_libraries(fgfx_clang_encoder_contract PRIVATE fgfx)
 add_test(NAME fgfx_clang_encoder_contract COMMAND fgfx_clang_encoder_contract)
 
-add_executable(fgfx_clang_nema_backend clang/tests/test_nema_backend.c)
-target_link_libraries(fgfx_clang_nema_backend PRIVATE fgfx)
-add_test(NAME fgfx_clang_nema_backend COMMAND fgfx_clang_nema_backend)
+add_executable(fgfx_clang_nemap_backend clang/tests/test_nemap_backend.c)
+target_link_libraries(fgfx_clang_nemap_backend PRIVATE fgfx)
+if(FGFX_WITH_NEMAP_STM32)
+  target_compile_definitions(fgfx_clang_nemap_backend PRIVATE
+                             FGFX_WITH_NEMAP_STM32=1)
+endif()
+add_test(NAME fgfx_clang_nemap_backend COMMAND fgfx_clang_nemap_backend)
 
 add_executable(fgfx_clang_api_contract clang/tests/test_api_contract.c)
 target_link_libraries(fgfx_clang_api_contract PRIVATE fgfx)

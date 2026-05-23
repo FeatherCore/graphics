@@ -115,6 +115,37 @@ pub(super) fn command_source_formats_supported_by_caps(command: &Command, caps: 
     }
 }
 
+pub(super) fn command_opacity_supported_by_caps(command: &Command, caps: &Caps) -> bool {
+    match command {
+        Command::Blit { .. } | Command::BlitAffine { .. } => caps.texture_opacity,
+        _ => caps.opacity,
+    }
+}
+
+pub(super) fn command_transform_supported_by_caps(command: &Command, caps: &Caps) -> bool {
+    if caps.transform_2d {
+        return true;
+    }
+
+    match command {
+        Command::FillRect { .. } => caps.fill_rect_transform,
+        Command::StrokeRect { .. } => caps.stroke_rect_transform,
+        Command::Line { .. } => caps.line_transform,
+        Command::LineStyled { .. } => {
+            (caps.line_stroke_style || caps.line_dash_stroke) && caps.line_transform
+        }
+        Command::StrokeRectStyled { style, .. } => {
+            (caps.rect_stroke_style || caps.rect_dash_stroke)
+                && caps.line_transform
+                && rect_stroke_style_supported_by_caps(*style, caps)
+        }
+        Command::Blit { .. } => caps.blit_transform,
+        Command::MaskBlend { .. } => caps.mask_transform,
+        Command::GradientRect { .. } => caps.gradient_transform,
+        _ => false,
+    }
+}
+
 pub(super) fn command_supported_by_caps(command: &Command, caps: &Caps) -> bool {
     if !command_source_formats_supported_by_caps(command, caps) {
         return false;
@@ -156,10 +187,12 @@ pub(super) fn command_supported_by_caps_state(
         return false;
     }
     if command_is_2d_draw(command) {
-        if state.state.transform != Transform2d::identity() && !caps.transform_2d {
+        if state.state.transform != Transform2d::identity()
+            && !command_transform_supported_by_caps(command, caps)
+        {
             return false;
         }
-        if state.state.opacity != 255 && !caps.opacity {
+        if state.state.opacity != 255 && !command_opacity_supported_by_caps(command, caps) {
             return false;
         }
     }

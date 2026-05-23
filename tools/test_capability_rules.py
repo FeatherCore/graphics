@@ -87,7 +87,7 @@ def test_capability_rule_summary_and_aggregate() -> None:
 def test_scorecard_includes_capability_blockers() -> None:
     diag = diag_samples.sample_diag()
     for preview in diag["backend_previews"]:
-        if preview["role"] in ("blitter2d", "nema"):
+        if preview["role"] in ("blitter2d", "nemap"):
             preview["capability_rules"]["op_unsupported_count"] = 2
     summary = scene_summary(diag)
     aggregate = fgfx_golden.diagnostics_aggregate_summary([summary])

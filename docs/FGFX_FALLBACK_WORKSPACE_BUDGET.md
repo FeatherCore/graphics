@@ -70,7 +70,7 @@ Current verified 169-scene baseline:
 | `soft` preview | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` preview | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` preview | 296 | 0 | 36 | 260 | 0 | 1 | 1 | 1 | 1 | 144 | 1 | 36 | 0 |
-| `nema` preview | 262 | 0 | 20 | 242 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 20 | 0 |
+| `nemap` preview | 262 | 0 | 20 | 242 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 20 | 0 |
 
 The following tables are the drift policy consumed by
 `tools/fgfx_fallback_workspace_budget_drift_check.py`. Top-level counts are
@@ -109,11 +109,11 @@ Backend role preview fallback-workspace-budget policy:
 | `soft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` | 296 | 0 | 36 | 260 | 0 | 1 | 1 | 1 | 1 | 144 | 1 | 36 | 0 | 0 | 0 |
-| `nema` | 262 | 0 | 20 | 242 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 20 | 0 | 0 | 0 |
+| `nemap` | 262 | 0 | 20 | 242 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 20 | 0 | 0 | 0 |
 
 The top-level soft-oracle path has no hardware fallback-placement rows, so it
 has no workspace budget items. `soft` and `trace` remain baselines, not future
-submit candidates. Blitter2D-like and Nema-like workspace budget rows are
+submit candidates. Blitter2D-like and nemap workspace budget rows are
 non-submit scaffold diagnostics only.
 
 ## Relationship To Adjacent Layers

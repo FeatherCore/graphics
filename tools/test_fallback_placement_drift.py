@@ -80,7 +80,7 @@ def sample_policy_text(
 | `soft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` | {blitter_placement_ceiling} | 0 | 0 | {blitter_bridgeable_floor} | 1 | 0 | 1 | {blitter_barrier_ceiling} | 0 | 0 | 0 | 0 | 0 |
-| `nema` | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `nemap` | 1 | 0 | 0 | 1 | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 """
 
 
@@ -201,13 +201,13 @@ def test_checker_rejects_missing_schema() -> None:
     ]
 
     missing_role = copy.deepcopy(sample_summary())
-    del missing_role["aggregate"]["backend_preview_role_totals"]["nema"][
+    del missing_role["aggregate"]["backend_preview_role_totals"]["nemap"][
         "fallback_placement_count"
     ]
     errors = fgfx_fallback_placement_drift_check.validate_summary(
         missing_role, parse_policy_text(sample_policy_text())
     )
-    assert "nema missing fallback_placement_count" in errors
+    assert "nemap missing fallback_placement_count" in errors
 
 
 def main() -> None:

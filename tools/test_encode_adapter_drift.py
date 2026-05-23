@@ -71,7 +71,7 @@ def sample_policy_text(
 | `soft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 1 | 0 | 0 | 1 | 0 | 2 | 32 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` | {blitter_item_ceiling} | {blitter_accepted_floor} | {blitter_blocked_ceiling} | 0 | {blitter_accepted_floor} | {blitter_packet_ceiling} | 32 | {blitter_source_blocked_ceiling} | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `nema` | 1 | 1 | 0 | 0 | 1 | 2 | 32 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `nemap` | 1 | 1 | 0 | 0 | 1 | 2 | 32 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 """
 
 
@@ -207,13 +207,13 @@ def test_checker_rejects_missing_schema() -> None:
     ]
 
     missing_role = copy.deepcopy(sample_summary())
-    del missing_role["aggregate"]["backend_preview_role_totals"]["nema"][
+    del missing_role["aggregate"]["backend_preview_role_totals"]["nemap"][
         "encode_adapter_accepted_count"
     ]
     errors = fgfx_encode_adapter_drift_check.validate_summary(
         missing_role, parse_policy_text(sample_policy_text())
     )
-    assert "nema missing encode_adapter_accepted_count" in errors
+    assert "nemap missing encode_adapter_accepted_count" in errors
 
 
 def main() -> None:

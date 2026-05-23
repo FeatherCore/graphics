@@ -26,7 +26,7 @@ DISPLAY_PLAN_RUST_SOURCE_DIR = Path("rust/crates/fgfx-core/src/display_plan")
 RUST_MODULE_RE = re.compile(r"(?m)^\s*mod\s+([A-Za-z_][A-Za-z0-9_]*)\s*;")
 
 HARDWARE_BINDING_RE = re.compile(
-    r"(?i)\b(nema|dma2d|dave2d|vivante|mali|vendor\s+sdk)\b"
+    r"(?i)\b(nemap|dma2d|dave2d|vivante|mali|vendor\s+sdk)\b"
 )
 DIAGNOSTIC_BINDING_RE = re.compile(r"(?i)\b(trace|diagnostics?)\b")
 BACKEND_INCLUDE_RE = re.compile(r'#\s*include\s+"[^"]*backends/')

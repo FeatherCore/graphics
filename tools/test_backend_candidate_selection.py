@@ -38,8 +38,8 @@ def sample_summary() -> dict:
 
 def sample_policy_text(
     *,
-    nema_selected_floor: int = 1,
-    nema_packet_ceiling: int = 2,
+    nemap_selected_floor: int = 1,
+    nemap_packet_ceiling: int = 2,
     selected_scenes: int = 1,
 ) -> str:
     return f"""# Test Backend Candidate Selection
@@ -58,7 +58,7 @@ def sample_policy_text(
 | Role | Selected floor | Ready abstract-list floor | Dry-run encoded floor | Blocked ceiling | Packet ceiling | Real submit ceiling | Preview overflow ceiling |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `blitter2d` | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `nema` | {nema_selected_floor} | 1 | 1 | 0 | {nema_packet_ceiling} | 0 | 0 |
+| `nemap` | {nemap_selected_floor} | 1 | 1 | 0 | {nemap_packet_ceiling} | 0 | 0 |
 """
 
 
@@ -79,26 +79,26 @@ def test_selection_shape_and_tie_break() -> None:
 
     assert selected["policy"] == "raw_metric_selection"
     assert selected["weighted"] is False
-    assert selected["candidate_roles"] == ["blitter2d", "nema"]
+    assert selected["candidate_roles"] == ["blitter2d", "nemap"]
     assert selected["baseline_roles"] == ["soft", "trace"]
-    assert selected["tie_break_order"] == ["nema", "blitter2d"]
+    assert selected["tie_break_order"] == ["nemap", "blitter2d"]
     assert selected["selected_scene_count"] == 1
     assert selected["blocked_scene_count"] == 0
     assert selected["no_candidate_scene_count"] == 0
-    assert selected["selected_role_counts"] == {"blitter2d": 0, "nema": 1}
+    assert selected["selected_role_counts"] == {"blitter2d": 0, "nemap": 1}
     assert selected["selected_real_submit_count"] == 0
     assert selected["selected_preview_error_count"] == 0
     assert selected["selected_preview_overflow_count"] == 0
 
     row = selected["scene_rows"][0]
     assert row["status"] == "selected"
-    assert row["selected_role"] == "nema"
+    assert row["selected_role"] == "nemap"
     assert row["primary_reason"] == "ready_abstract_list"
     assert row["has_ready_abstract_lists"] is True
     assert row["excluded_roles"] == ["soft", "trace"]
     assert [candidate["role"] for candidate in row["candidate_roles"]] == [
         "blitter2d",
-        "nema",
+        "nemap",
     ]
     assert row["selected_metrics"]["abstract_ready_for_future_submit_count"] == 1
     assert row["selected_metrics"]["dry_run_encoded_count"] == 1
@@ -116,10 +116,10 @@ def test_checker_accepts_valid_summary() -> None:
 def test_checker_rejects_selected_role_regression() -> None:
     errors = fgfx_backend_candidate_selection_check.validate_summary(
         sample_summary(),
-        parse_policy_text(sample_policy_text(nema_selected_floor=2)),
+        parse_policy_text(sample_policy_text(nemap_selected_floor=2)),
     )
     assert (
-        "nema selection selected_count=1 below policy floor 2"
+        "nemap selection selected_count=1 below policy floor 2"
         in errors
     )
 
@@ -151,7 +151,7 @@ def test_checker_rejects_no_candidate_case() -> None:
         summary, parse_policy_text(sample_policy_text())
     )
     assert "selection selected_scene_count=0 differs from policy 1" in errors
-    assert "nema selection selected_count=0 below policy floor 1" in errors
+    assert "nemap selection selected_count=0 below policy floor 1" in errors
 
 
 def test_checker_rejects_error_overflow_and_packet_ceiling() -> None:
@@ -164,12 +164,12 @@ def test_checker_rejects_error_overflow_and_packet_ceiling() -> None:
 
     errors = fgfx_backend_candidate_selection_check.validate_summary(
         summary,
-        parse_policy_text(sample_policy_text(nema_packet_ceiling=2)),
+        parse_policy_text(sample_policy_text(nemap_packet_ceiling=2)),
     )
     assert "selection must not choose preview overflows" in errors
     assert "selection selected_preview_overflow_count=1 differs from policy 0" in errors
     assert (
-        "nema selection abstract_packet_count=3 above policy ceiling 2"
+        "nemap selection abstract_packet_count=3 above policy ceiling 2"
         in errors
     )
 

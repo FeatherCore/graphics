@@ -8,6 +8,8 @@
 
 #include <fgfx/fgfx.h>
 
+#include "../src/backends/nemap/fgfx_nemap_internal.h"
+
 #include <SDL.h>
 
 #include <stdbool.h>

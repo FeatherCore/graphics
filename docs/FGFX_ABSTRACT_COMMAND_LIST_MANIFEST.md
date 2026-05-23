@@ -113,10 +113,10 @@ Backend role preview baseline:
 | `soft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 228 | 0 | 0 | 228 | 0 | 1427 | 228 | 130 | 0 | 1069 | 56 | 0 | 0 | 56 | 0 | 0 |
 | `blitter2d` | 235 | 211 | 24 | 0 | 211 | 544 | 236 | 4 | 22 | 280 | 2 | 21 | 0 | 23 | 0 | 0 |
-| `nema` | 237 | 208 | 29 | 0 | 208 | 597 | 237 | 6 | 22 | 332 | 3 | 22 | 0 | 25 | 0 | 0 |
+| `nemap` | 237 | 208 | 29 | 0 | 208 | 597 | 237 | 6 | 22 | 332 | 3 | 22 | 0 | 25 | 0 | 0 |
 
 Trace remains diagnostics-only: skipped abstract lists are classification
-artifacts, not hardware submit candidates. Blitter2D-like and Nema-like ready
+artifacts, not hardware submit candidates. Blitter2D-like and nemap ready
 lists are non-submit future-submit readiness markers only.
 
 ## Relationship To Adjacent Layers

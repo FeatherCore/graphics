@@ -164,8 +164,8 @@ def sample_backend_previews(graph: bool = False) -> list[dict]:
             True,
         ),
         (
-            "nema",
-            "Nema-like",
+            "nemap",
+            "nemap",
             True,
             "command_encoder_scaffold",
             False,
@@ -2078,7 +2078,7 @@ def test_diagnostics_summary_is_stable() -> None:
     assert summary["fallback_workspace_budget"]["item_count"] == 0
     assert summary["fallback_workspace_budget"]["fit_count"] == 0
     assert summary["selected_execution_manifest"]["status"] == "selected"
-    assert summary["selected_execution_manifest"]["selected_role"] == "nema"
+    assert summary["selected_execution_manifest"]["selected_role"] == "nemap"
     assert summary["selected_execution_manifest"]["execution_unit_count"] == 1
     assert summary["selected_execution_manifest"]["accepted_count"] == 1
     assert (
@@ -2232,7 +2232,7 @@ def test_diagnostics_summary_is_stable() -> None:
     )
     assert aggregate["selected_execution_scene_count"] == 1
     assert aggregate["selected_execution_status_counts"]["selected"] == 1
-    assert aggregate["selected_execution_selected_role_counts"]["nema"] == 1
+    assert aggregate["selected_execution_selected_role_counts"]["nemap"] == 1
     assert (
         aggregate["selected_execution_primary_reason_counts"][
             "ready_abstract_list"
@@ -2274,27 +2274,27 @@ def test_diagnostics_summary_is_stable() -> None:
     assert aggregate["selected_execution_preview_error_scenes"] == []
     assert aggregate["selected_execution_preview_overflow_scenes"] == []
     assert aggregate["backend_preview_role_totals"]["soft"]["preview_count"] == 1
-    assert aggregate["backend_preview_role_totals"]["nema"]["native_island_count"] == 1
+    assert aggregate["backend_preview_role_totals"]["nemap"]["native_island_count"] == 1
     assert (
-        aggregate["backend_preview_role_totals"]["nema"][
+        aggregate["backend_preview_role_totals"]["nemap"][
             "resource_requirement_count"
         ]
         == 1
     )
     assert (
-        aggregate["backend_preview_role_totals"]["nema"][
+        aggregate["backend_preview_role_totals"]["nemap"][
             "island_resource_contract_count"
         ]
         == 1
     )
     assert (
-        aggregate["backend_preview_role_totals"]["nema"][
+        aggregate["backend_preview_role_totals"]["nemap"][
             "island_contract_submit_precondition_satisfied_count"
         ]
         == 1
     )
     assert (
-        aggregate["backend_preview_role_totals"]["nema"][
+        aggregate["backend_preview_role_totals"]["nemap"][
             "encode_adapter_accepted_count"
         ]
         == 1
@@ -2312,51 +2312,51 @@ def test_diagnostics_summary_is_stable() -> None:
         == 1
     )
     assert aggregate["backend_preview_role_totals"]["trace"]["diagnostic_submit_count"] == 0
-    assert aggregate["backend_preview_role_totals"]["nema"]["candidate_submit_count"] == 1
+    assert aggregate["backend_preview_role_totals"]["nemap"]["candidate_submit_count"] == 1
     assert (
-        aggregate["backend_preview_role_totals"]["nema"][
+        aggregate["backend_preview_role_totals"]["nemap"][
             "capability_native_supported_count"
         ]
         == 1
     )
     assert (
-        aggregate["backend_preview_role_totals"]["nema"][
+        aggregate["backend_preview_role_totals"]["nemap"][
             "cost_policy_accepted_count"
         ]
         == 1
     )
     assert (
-        aggregate["backend_preview_role_totals"]["nema"][
+        aggregate["backend_preview_role_totals"]["nemap"][
             "dry_run_encoded_count"
         ]
         == 1
     )
     assert (
-        aggregate["backend_preview_role_totals"]["nema"][
+        aggregate["backend_preview_role_totals"]["nemap"][
             "abstract_ready_count"
         ]
         == 1
     )
     assert (
-        aggregate["backend_preview_role_totals"]["nema"][
+        aggregate["backend_preview_role_totals"]["nemap"][
             "abstract_ready_for_future_submit_count"
         ]
         == 1
     )
     assert (
-        aggregate["backend_preview_role_totals"]["nema"][
+        aggregate["backend_preview_role_totals"]["nemap"][
             "command_list_split_ready_for_future_submit_count"
         ]
         == 1
     )
     assert (
-        aggregate["backend_preview_role_totals"]["nema"][
+        aggregate["backend_preview_role_totals"]["nemap"][
             "fallback_placement_bridged_prerender_count"
         ]
         == 1
     )
     assert (
-        aggregate["backend_preview_role_totals"]["nema"][
+        aggregate["backend_preview_role_totals"]["nemap"][
             "candidate_native_island_count"
         ]
         == 1
@@ -2370,7 +2370,7 @@ def test_diagnostics_summary_is_stable() -> None:
     scorecard = aggregate["backend_candidate_scorecard"]
     assert scorecard["policy"] == "raw_gates"
     assert scorecard["weighted"] is False
-    assert scorecard["candidate_roles"] == ["blitter2d", "nema"]
+    assert scorecard["candidate_roles"] == ["blitter2d", "nemap"]
     assert scorecard["baseline_roles"] == ["soft", "trace"]
     assert scorecard["hard_gates"]["passed"] is True
     scorecard_rows = {row["role"]: row for row in scorecard["rows"]}
@@ -2380,56 +2380,56 @@ def test_diagnostics_summary_is_stable() -> None:
     )
     assert scorecard_rows["trace"]["included_in_hardware_candidate_score"] is False
     assert scorecard_rows["trace"]["submit_candidate_count"] == 0
-    assert scorecard_rows["nema"]["included_in_hardware_candidate_score"] is True
-    assert scorecard_rows["nema"]["candidate_native_island_count"] == 1
-    assert scorecard_rows["nema"]["candidate_submit_count"] == 1
-    assert scorecard_rows["nema"]["resource_requirement_count"] == 1
-    assert scorecard_rows["nema"]["island_resource_contract_count"] == 1
+    assert scorecard_rows["nemap"]["included_in_hardware_candidate_score"] is True
+    assert scorecard_rows["nemap"]["candidate_native_island_count"] == 1
+    assert scorecard_rows["nemap"]["candidate_submit_count"] == 1
+    assert scorecard_rows["nemap"]["resource_requirement_count"] == 1
+    assert scorecard_rows["nemap"]["island_resource_contract_count"] == 1
     assert (
-        scorecard_rows["nema"][
+        scorecard_rows["nemap"][
             "island_contract_submit_precondition_satisfied_count"
         ]
         == 1
     )
-    assert scorecard_rows["nema"]["capability_rule_count"] == 1
-    assert scorecard_rows["nema"]["cost_policy_accepted_count"] == 1
-    assert scorecard_rows["nema"]["dry_run_encoded_count"] == 1
-    assert scorecard_rows["nema"]["abstract_ready_count"] == 1
-    assert scorecard_rows["nema"]["abstract_ready_for_future_submit_count"] == 1
-    assert scorecard_rows["nema"]["abstract_packet_count"] == 2
-    assert scorecard_rows["nema"]["command_list_split_ready_count"] == 1
+    assert scorecard_rows["nemap"]["capability_rule_count"] == 1
+    assert scorecard_rows["nemap"]["cost_policy_accepted_count"] == 1
+    assert scorecard_rows["nemap"]["dry_run_encoded_count"] == 1
+    assert scorecard_rows["nemap"]["abstract_ready_count"] == 1
+    assert scorecard_rows["nemap"]["abstract_ready_for_future_submit_count"] == 1
+    assert scorecard_rows["nemap"]["abstract_packet_count"] == 2
+    assert scorecard_rows["nemap"]["command_list_split_ready_count"] == 1
     assert (
-        scorecard_rows["nema"][
+        scorecard_rows["nemap"][
             "command_list_split_ready_for_future_submit_count"
         ]
         == 1
     )
-    assert scorecard_rows["nema"]["fallback_placement_count"] == 1
-    assert scorecard_rows["nema"]["fallback_placement_bridged_prerender_count"] == 1
+    assert scorecard_rows["nemap"]["fallback_placement_count"] == 1
+    assert scorecard_rows["nemap"]["fallback_placement_bridged_prerender_count"] == 1
     assert (
-        scorecard_rows["nema"]["ratios"][
+        scorecard_rows["nemap"]["ratios"][
             "native_supported_per_1000_capability_rules"
         ]
         == 1000
     )
     assert (
-        scorecard_rows["nema"]["ratios"]["dry_run_encoded_per_1000_items"]
+        scorecard_rows["nemap"]["ratios"]["dry_run_encoded_per_1000_items"]
         == 1000
     )
-    assert scorecard_rows["nema"]["blockers"][0]["kind"] == "needs_barrier"
+    assert scorecard_rows["nemap"]["blockers"][0]["kind"] == "needs_barrier"
     selection = aggregate["backend_candidate_selection"]
     assert selection["policy"] == "raw_metric_selection"
     assert selection["weighted"] is False
-    assert selection["candidate_roles"] == ["blitter2d", "nema"]
+    assert selection["candidate_roles"] == ["blitter2d", "nemap"]
     assert selection["baseline_roles"] == ["soft", "trace"]
-    assert selection["tie_break_order"] == ["nema", "blitter2d"]
+    assert selection["tie_break_order"] == ["nemap", "blitter2d"]
     assert selection["selected_scene_count"] == 1
     assert selection["blocked_scene_count"] == 0
     assert selection["no_candidate_scene_count"] == 0
-    assert selection["selected_role_counts"]["nema"] == 1
+    assert selection["selected_role_counts"]["nemap"] == 1
     assert selection["selected_role_counts"]["blitter2d"] == 0
     assert (
-        selection["selected_role_metric_totals"]["nema"][
+        selection["selected_role_metric_totals"]["nemap"][
             "abstract_ready_for_future_submit_count"
         ]
         == 1
@@ -2453,7 +2453,7 @@ def test_diagnostics_summary_is_stable() -> None:
     )
     assert selection["scene_rows"][0]["scene"] == "diagnostic-smoke"
     assert selection["scene_rows"][0]["status"] == "selected"
-    assert selection["scene_rows"][0]["selected_role"] == "nema"
+    assert selection["scene_rows"][0]["selected_role"] == "nemap"
     assert selection["scene_rows"][0]["has_ready_abstract_lists"] is True
     assert selection["scene_rows"][0]["excluded_roles"] == ["soft", "trace"]
     assert len(selection["scene_rows"][0]["candidate_roles"]) == 2

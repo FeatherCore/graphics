@@ -59,7 +59,7 @@ def sample_policy_text(
 | `soft` | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `trace` | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `blitter2d` | 1 | {blitter_native_floor} | 1 | {blitter_op_ceiling} | 0 | 0 | 0 | 0 | 0 | 0 |
-| `nema` | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `nemap` | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 """
 
 
